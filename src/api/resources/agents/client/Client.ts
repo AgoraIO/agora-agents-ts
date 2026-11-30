@@ -8,29 +8,6 @@ import * as environments from "../../../../environments.js";
 import * as errors from "../../../../errors/index.js";
 import type * as Agora from "../../../index.js";
 
-function normalizeSpeechmaticsCredential<T extends Omit<Agora.StartAgentsRequest, "appid">>(body: T): T {
-    const asr = body.properties.asr;
-    if (asr?.vendor !== "speechmatics" || asr.params == null) {
-        return body;
-    }
-
-    const params = asr.params as Record<string, unknown>;
-    const wireKey = params.key ?? params.api_key;
-    if (wireKey === undefined) {
-        return body;
-    }
-
-    const normalizedParams: Record<string, unknown> = { ...params, key: wireKey };
-    delete normalizedParams.api_key;
-    return {
-        ...body,
-        properties: {
-            ...body.properties,
-            asr: { ...asr, params: normalizedParams },
-        },
-    } as T;
-}
-
 export declare namespace AgentsClient {
     export interface Options extends BaseClientOptions {}
 
@@ -96,6 +73,42 @@ export class AgentsClient {
      *             }
      *         }
      *     })
+     *
+     * @example
+     *     await client.agents.start({
+     *         appid: "appid",
+     *         name: "speko_agent",
+     *         properties: {
+     *             channel: "channel_name",
+     *             token: "<RTC_TOKEN>",
+     *             agent_rtc_uid: "1001",
+     *             remote_rtc_uids: ["1002"],
+     *             asr: {
+     *                 vendor: "speko",
+     *                 params: {
+     *                     api_key: "<SPEKO_API_KEY>"
+     *                 },
+     *                 vendor: "speko"
+     *             },
+     *             tts: {
+     *                 vendor: "speko",
+     *                 params: {
+     *                     api_key: "<SPEKO_API_KEY>",
+     *                     sample_rate: 24000
+     *                 }
+     *             },
+     *             llm: {
+     *                 url: "https://router.speko.dev/v1/chat/completions",
+     *                 api_key: "<SPEKO_API_KEY>",
+     *                 params: {
+     *                     model: "auto",
+     *                     reasoning_effort: "none"
+     *                 },
+     *                 vendor: "custom",
+     *                 style: "openai"
+     *             }
+     *         }
+     *     })
      */
     public start(
         request: Agora.StartAgentsRequest,
@@ -109,7 +122,6 @@ export class AgentsClient {
         requestOptions?: AgentsClient.RequestOptions,
     ): Promise<core.WithRawResponse<Agora.StartAgentsResponse>> {
         const { appid, ..._body } = request;
-        const _normalizedBody = normalizeSpeechmaticsCredential(_body);
         const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
             this._options?.headers,
             mergeOnlyDefinedHeaders({
@@ -130,7 +142,7 @@ export class AgentsClient {
             contentType: "application/json",
             queryParameters: requestOptions?.queryParams,
             requestType: "json",
-            body: _normalizedBody,
+            body: _body,
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,

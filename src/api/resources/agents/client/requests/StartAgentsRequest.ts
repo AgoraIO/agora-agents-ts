@@ -49,6 +49,42 @@ import type * as Agora from "../../../../index.js";
  *             }
  *         }
  *     }
+ *
+ * @example
+ *     {
+ *         appid: "appid",
+ *         name: "speko_agent",
+ *         properties: {
+ *             channel: "channel_name",
+ *             token: "<RTC_TOKEN>",
+ *             agent_rtc_uid: "1001",
+ *             remote_rtc_uids: ["1002"],
+ *             asr: {
+ *                 vendor: "speko",
+ *                 params: {
+ *                     api_key: "<SPEKO_API_KEY>"
+ *                 },
+ *                 vendor: "speko"
+ *             },
+ *             tts: {
+ *                 vendor: "speko",
+ *                 params: {
+ *                     api_key: "<SPEKO_API_KEY>",
+ *                     sample_rate: 24000
+ *                 }
+ *             },
+ *             llm: {
+ *                 url: "https://router.speko.dev/v1/chat/completions",
+ *                 api_key: "<SPEKO_API_KEY>",
+ *                 params: {
+ *                     model: "auto",
+ *                     reasoning_effort: "none"
+ *                 },
+ *                 vendor: "custom",
+ *                 style: "openai"
+ *             }
+ *         }
+ *     }
  */
 export interface StartAgentsRequest {
     /** The App ID of the project. */
@@ -164,7 +200,7 @@ export namespace StartAgentsRequest {
             enable_rtm?: boolean;
             /** Enable Selective Attention Locking (SAL). When enabled, configure the `sal` field to set up speaker recognition or locking modes. */
             enable_sal?: boolean;
-            /** Enable invocation for MCP servers and inline REST tools. */
+            /** Enable tool invocation. When enabled, the agent can invoke tools provided by the MCP server to implement advanced functionality. */
             enable_tools?: boolean;
         }
 

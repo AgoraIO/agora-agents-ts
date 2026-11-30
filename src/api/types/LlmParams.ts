@@ -8,6 +8,8 @@ export interface LlmParams {
     model?: string;
     /** Maximum tokens in the response. */
     max_tokens?: number;
+    /** Reasoning effort for LLMs that support this setting. Speko Router accepts `none` to disable reasoning for low-latency voice interactions. */
+    reasoning_effort?: string;
     /** Accepts any additional properties */
     [key: string]: any;
 }
