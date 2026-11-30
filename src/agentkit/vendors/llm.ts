@@ -557,6 +557,50 @@ export class CustomLLM extends BaseLLM {
     }
 }
 
+/** Constructor options for the global Speko Router. */
+export type SpekoRouterOptions = Omit<OpenAIStyleOptions, "model" | "url" | "vendor"> & {
+    /** Speko Router model. Defaults to "auto". */
+    model?: string;
+    /** Full OpenAI-compatible chat completions endpoint. */
+    url?: string;
+    /** Reasoning effort. Defaults to "none" if neither this option nor params specifies it. */
+    reasoningEffort?: string;
+};
+
+/** Speko Router uses the OpenAI-compatible custom LLM format. */
+export class SpekoRouter extends BaseLLM {
+    private readonly options: OpenAIStyleOptions;
+
+    constructor(options: SpekoRouterOptions) {
+        super(options);
+        const {
+            model = "auto",
+            url = "https://router.speko.dev/v1/chat/completions",
+            params,
+            reasoningEffort,
+            ...rest
+        } = options;
+        requireString(options.apiKey, "apiKey", "SpekoRouter");
+        requireString(model, "model", "SpekoRouter");
+        requireString(url, "url", "SpekoRouter");
+        this.options = {
+            ...rest,
+            url,
+            model,
+            vendor: "custom",
+            params: {
+                reasoning_effort: "none",
+                ...params,
+                ...(reasoningEffort !== undefined && { reasoning_effort: reasoningEffort }),
+            },
+        };
+    }
+
+    toConfig(): LlmConfig {
+        return openAIStyleConfig(this.options);
+    }
+}
+
 export interface VertexAILLMOptions extends BaseLlmOptions {
     apiKey: string;
     model: string;
