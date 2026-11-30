@@ -23,9 +23,18 @@ import {
     SarvamTTSLanguage,
     type SarvamTTSLanguage as SarvamTTSLanguageType,
     SonioxTTS,
+    SpekoTTS,
 } from "../../../src/index.js";
 
 describe("TTS vendor helpers", () => {
+    test("Speko requires credentials and a positive sample rate", () => {
+        expect(() => new SpekoTTS({ apiKey: "", sampleRate: 24000 })).toThrow("requires apiKey");
+        expect(() => new SpekoTTS({ apiKey: "key", sampleRate: 0 })).toThrow("requires a positive sampleRate");
+        expect(() => new SpekoTTS({ apiKey: "key", sampleRate: Number.POSITIVE_INFINITY })).toThrow(
+            "requires a positive sampleRate",
+        );
+    });
+
     test("serializes provider params using the generated core shapes", () => {
         expect(
             new AmazonTTS({

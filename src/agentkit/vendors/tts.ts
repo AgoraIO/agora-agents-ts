@@ -15,6 +15,37 @@ import type { TtsConfig } from "../types.js";
 import type { CartesiaSampleRate, ElevenLabsSampleRate, GoogleTTSSampleRate, MicrosoftSampleRate } from "./base.js";
 import { BaseTTS } from "./base.js";
 
+/** Constructor options for global Speko TTS. */
+export interface SpekoTTSOptions<SR extends number = number> {
+    apiKey: string;
+    /** Output audio sample rate in Hz. Use 24000 for 24 kHz output. */
+    sampleRate: SR;
+    /** Skip patterns for bracketed content. */
+    skipPatterns?: number[];
+    /** Additional provider parameters. Explicit options take precedence. */
+    additionalParams?: Record<string, unknown>;
+}
+
+/** Speko TTS for global deployments. */
+export class SpekoTTS<SR extends number = number> extends BaseTTS<SR> {
+    constructor(private readonly options: SpekoTTSOptions<SR>) {
+        super();
+        requireString(options.apiKey, "apiKey", "SpekoTTS");
+        if (!Number.isFinite(options.sampleRate) || options.sampleRate <= 0) {
+            throw new Error("SpekoTTS requires a positive sampleRate");
+        }
+    }
+
+    toConfig(): TtsConfig {
+        const { apiKey, sampleRate, skipPatterns, additionalParams } = this.options;
+        return {
+            vendor: "speko",
+            params: { ...additionalParams, api_key: apiKey, sample_rate: sampleRate },
+            ...(skipPatterns !== undefined && { skip_patterns: skipPatterns }),
+        };
+    }
+}
+
 export interface SonioxTTSOptions {
     apiKey: string;
     baseUrl?: string;

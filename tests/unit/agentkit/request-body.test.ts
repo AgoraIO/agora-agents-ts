@@ -62,6 +62,7 @@ import {
 } from "../../../src/agentkit/vendors/tts.js";
 import type * as Agora from "../../../src/api/index.js";
 import { Area } from "../../../src/core/domain/index.js";
+import { SpekoRouter, SpekoSTT, SpekoTTS } from "../../../src/index.js";
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -2012,6 +2013,59 @@ describe("STT start request serialization", () => {
         const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
         expect(body.properties.asr).toEqual(expected);
         expect(additionalParams.api_key).toBe("ignored");
+    });
+});
+
+test("a Speko pipeline serializes ASR, Router, and TTS through session.start()", async () => {
+    const fetchMock = vi.fn<typeof fetch>(
+        async () =>
+            new Response(JSON.stringify({ agent_id: "speko-agent" }), {
+                status: 200,
+                headers: { "Content-Type": "application/json" },
+            }),
+    );
+    const client = new AgoraClient({
+        area: Area.US,
+        appId: "0".repeat(32),
+        appCertificate: "1".repeat(32),
+        fetch: fetchMock,
+    });
+    const stt = new SpekoSTT({ apiKey: "asr-key", additionalParams: { api_key: "ignored", enabled: false } });
+    const llm = new SpekoRouter({ apiKey: "llm-key" });
+    const tts = new SpekoTTS({
+        apiKey: "tts-key",
+        sampleRate: 24000,
+        skipPatterns: [1],
+        additionalParams: { api_key: "ignored", sample_rate: 16000, enabled: false },
+    });
+    expect([stt.areaScope, llm.areaScope, tts.areaScope]).toEqual(["global", "global", "global"]);
+
+    await new Agent({ client, turnDetection: { language: "fr-FR" } })
+        .withStt(stt)
+        .withLlm(llm)
+        .withTts(tts)
+        .createSession({ ...SESSION_OPTS })
+        .start();
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body.preset).toBeUndefined();
+    expect(body.properties.asr).toEqual({
+        vendor: "speko",
+        language: "fr-FR",
+        params: { api_key: "asr-key", enabled: false },
+    });
+    expect(body.properties.llm).toMatchObject({
+        vendor: "custom",
+        style: "openai",
+        url: "https://router.speko.dev/v1/chat/completions",
+        api_key: "llm-key",
+        params: { model: "auto", reasoning_effort: "none" },
+    });
+    expect(body.properties.tts).toEqual({
+        vendor: "speko",
+        params: { api_key: "tts-key", sample_rate: 24000, enabled: false },
+        skip_patterns: [1],
     });
 });
 

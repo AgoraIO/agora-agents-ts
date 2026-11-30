@@ -7,6 +7,7 @@ import {
     Gemini,
     Groq,
     OpenAI,
+    SpekoRouter,
     VertexAILLM,
 } from "../../../src/agentkit/vendors/llm.js";
 
@@ -47,6 +48,33 @@ describe("LLM vendor helpers", () => {
             vendor: "custom",
             style: "openai",
         });
+    });
+
+    test("Speko Router accepts endpoint, model, and reasoning overrides", () => {
+        const params = { model: "params-model", reasoning_effort: "ignored", stream: true };
+        expect(
+            new SpekoRouter({
+                apiKey: "key",
+                url: "https://llm.example.com/chat",
+                model: "selected-model",
+                reasoningEffort: "low",
+                params,
+            }).toConfig(),
+        ).toMatchObject({
+            url: "https://llm.example.com/chat",
+            vendor: "custom",
+            style: "openai",
+            params: { model: "params-model", reasoning_effort: "low", stream: true },
+        });
+        expect(new SpekoRouter({ apiKey: "key", model: "selected-model" }).toConfig().params).toEqual({
+            model: "selected-model",
+            reasoning_effort: "none",
+        });
+        expect(new SpekoRouter({ apiKey: "key", params: { reasoning_effort: "high" } }).toConfig().params).toEqual({
+            model: "auto",
+            reasoning_effort: "high",
+        });
+        expect(() => new SpekoRouter({ apiKey: "" })).toThrow("requires apiKey");
     });
 
     test("Anthropic serializes required Claude fields", () => {
