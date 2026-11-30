@@ -24,7 +24,8 @@ export type Asr =
     | Agora.Asr.Stepfun
     | Agora.Asr.Elevenlabs
     | Agora.Asr.Fishaudio
-    | Agora.Asr.Qwen;
+    | Agora.Asr.Qwen
+    | Agora.Asr.Speko;
 
 export namespace Asr {
     export interface Ares extends Agora.AresAsr {
@@ -113,5 +114,9 @@ export namespace Asr {
 
     export interface Qwen extends Agora.QwenAsr {
         vendor: "qwen";
+    }
+
+    export interface Speko extends Agora.SpekoAsr {
+        vendor: "speko";
     }
 }
