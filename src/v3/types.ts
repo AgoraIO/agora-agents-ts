@@ -356,7 +356,12 @@ export type SemanticTurnEnd = {
     max_wait_ms?: number | -1 | null;
     pause_state_enabled?: boolean | null;
 };
-export type SemanticTurnStart = { type: "semantic"; speaking_interrupt_duration_ms?: number | null };
+export type SemanticTurnStart = {
+    type: "semantic";
+    interrupt_duration_ms?: number | null;
+    speaking_interrupt_duration_ms?: number | null;
+    prefix_padding_ms?: number | null;
+};
 export type SessionAgentOverridesPatch = { messages?: Array<Message>; pipeline?: SessionPipelinePatch };
 export type SessionAgentPatch = { overrides?: SessionAgentOverridesPatch };
 export type SessionCreate = {
@@ -646,7 +651,12 @@ export type AgentRequest_SemanticTurnEnd = {
     max_wait_ms?: number | -1 | null;
     pause_state_enabled?: boolean | null;
 };
-export type AgentRequest_SemanticTurnStart = { type: "semantic"; speaking_interrupt_duration_ms?: number | null };
+export type AgentRequest_SemanticTurnStart = {
+    type: "semantic";
+    interrupt_duration_ms?: number | null;
+    speaking_interrupt_duration_ms?: number | null;
+    prefix_padding_ms?: number | null;
+};
 export type AgentRequest_SilenceConfig = {
     enabled: boolean;
     timeout_ms: number;
