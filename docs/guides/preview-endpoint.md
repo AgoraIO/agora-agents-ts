@@ -7,6 +7,7 @@ description: Production migration compatibility and retained preview routing hel
 # Preview Endpoint
 
 Gemini TTS, Gemini 3.8 MLLMs, OpenAI GPT Live, and Gemini STT are served by the production Conversational AI gateway.
+The [Gemini Live EAP models](#gemini-live-eap-models) are the exception.
 Existing integrations require no routing changes: `AgentSession` sends them through the client's configured
 regional endpoint without a preview feature header.
 
@@ -27,8 +28,119 @@ const agentId = await session.start();
 ```
 
 The low-latency `models/gemini-3.8-live` model is the default. `thinkingLevel` is sent only for
-`models/gemini-3.8-live-extended-thinking`. Gemini sessions keep the Google credential at top-level
+`models/gemini-3.8-live-extended-thinking` and the EAP `gemini-4-live` model. Gemini sessions keep the Google credential at top-level
 `mllm.api_key`, never at `mllm.params.api_key`, and use the production `mllm.greeting_message` field.
+
+## Gemini Live EAP models
+
+`gemini-4-live` and `gemini-4-live-translate` run on the preview endpoint behind `agora-feature: gemini`. `AgentSession` detects them from `mllm.params.model` in the resolved body, so `GeminiLive` and hand-written configs route the same way. Model IDs are sent exactly as written, without a `models/` prefix.
+
+| Model | Constant | Notes |
+| ----- | -------- | ----- |
+| `gemini-4-live` | `GeminiLiveModels.Live4` | Voice model. Accepts `thinkingLevel` (`low`, `medium`, `high`). |
+| `gemini-4-live-translate` | `GeminiLiveModels.Live4Translate` | Live Translate: speech in, translated speech out. Use `translateTo` and `echoTargetLanguage`. |
+
+```typescript
+new GeminiLive({
+    apiKey: process.env.GOOGLE_API_KEY!,
+    model: GeminiLiveModels.Live4,
+    thinkingLevel: "medium",
+});
+
+new GeminiLive({
+    apiKey: process.env.GOOGLE_API_KEY!,
+    model: GeminiLiveModels.Live4Translate,
+    translateTo: "es",
+    echoTargetLanguage: false,
+});
+```
+
+`thinkingLevel` on `gemini-4-live` works exactly as on `models/gemini-3.8-live-extended-thinking`: it is sent as
+`mllm.params.thinking_level`, and the field is omitted when no level is set. The service default applies in that case.
+`gemini-4-live-translate` never sends `thinking_level`.
+
+These models follow the GA Gemini 3.8 path exactly. The start body is the one `models/gemini-3.8-live` sends, except for
+`mllm.params.model`: `advanced_features.enable_mllm: true` (never `mllm.enable`), the `https://generativelanguage.googleapis.com` URL, the `Puck` voice, the SDK
+default `parameters.audio_scenario`, the Google credential at top-level `mllm.api_key`, and the production
+`mllm.greeting_message` field. Only the route differs. Set `voice` or `url` to override the defaults as on GA; `Fola` is
+an accepted voice.
+
+`translateTo` and `echoTargetLanguage` send `params.translate_to` and `params.echo_target_language` whenever you set them.
+Only `gemini-4-live-translate` uses them.
+
+### Model table
+
+Routing is chosen by model name only. `GEMINI_LIVE_MODEL_TABLE` in `src/agentkit/vendors/mllm.ts` maps each model ID to
+`{ preview }`. The same table selects the Gemini 3.8 builder path, the production greeting normalization, and the
+preview route, and `GEMINI_EAP_MLLM_MODELS` is derived from it. A model missing from the table uses the legacy Gemini
+path and the production route.
+
+```typescript
+[GeminiLiveModels.Live4]: { preview: true, extendedThinking: true },
+[GeminiLiveModels.Live4Translate]: { preview: true },
+```
+
+`extendedThinking` lets a model accept `thinkingLevel`. The table also supports alias rows,
+`{ aliasOf: "<model>", deprecated: true }`, which take their target's routing and builder path. The SDK sends the model
+ID the caller wrote unchanged.
+
+`translate_to` codes are a vendor allow-list, not a format, and the SDK does not validate them. `es`, `fr`, `ja`,
+`pt`, `zh`, `ko`, `hi`, `ar`, `de`, `pt-BR`, `pt-PT`, `zh-CN`, `zh-Hans`, and `cmn` work. `es-ES`, `en-US`, `ja-JP`,
+`de-DE`, `ko-KR`, `es-MX`, and `spa` do not. A rejected code closes the socket mid-stream with an opaque `1007`, which
+looks like a transport fault rather than a bad argument.
+
+A translating session also closes with `1007` if it receives `system_instruction`, `tools`, or `media_resolution`.
+The Agora extension omits all three while translating, so instructions and tools configured on a translating session
+have no effect.
+
+### Start body
+
+A minimal EAP session sends exactly the GA body:
+
+```json
+{
+  "channel": "<channel>",
+  "token": "<rtc token>",
+  "agent_rtc_uid": "<uid>",
+  "remote_rtc_uids": ["<uid>"],
+  "parameters": { "audio_scenario": "default" },
+  "advanced_features": { "enable_mllm": true },
+  "mllm": {
+    "vendor": "gemini",
+    "url": "https://generativelanguage.googleapis.com",
+    "api_key": "<google api key>",
+    "params": { "model": "gemini-4-live", "voice": "Puck" }
+  }
+}
+```
+
+The preview host accepts this body for both models. Omitting `mllm.url` returns `500`, so the SDK always sends it.
+
+MLLM is enabled with `advanced_features.enable_mllm`, not `mllm.enable`. This applies to every MLLM vendor, GA and
+preview. If `mllm.enable` is in the body, alone or together with `enable_mllm`, RTM `message.metrics` (ttfb) never
+arrive, on production and on the preview host alike. Audio and transcripts still work, so nothing else shows the
+problem. The SDK never sends `mllm.enable` and drops it from custom or hand-written vendor configs. `enable_mllm` is
+merged with your other advanced features, so an RTM session sends
+`"advanced_features": { "enable_rtm": true, "enable_mllm": true }`.
+
+This is currently a known Conversational AI API bug: the presence of `mllm.enable` suppresses RTM metrics. It has been
+reported to the API team. Until it is fixed, `advanced_features.enable_mllm` is the only setting that keeps metrics
+working, and the SDK may switch back to `mllm.enable` once the API is fixed. Only Gemini Live was verified; other MLLM
+vendors were not tested, and the SDK uses `enable_mllm` for them too.
+
+## Base URL
+
+```
+https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent
+```
+
+This is the EAP preview environment. Request paths append to it exactly as they do in production, for example
+`POST {base}/v2/projects/{appId}/join`. Unlike the legacy host, the base has no `/preview` segment: the service path is
+`/api/conversational-ai-agent`, the same as production. `{host}/preview/api/conversational-ai-agent`,
+`{host}/conversational-ai-agent`, and the bare host all return `404 NotFound`.
+
+`https://partner.ai.agora.io/preview/api/conversational-ai-agent` is the deprecated legacy preview environment and will
+be retired. It does not serve `agora-feature: gemini`; `join` there returns `503`.
 
 ## Compatibility
 

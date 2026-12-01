@@ -2,8 +2,9 @@
  * Type-safe MLLM (Multimodal Large Language Model) vendor classes.
  *
  * MLLM vendors handle real-time audio end-to-end, bypassing the standard
- * ASR → LLM → TTS pipeline. Calling `agent.withMllm(vendor)` automatically
- * sets `mllm.enable: true`.
+ * ASR → LLM → TTS pipeline. Calling `agent.withMllm(vendor)` makes the start
+ * request send `advanced_features.enable_mllm: true`. `mllm.enable` is never
+ * sent, because its presence stops RTM `message.metrics` from being delivered.
  */
 
 import type { MllmConfig, MllmTurnDetectionConfig } from "../types.js";
@@ -30,7 +31,80 @@ export const GeminiLiveModels = {
     Live38: "models/gemini-3.8-live",
     /** Public ID for the reasoning voice model. */
     Live38ExtendedThinking: "models/gemini-3.8-live-extended-thinking",
+    /** Gemini Live EAP voice model. Accepts `thinkingLevel`. */
+    Live4: "gemini-4-live",
+    /** Gemini Live EAP translation model. Set `translateTo` to use it. */
+    Live4Translate: "gemini-4-live-translate",
 } as const;
+
+/** How the SDK treats one Gemini Live model ID. */
+export interface GeminiLiveModelSpec {
+    /**
+     * Served only by the preview endpoint. `AgentSession` routes these sessions
+     * to the preview host with `agora-feature: gemini`. The start body is the
+     * same as the GA body.
+     */
+    readonly preview: boolean;
+    /** Accepts `thinkingLevel`, sent as `params.thinking_level`. */
+    readonly extendedThinking?: boolean;
+}
+
+/** A row in {@link GEMINI_LIVE_MODEL_TABLE}: a model spec, or an alias of another row. */
+export type GeminiLiveModelRow = GeminiLiveModelSpec | { readonly aliasOf: string; readonly deprecated?: boolean };
+
+/**
+ * Every Gemini Live model that uses the Gemini 3.8 builder path, keyed by the
+ * model ID sent in `mllm.params.model`. This one table selects the builder
+ * path, the production greeting normalization, and preview routing.
+ *
+ * A renamed model can keep its old ID as `{ aliasOf: "<new name>", deprecated: true }`.
+ * An alias takes the target's spec, and the SDK sends the model ID the caller
+ * wrote unchanged.
+ *
+ * Models missing from this table use the legacy Gemini path and the production
+ * route.
+ */
+export const GEMINI_LIVE_MODEL_TABLE: Readonly<Record<string, GeminiLiveModelRow>> = {
+    [GeminiLiveModels.Live38]: { preview: false },
+    [GeminiLiveModels.Live38ExtendedThinking]: { preview: false, extendedThinking: true },
+    [GeminiLiveModels.Live4]: { preview: true, extendedThinking: true },
+    [GeminiLiveModels.Live4Translate]: { preview: true },
+};
+
+/**
+ * Looks up a model in a Gemini Live model table, following alias rows.
+ * Returns `undefined` for models missing from the table.
+ */
+export function resolveGeminiLiveModel(
+    model: string,
+    table: Readonly<Record<string, GeminiLiveModelRow>> = GEMINI_LIVE_MODEL_TABLE,
+): GeminiLiveModelSpec | undefined {
+    const seen = new Set<string>();
+    let id = model;
+    let row = Object.getOwnPropertyDescriptor(table, id)?.value as GeminiLiveModelRow | undefined;
+    while (row !== undefined && !seen.has(id)) {
+        if (!("aliasOf" in row)) return row;
+        seen.add(id);
+        id = row.aliasOf;
+        row = Object.getOwnPropertyDescriptor(table, id)?.value as GeminiLiveModelRow | undefined;
+    }
+    return undefined;
+}
+
+function geminiLiveModelsWhere(predicate: (spec: GeminiLiveModelSpec) => boolean): ReadonlySet<string> {
+    return new Set(
+        Object.keys(GEMINI_LIVE_MODEL_TABLE).filter((model) => {
+            const spec = resolveGeminiLiveModel(model);
+            return spec !== undefined && predicate(spec);
+        }),
+    );
+}
+
+/** Gemini Live EAP models, served only by the preview endpoint. Derived from {@link GEMINI_LIVE_MODEL_TABLE}. */
+export const GEMINI_EAP_MLLM_MODELS: ReadonlySet<string> = geminiLiveModelsWhere((spec) => spec.preview);
+
+/** Gemini Live models served by the production endpoint. Derived from {@link GEMINI_LIVE_MODEL_TABLE}. */
+export const PRODUCTION_GEMINI_MLLM_MODELS: ReadonlySet<string> = geminiLiveModelsWhere((spec) => !spec.preview);
 
 /** The model Gemini Live sends by default. */
 export const GEMINI_MLLM_DEFAULT_MODEL: string = GeminiLiveModels.Live38;
@@ -59,6 +133,7 @@ export type GeminiLiveVoice =
     | "Leda"
     | "Orus"
     | "Zephyr"
+    | "Fola"
     | (string & {});
 
 /** @deprecated Use {@link GeminiLiveVoice}. */
@@ -437,10 +512,19 @@ export interface GeminiLiveOptions extends BaseMllmOptions {
     apiKey: string;
     /** Model name (e.g., 'gemini-live-2.5-flash') */
     model?: GeminiLiveModel;
-    /** Sent only for models/gemini-3.8-live-extended-thinking. */
+    /** Sent only for models/gemini-3.8-live-extended-thinking and gemini-4-live. */
     thinkingLevel?: GeminiThinkingLevel;
     /** Languages for Gemini 3.8, sent as params.language_codes. */
     languageCodes?: readonly string[];
+    /**
+     * Switches the session to speech translation, sent as params.translate_to
+     * whenever set. The Gemini Live EAP `gemini-4-live-translate` model uses it. Codes are a vendor allow-list that the SDK does not
+     * validate: `es` and `pt-BR` work, `es-ES` does not. A rejected code closes
+     * the session mid-stream with a 1007.
+     */
+    translateTo?: string;
+    /** Sent as params.echo_target_language whenever set. Used with `translateTo`. */
+    echoTargetLanguage?: boolean;
     /** Endpoint override; Gemini 3.8 defaults to the Developer API host. */
     url?: string;
     /** System instructions for the model */
@@ -519,9 +603,9 @@ export class GeminiLive extends BaseMLLM {
         } = this.options;
 
         const selectedModel = model?.trim() || GEMINI_MLLM_DEFAULT_MODEL;
-        const isGemini38 =
-            selectedModel === GeminiLiveModels.Live38 || selectedModel === GeminiLiveModels.Live38ExtendedThinking;
-        const isExtendedThinking = selectedModel === GeminiLiveModels.Live38ExtendedThinking;
+        const spec = resolveGeminiLiveModel(selectedModel);
+        const isGemini38 = spec !== undefined;
+        const isExtendedThinking = spec?.extendedThinking === true;
         const params: Record<string, unknown> = {
             ...additionalParams,
             model: selectedModel,
@@ -532,6 +616,10 @@ export class GeminiLive extends BaseMLLM {
                     thinking_level: this.options.thinkingLevel,
                 }),
             ...(isGemini38 && this.options.languageCodes && { language_codes: [...this.options.languageCodes] }),
+            ...(this.options.translateTo && { translate_to: this.options.translateTo }),
+            ...(this.options.echoTargetLanguage !== undefined && {
+                echo_target_language: this.options.echoTargetLanguage,
+            }),
             ...(affectiveDialog !== undefined && { affective_dialog: affectiveDialog }),
             ...(proactiveAudio !== undefined && { proactive_audio: proactiveAudio }),
             ...(transcribeAgent !== undefined && { transcribe_agent: transcribeAgent }),

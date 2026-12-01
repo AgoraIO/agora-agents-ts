@@ -626,6 +626,8 @@ Global Azure OpenAI Realtime wrapper. It emits `mllm.vendor = 'azure'`; `maxHist
 
 `GeminiLive` supports existing Gemini Live models and both public Gemini 3.8 voice models through the configured regional production endpoint. Existing preview-era imports continue to work without adding an `agora-feature` header.
 
+The Gemini Live EAP models (`gemini-4-live`, `gemini-4-live-translate`) are the exception: they route to the preview endpoint with `agora-feature: gemini`. See [Gemini Live EAP models](../guides/preview-endpoint.md#gemini-live-eap-models).
+
 <!-- snippet: fragment -->
 ```typescript
 new GeminiLive(options: GeminiLiveOptions)
@@ -635,8 +637,10 @@ new GeminiLive(options: GeminiLiveOptions)
 |---|---|---|---|
 | `apiKey` | `string` | Yes | Google API key |
 | `model` | `string` | No | Model name; defaults to `models/gemini-3.8-live` |
-| `thinkingLevel` | `string` | No | `low`, `medium`, or `high`; sent only for 3.8 Extended Thinking |
+| `thinkingLevel` | `string` | No | `low`, `medium`, or `high`; sent only for 3.8 Extended Thinking and `gemini-4-live` |
 | `languageCodes` | `string[]` | No | 3.8 language codes in `mllm.params.language_codes` |
+| `translateTo` | `string` | No | Target language code for `gemini-4-live-translate`; sent as `mllm.params.translate_to` |
+| `echoTargetLanguage` | `boolean` | No | Sent as `mllm.params.echo_target_language` |
 | `url` | `string` | No | Custom endpoint; 3.8 defaults to the Gemini Developer API host |
 | `instructions` | `string` | No | System instructions for the model |
 | `voice` | `string` | No | Voice name (e.g., `'Aoede'`, `'Charon'`) |
