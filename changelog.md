@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [v2.16.0] — 2026-12-03
+
+### Added
+
+- **Gemini Live EAP models** — `GeminiLive` now supports `gemini-4-live` (`GeminiLiveModels.Live4`) and `gemini-4-live-translate` (`GeminiLiveModels.Live4Translate`). Model IDs are sent as written, without a `models/` prefix. They follow the GA Gemini 3.8 path exactly and send the same start body as `models/gemini-3.8-live` apart from the model, including `advanced_features.enable_mllm`, the default URL and `Puck` voice, and the SDK default `parameters.audio_scenario`. `Fola` is an accepted voice.
+- **`gemini-4-live` thinking level** — `gemini-4-live` accepts `thinkingLevel` (`low`, `medium`, `high`), sent as `mllm.params.thinking_level` exactly as for `models/gemini-3.8-live-extended-thinking`. Without a level the field is omitted.
+- **Gemini EAP routing** — Routing is chosen by model name only. Sessions using these models, including hand-written configs, use the preview endpoint with `agora-feature: gemini` for the full session lifecycle. Other Gemini Live models keep production routing.
+- `GEMINI_LIVE_MODEL_TABLE` maps each Gemini Live model to `{ preview, extendedThinking? }` and supports alias rows. It drives the Gemini 3.8 builder path, preview routing, and `GEMINI_EAP_MLLM_MODELS`.
+- `translateTo` and `echoTargetLanguage` send `params.translate_to` and `params.echo_target_language` whenever set. `gemini-4-live-translate` uses them.
+
+### Changed
+
+- The earlier Gemini Live EAP code-name model IDs are removed with no aliases. Use `gemini-4-live` or `gemini-4-live-translate`.
+- EAP preview routing now targets `https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent`. The legacy `https://partner.ai.agora.io/preview/api/conversational-ai-agent` preview environment is deprecated.
+
+### Fixed
+
+- **MLLM metrics over RTM** — Every MLLM session (Gemini Live GA and EAP models, OpenAI Realtime, GPT Live, Azure OpenAI Realtime, Vertex AI, xAI Grok, Qwen Omni) now enables MLLM with `advanced_features.enable_mllm: true` and no longer sends `mllm.enable`. When `mllm.enable` was present in the start body, alone or together with `advanced_features.enable_mllm`, the backend never delivered RTM `message.metrics` (ttfb); audio and transcripts were unaffected, so the loss was silent. `enable_mllm` is merged with any caller `advanced_features` such as `enable_rtm` or `enable_tools`, and overrides a caller `enable_mllm: false` for MLLM sessions. A `mllm.enable` set by a custom vendor or hand-written config is dropped. Cascading ASR + LLM + TTS sessions never get `enable_mllm`. This is currently a known Conversational AI API bug, reported to the API team; the SDK may return to `mllm.enable` once it is fixed. Only Gemini Live was verified.
+
 ## [v2.15.0] — 2026-11-19
 
 ### Breaking Changes
