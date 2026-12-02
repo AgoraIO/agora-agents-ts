@@ -3790,6 +3790,20 @@ export const contract: Record<string, any> = {
                 title: "Type",
                 default: "semantic",
             },
+            interrupt_duration_ms: {
+                anyOf: [
+                    {
+                        type: "integer",
+                        minimum: 120,
+                        maximum: 1200,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Interrupt Duration Ms",
+                default: 160,
+            },
             speaking_interrupt_duration_ms: {
                 anyOf: [
                     {
@@ -3801,6 +3815,20 @@ export const contract: Record<string, any> = {
                 ],
                 title: "Speaking Interrupt Duration Ms",
                 default: 160,
+            },
+            prefix_padding_ms: {
+                anyOf: [
+                    {
+                        type: "integer",
+                        minimum: 0,
+                        maximum: 5000,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Prefix Padding Ms",
+                default: 800,
             },
         },
         additionalProperties: false,
@@ -7700,6 +7728,20 @@ export const contract: Record<string, any> = {
                 type: "string",
                 default: "semantic",
             },
+            interrupt_duration_ms: {
+                anyOf: [
+                    {
+                        type: "integer",
+                        minimum: 120,
+                        maximum: 1200,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                default: 160,
+                title: "Interrupt Duration Ms",
+            },
             speaking_interrupt_duration_ms: {
                 anyOf: [
                     {
@@ -7711,6 +7753,20 @@ export const contract: Record<string, any> = {
                 ],
                 default: 160,
                 title: "Speaking Interrupt Duration Ms",
+            },
+            prefix_padding_ms: {
+                anyOf: [
+                    {
+                        type: "integer",
+                        minimum: 0,
+                        maximum: 5000,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                default: 800,
+                title: "Prefix Padding Ms",
             },
         },
         required: ["type"],

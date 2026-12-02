@@ -249,7 +249,8 @@ function turns(c: Map, errors: string[]): Map {
             continue;
         }
         const settings = boundary[`${boundary.mode}_config`] ?? {};
-        if (settings.max_wait_ms !== undefined && settings.max_wait_ms < 500)
+        // -1 means wait with no timeout; otherwise the API floor is 500 ms.
+        if (typeof settings.max_wait_ms === "number" && settings.max_wait_ms !== -1 && settings.max_wait_ms < 500)
             errors.push(`turnDetection.config.${key}.max_wait_ms`);
         result[key] = { type: boundary.mode ?? "semantic", ...settings };
     }
@@ -532,8 +533,10 @@ export async function deployAgent(
     let response: WithRawResponse<V3.AgentResponse>;
     if (agentId !== undefined) {
         const current = await client.v3.agents.get({ id: agentId }).withRawResponse();
+        // Redeploying without an explicit name keeps the stored name instead of a generated placeholder.
+        const desired = options.name === undefined ? { ...body, agent_name: current.data.agent_name } : body;
         response = await client.v3.agents
-            .update({ ...redeployPatch(current.data, body), id: agentId, ifMatch: etag(current) })
+            .update({ ...redeployPatch(current.data, desired), id: agentId, ifMatch: etag(current) })
             .withRawResponse();
     } else response = await client.v3.agents.create(body).withRawResponse();
     return new SavedAgent(client, response.data, etag(response));

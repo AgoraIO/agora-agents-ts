@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildV3Agent, redeployPatch } from "../../../src/agentkit/v3.js";
+import { buildV3Agent, deployAgent, redeployPatch } from "../../../src/agentkit/v3.js";
 import {
     Agent,
     AgentSession,
@@ -18,6 +18,7 @@ import {
     UnsupportedFieldError,
     UnsupportedSessionOperationError,
 } from "../../../src/index.js";
+import type * as V3 from "../../../src/v3/types.js";
 
 const response = (body: unknown, status = 200, tag = '"v1"') =>
     new Response(JSON.stringify(body), {
@@ -285,6 +286,98 @@ describe("v3 preview", () => {
             content: { mode: "generated", instructions: "Wait" },
         });
     });
+    it("accepts max_wait_ms -1 (no timeout) and rejects values below 500", () => {
+        const { client } = setup();
+        const build = (max_wait_ms: number) =>
+            buildV3Agent(
+                {
+                    client,
+                    turnDetection: {
+                        config: { end_of_speech: { mode: "semantic", semantic_config: { max_wait_ms } } },
+                    },
+                },
+                {},
+                "Test",
+            );
+        expect(build(-1).pipeline).toMatchObject({ turn_detection: { end_of_speech: { max_wait_ms: -1 } } });
+        expect(build(500).pipeline).toMatchObject({ turn_detection: { end_of_speech: { max_wait_ms: 500 } } });
+        expect(() => build(499)).toThrow(/end_of_speech\.max_wait_ms/);
+    });
+    it("maps VAD start-of-speech interrupt duration and prefix padding", () => {
+        const { client } = setup();
+        const agent = buildV3Agent(
+            {
+                client,
+                turnDetection: {
+                    config: {
+                        start_of_speech: {
+                            mode: "vad",
+                            vad_config: { interrupt_duration_ms: 240, prefix_padding_ms: 500 },
+                        },
+                    },
+                },
+            },
+            {},
+            "Test",
+        );
+        expect(agent.pipeline?.turn_detection).toEqual({
+            start_of_speech: { type: "vad", interrupt_duration_ms: 240, prefix_padding_ms: 500 },
+        });
+    });
+    it("saves semantic start-of-speech interrupt duration and prefix padding", async () => {
+        const { client, fetch } = setup([response(saved())]);
+        const startOfSpeech: V3.AgentRequest_SemanticTurnStart = {
+            type: "semantic",
+            interrupt_duration_ms: 240,
+            speaking_interrupt_duration_ms: 160,
+            prefix_padding_ms: 500,
+        };
+        await deployAgent(
+            client,
+            {
+                agent_name: "Semantic",
+                pipeline: { mode: "cascaded", turn_detection: { start_of_speech: startOfSpeech } },
+            },
+            {},
+        );
+        expect(body(fetch).pipeline.turn_detection).toEqual({ start_of_speech: startOfSpeech });
+        const read: V3.SemanticTurnStart = { type: "semantic", interrupt_duration_ms: null, prefix_padding_ms: null };
+        expect(read.type).toBe("semantic");
+    });
+    it.each([
+        ["semantic", { interrupt_duration_ms: 119 }, "interrupt_duration_ms"],
+        ["semantic", { interrupt_duration_ms: 1201 }, "interrupt_duration_ms"],
+        ["semantic", { interrupt_duration_ms: 160.5 }, "interrupt_duration_ms"],
+        ["semantic", { prefix_padding_ms: -1 }, "prefix_padding_ms"],
+        ["semantic", { prefix_padding_ms: 5001 }, "prefix_padding_ms"],
+        ["vad", { interrupt_duration_ms: 1201 }, "interrupt_duration_ms"],
+        ["vad", { prefix_padding_ms: 5001 }, "prefix_padding_ms"],
+    ] as const)("rejects out-of-range %s start-of-speech %o before HTTP", async (type, fields, field) => {
+        const { client, fetch } = setup();
+        const pipeline = { mode: "cascaded", turn_detection: { start_of_speech: { type, ...fields } } } as const;
+        const error = await deployAgent(client, { agent_name: "Bad", pipeline }, {}).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(UnsupportedFieldError);
+        expect((error as UnsupportedFieldError).fields).toEqual([
+            `agent.pipeline.turn_detection.start_of_speech.${field}`,
+        ]);
+        expect(fetch).not.toHaveBeenCalled();
+    });
+    it.each([
+        { interrupt_duration_ms: 120, prefix_padding_ms: 0 },
+        { interrupt_duration_ms: 1200, prefix_padding_ms: 5000 },
+        { interrupt_duration_ms: null, prefix_padding_ms: null },
+    ])("accepts semantic start-of-speech boundary values %o", async (fields) => {
+        const { client, fetch } = setup([response(saved())]);
+        await deployAgent(
+            client,
+            {
+                agent_name: "Edge",
+                pipeline: { mode: "cascaded", turn_detection: { start_of_speech: { type: "semantic", ...fields } } },
+            },
+            {},
+        );
+        expect(body(fetch).pipeline.turn_detection.start_of_speech).toEqual({ type: "semantic", ...fields });
+    });
     it("collects unsupported fields before any network call", () => {
         const { client, fetch } = setup();
         const agent = new Agent({
@@ -334,6 +427,12 @@ describe("v3 preview", () => {
         await new Agent({ client }).deploy({ name: "New", agentId: "agent-1" });
         expect(new Headers(request(fetch, 1).init.headers).get("If-Match")).toBe('"v1"');
         expect(body(fetch, 1)).not.toHaveProperty("create_ts");
+    });
+    it("keeps the stored agent name when redeploying without a name", async () => {
+        const previous = saved();
+        const { client, fetch } = setup([response(previous), response(saved())]);
+        await new Agent({ client }).save({ agentId: "agent-1" });
+        expect(body(fetch, 1).agent_name ?? "Test").toBe("Test");
     });
     it("resolves numbers across pages and retries one assignment conflict", async () => {
         const { client, fetch } = setup([
