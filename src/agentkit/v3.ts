@@ -532,8 +532,10 @@ export async function deployAgent(
     let response: WithRawResponse<V3.AgentResponse>;
     if (agentId !== undefined) {
         const current = await client.v3.agents.get({ id: agentId }).withRawResponse();
+        // Redeploying without an explicit name keeps the stored name instead of a generated placeholder.
+        const desired = options.name === undefined ? { ...body, agent_name: current.data.agent_name } : body;
         response = await client.v3.agents
-            .update({ ...redeployPatch(current.data, body), id: agentId, ifMatch: etag(current) })
+            .update({ ...redeployPatch(current.data, desired), id: agentId, ifMatch: etag(current) })
             .withRawResponse();
     } else response = await client.v3.agents.create(body).withRawResponse();
     return new SavedAgent(client, response.data, etag(response));

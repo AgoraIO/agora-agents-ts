@@ -411,6 +411,12 @@ describe("v3 preview", () => {
         expect(new Headers(request(fetch, 1).init.headers).get("If-Match")).toBe('"v1"');
         expect(body(fetch, 1)).not.toHaveProperty("create_ts");
     });
+    it("keeps the stored agent name when redeploying without a name", async () => {
+        const previous = saved();
+        const { client, fetch } = setup([response(previous), response(saved())]);
+        await new Agent({ client }).save({ agentId: "agent-1" });
+        expect(body(fetch, 1).agent_name ?? "Test").toBe("Test");
+    });
     it("resolves numbers across pages and retries one assignment conflict", async () => {
         const { client, fetch } = setup([
             response(saved()),

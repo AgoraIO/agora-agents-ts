@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - Add `interrupt_duration_ms` (120–1200, default 160) and `prefix_padding_ms` (0–5000, default 800) to semantic start-of-speech turn detection (`pipeline.turn_detection.start_of_speech` with `type: "semantic"`), matching the 20261127 API preview. `V3.SemanticTurnStart` and `V3.AgentRequest_SemanticTurnStart` gain both optional fields, and saving an agent rejects out-of-range values with `UnsupportedFieldError` before any request, as it already did for VAD. The bundled OpenAPI contract is updated.
 
+- Fix `save({ agentId })` without `name` renaming the stored agent to a generated `agent-<timestamp>` name. Redeploying without a name now keeps the stored name; pass `name` to rename.
+
 ## [v3.0.0-alpha.4] — 2026-11-06
 
 - Add `generateClientToken` for front-end token routes. It grants RTC and RTM only, with no ConvoAI service, so client tokens cannot authenticate ConvoAI REST calls. It accepts a numeric UID or a string user account.
