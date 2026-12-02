@@ -235,18 +235,14 @@ export function generateConvoAIToken(opts: GenerateConvoAITokenOptions): string 
     const privilegeExpire = configuredPrivilegeExpire === 0 ? tokenExpire : configuredPrivilegeExpire;
     const account = _uidToAccount(opts.uid);
     return _requireBuiltToken(
+        // agora-token >= 2.0.7 signature. It grants publisher RTC privileges and
+        // RTM login for `account`, all expiring at `privilegeExpire`.
         agoraToken.ConvoAITokenBuilder.buildToken(
             opts.appId,
             opts.appCertificate,
             opts.channelName,
             account,
-            agoraToken.RtcRole.PUBLISHER,
             tokenExpire,
-            privilegeExpire,
-            privilegeExpire,
-            privilegeExpire,
-            privilegeExpire,
-            account,
             privilegeExpire,
         ),
         opts.appId,
