@@ -249,7 +249,8 @@ function turns(c: Map, errors: string[]): Map {
             continue;
         }
         const settings = boundary[`${boundary.mode}_config`] ?? {};
-        if (settings.max_wait_ms !== undefined && settings.max_wait_ms < 500)
+        // -1 means wait with no timeout; otherwise the API floor is 500 ms.
+        if (typeof settings.max_wait_ms === "number" && settings.max_wait_ms !== -1 && settings.max_wait_ms < 500)
             errors.push(`turnDetection.config.${key}.max_wait_ms`);
         result[key] = { type: boundary.mode ?? "semantic", ...settings };
     }

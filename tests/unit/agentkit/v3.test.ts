@@ -286,6 +286,23 @@ describe("v3 preview", () => {
             content: { mode: "generated", instructions: "Wait" },
         });
     });
+    it("accepts max_wait_ms -1 (no timeout) and rejects values below 500", () => {
+        const { client } = setup();
+        const build = (max_wait_ms: number) =>
+            buildV3Agent(
+                {
+                    client,
+                    turnDetection: {
+                        config: { end_of_speech: { mode: "semantic", semantic_config: { max_wait_ms } } },
+                    },
+                },
+                {},
+                "Test",
+            );
+        expect(build(-1).pipeline).toMatchObject({ turn_detection: { end_of_speech: { max_wait_ms: -1 } } });
+        expect(build(500).pipeline).toMatchObject({ turn_detection: { end_of_speech: { max_wait_ms: 500 } } });
+        expect(() => build(499)).toThrow(/end_of_speech\.max_wait_ms/);
+    });
     it("maps VAD start-of-speech interrupt duration and prefix padding", () => {
         const { client } = setup();
         const agent = buildV3Agent(
