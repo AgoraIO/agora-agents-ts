@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+
+- **ConvoAI tokens expired after 1 second with agora-token 2.0.7** — `agora-token` 2.0.7 changed `ConvoAITokenBuilder.buildToken` to `(appId, appCertificate, channelName, account, tokenExpire, privilegeExpire)`. `generateConvoAIToken` still passed the older role argument, so fresh installs signed tokens with `tokenExpire = 1` and ConvoAI REST calls failed with `401 TokenExpired`. The SDK now requires `agora-token` `^2.0.7` and uses the new signature.
+
 ## [v2.16.0] — 2026-12-03
 
 ### Added
