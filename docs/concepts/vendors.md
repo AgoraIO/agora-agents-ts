@@ -17,7 +17,7 @@ Each vendor is a typed class that validates options at construction time and ser
 | `Anthropic`   | Anthropic Claude        | `apiKey`, `model`, `url`, `headers`, `maxTokens`, `maxHistory?`                 |
 | `Gemini`      | Google Gemini           | `apiKey`, `model`, `url?`, `maxHistory?`                                        |
 | `Groq`        | Groq                    | `apiKey`, `model`, `url`, `maxHistory?`                                         |
-| `SpekoRouter` | Speko Router (global)   | `apiKey`; optional `model`, `url`, `reasoningEffort`, `params` |
+| `SpekoLLM` | Speko (global)          | `apiKey`; optional `model`, `url`, `reasoningEffort`, `params` |
 | `VertexAILLM` | Google Vertex AI        | `apiKey`, `model`, `projectId`, `location`, `url?`                              |
 | `AmazonBedrock` | Amazon Bedrock        | `accessKey`, `secretKey`, `region`, `model`                                     |
 | `Dify`        | Dify                    | `apiKey`, `url`, `model`, `user?`, `conversationId?`                            |

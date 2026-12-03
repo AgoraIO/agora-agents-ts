@@ -7,7 +7,7 @@ import {
     Gemini,
     Groq,
     OpenAI,
-    SpekoRouter,
+    SpekoLLM,
     VertexAILLM,
 } from "../../../src/agentkit/vendors/llm.js";
 
@@ -50,10 +50,10 @@ describe("LLM vendor helpers", () => {
         });
     });
 
-    test("Speko Router accepts endpoint, model, and reasoning overrides", () => {
+    test("Speko LLM accepts endpoint, model, and reasoning overrides", () => {
         const params = { model: "params-model", reasoning_effort: "ignored", stream: true };
         expect(
-            new SpekoRouter({
+            new SpekoLLM({
                 apiKey: "key",
                 url: "https://llm.example.com/chat",
                 model: "selected-model",
@@ -66,15 +66,15 @@ describe("LLM vendor helpers", () => {
             style: "openai",
             params: { model: "params-model", reasoning_effort: "low", stream: true },
         });
-        expect(new SpekoRouter({ apiKey: "key", model: "selected-model" }).toConfig().params).toEqual({
+        expect(new SpekoLLM({ apiKey: "key", model: "selected-model" }).toConfig().params).toEqual({
             model: "selected-model",
             reasoning_effort: "none",
         });
-        expect(new SpekoRouter({ apiKey: "key", params: { reasoning_effort: "high" } }).toConfig().params).toEqual({
+        expect(new SpekoLLM({ apiKey: "key", params: { reasoning_effort: "high" } }).toConfig().params).toEqual({
             model: "auto",
             reasoning_effort: "high",
         });
-        expect(() => new SpekoRouter({ apiKey: "" })).toThrow("requires apiKey");
+        expect(() => new SpekoLLM({ apiKey: "" })).toThrow("requires apiKey");
     });
 
     test("Anthropic serializes required Claude fields", () => {

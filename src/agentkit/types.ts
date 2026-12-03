@@ -481,7 +481,7 @@ export interface OpenAiLlmParams {
     model: string;
     /** Maximum number of tokens to generate */
     max_tokens?: number;
-    /** Reasoning effort for models that support it, such as Speko Router. */
+    /** Reasoning effort for models that support it, such as Speko. */
     reasoning_effort?: string;
     /** Temperature for response randomness (0-2) */
     temperature?: number;

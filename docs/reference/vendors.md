@@ -198,13 +198,13 @@ The SDK also includes named helpers for the remaining Agora-supported LLM provid
 | Class | Provider | Key options |
 |---|---|---|
 | `Groq` | Groq | `apiKey`, `model`, `url` |
-| `SpekoRouter` | Speko Router (global) | `apiKey`, `model?`, `url?`, `reasoningEffort?`, `params?` |
+| `SpekoLLM` | Speko (global) | `apiKey`, `model?`, `url?`, `reasoningEffort?`, `params?` |
 | `VertexAILLM` | Google Vertex AI | `apiKey`, `model`, `projectId`, `location`, `url?` |
 | `AmazonBedrock` | Amazon Bedrock | `accessKey`, `secretKey`, `region`, `model` |
 | `Dify` | Dify | `apiKey`, `url`, `model`, `user?`, `conversationId?` |
 | `CustomLLM` | OpenAI-compatible LLM | `apiKey`, `model`, `url` |
 
-`SpekoRouter` sends `llm.vendor: "custom"` and `llm.style: "openai"`. It defaults to `https://router.speko.dev/v1/chat/completions`, model `"auto"`, and reasoning effort `"none"`. Pass `reasoningEffort` or `params.reasoning_effort` to override the reasoning default. The named `reasoningEffort` takes precedence. As with `CustomLLM`, `params.model` takes precedence over `model`.
+`SpekoLLM` sends `llm.vendor: "custom"` and `llm.style: "openai"`. It defaults to `https://router.speko.dev/v1/chat/completions`, model `"auto"`, and reasoning effort `"none"`. Pass `reasoningEffort` or `params.reasoning_effort` to override the reasoning default. The named `reasoningEffort` takes precedence. As with `CustomLLM`, `params.model` takes precedence over `model`.
 
 ---
 
@@ -469,7 +469,7 @@ The global Speko ASR provider sends `asr.vendor: "speko"`. The explicit `apiKey`
 
 <!-- snippet: executable -->
 ```typescript
-import { AgoraClient, Agent, Area, SpekoRouter, SpekoSTT, SpekoTTS } from 'agora-agents';
+import { AgoraClient, Agent, Area, SpekoLLM, SpekoSTT, SpekoTTS } from 'agora-agents';
 
 const apiKey = 'your-speko-key';
 const client = new AgoraClient({
@@ -479,7 +479,7 @@ const client = new AgoraClient({
 });
 const agent = new Agent({ client })
   .withStt(new SpekoSTT({ apiKey }))
-  .withLlm(new SpekoRouter({ apiKey }))
+  .withLlm(new SpekoLLM({ apiKey }))
   .withTts(new SpekoTTS({ apiKey, sampleRate: 24000 }));
 ```
 

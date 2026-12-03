@@ -557,9 +557,9 @@ export class CustomLLM extends BaseLLM {
     }
 }
 
-/** Constructor options for the global Speko Router. */
-export type SpekoRouterOptions = Omit<OpenAIStyleOptions, "model" | "url" | "vendor"> & {
-    /** Speko Router model. Defaults to "auto". */
+/** Constructor options for the global Speko LLM. */
+export type SpekoLLMOptions = Omit<OpenAIStyleOptions, "model" | "url" | "vendor"> & {
+    /** Speko model. Defaults to "auto". */
     model?: string;
     /** Full OpenAI-compatible chat completions endpoint. */
     url?: string;
@@ -567,11 +567,11 @@ export type SpekoRouterOptions = Omit<OpenAIStyleOptions, "model" | "url" | "ven
     reasoningEffort?: string;
 };
 
-/** Speko Router uses the OpenAI-compatible custom LLM format. */
-export class SpekoRouter extends BaseLLM {
+/** Speko LLM uses the OpenAI-compatible custom LLM format. */
+export class SpekoLLM extends BaseLLM {
     private readonly options: OpenAIStyleOptions;
 
-    constructor(options: SpekoRouterOptions) {
+    constructor(options: SpekoLLMOptions) {
         super(options);
         const {
             model = "auto",
@@ -580,9 +580,9 @@ export class SpekoRouter extends BaseLLM {
             reasoningEffort,
             ...rest
         } = options;
-        requireString(options.apiKey, "apiKey", "SpekoRouter");
-        requireString(model, "model", "SpekoRouter");
-        requireString(url, "url", "SpekoRouter");
+        requireString(options.apiKey, "apiKey", "SpekoLLM");
+        requireString(model, "model", "SpekoLLM");
+        requireString(url, "url", "SpekoLLM");
         this.options = {
             ...rest,
             url,
