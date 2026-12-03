@@ -226,7 +226,7 @@ export type {
     SpeechmaticsSTTOptions,
     SpekoAsr,
     SpekoAsrParams,
-    SpekoRouterOptions,
+    SpekoLLMOptions,
     SpekoSTTOptions,
     SpekoTTSOptions,
     SpekoTts,
@@ -414,7 +414,7 @@ export {
     SpeakPriorityValues,
     // STT vendors
     SpeechmaticsSTT,
-    SpekoRouter,
+    SpekoLLM,
     SpekoSTT,
     SpekoTTS,
     StepFunSTT,

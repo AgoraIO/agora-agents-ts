@@ -62,7 +62,7 @@ import {
 } from "../../../src/agentkit/vendors/tts.js";
 import type * as Agora from "../../../src/api/index.js";
 import { Area } from "../../../src/core/domain/index.js";
-import { SpekoRouter, SpekoSTT, SpekoTTS } from "../../../src/index.js";
+import { SpekoLLM, SpekoSTT, SpekoTTS } from "../../../src/index.js";
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -2016,7 +2016,7 @@ describe("STT start request serialization", () => {
     });
 });
 
-test("a Speko pipeline serializes ASR, Router, and TTS through session.start()", async () => {
+test("a Speko pipeline serializes ASR, LLM, and TTS through session.start()", async () => {
     const fetchMock = vi.fn<typeof fetch>(
         async () =>
             new Response(JSON.stringify({ agent_id: "speko-agent" }), {
@@ -2031,7 +2031,7 @@ test("a Speko pipeline serializes ASR, Router, and TTS through session.start()",
         fetch: fetchMock,
     });
     const stt = new SpekoSTT({ apiKey: "asr-key", additionalParams: { api_key: "ignored", enabled: false } });
-    const llm = new SpekoRouter({ apiKey: "llm-key" });
+    const llm = new SpekoLLM({ apiKey: "llm-key" });
     const tts = new SpekoTTS({
         apiKey: "tts-key",
         sampleRate: 24000,

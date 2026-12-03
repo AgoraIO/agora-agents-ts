@@ -392,7 +392,7 @@ export type {
     GeminiOptions,
     GroqOptions,
     OpenAIOptions,
-    SpekoRouterOptions,
+    SpekoLLMOptions,
     VertexAILLMOptions,
 } from "./vendors/llm.js";
 // LLM vendor classes
@@ -405,7 +405,7 @@ export {
     Gemini,
     Groq,
     OpenAI,
-    SpekoRouter,
+    SpekoLLM,
     VertexAILLM,
 } from "./vendors/llm.js";
 export type {

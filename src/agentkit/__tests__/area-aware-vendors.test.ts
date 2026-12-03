@@ -7,7 +7,7 @@ import {
     type MiniMaxDuplexTTSOptions,
     QwenSTT,
     SonioxTTS,
-    SpekoRouter,
+    SpekoLLM,
     SpekoSTT,
     SpekoTTS,
     type SpekoTTSOptions,
@@ -199,13 +199,13 @@ function checkSpeechVendorTypes() {
 void checkSpeechVendorTypes;
 
 const spekoStt: GlobalSttVendor = new SpekoSTT({ apiKey: "speko-key" });
-const spekoLlm: GlobalLlmVendor = new SpekoRouter({ apiKey: "speko-key" });
+const spekoLlm: GlobalLlmVendor = new SpekoLLM({ apiKey: "speko-key" });
 const spekoTts: GlobalTtsVendor<24000> = new SpekoTTS({ apiKey: "speko-key", sampleRate: 24000 });
 new Agent({ client }).withStt(spekoStt).withLlm(spekoLlm).withTts(spekoTts);
 
 // @ts-expect-error Speko STT is a global vendor.
 const _invalidCnSpekoStt: CNSttVendor = spekoStt;
-// @ts-expect-error Speko Router is a global vendor.
+// @ts-expect-error Speko LLM is a global vendor.
 const _invalidCnSpekoLlm: CNLlmVendor = spekoLlm;
 // @ts-expect-error Speko TTS is a global vendor.
 const _invalidCnSpekoTts: CNTtsVendor = spekoTts;
