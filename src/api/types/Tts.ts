@@ -28,7 +28,8 @@ export type Tts =
     | Agora.Tts.Mistral
     | Agora.Tts.Typecast
     | Agora.Tts.Smallestai
-    | Agora.Tts.Soniox;
+    | Agora.Tts.Soniox
+    | Agora.Tts.Speko;
 
 export namespace Tts {
     export interface Tencent extends Agora.TencentTts {
@@ -133,5 +134,9 @@ export namespace Tts {
 
     export interface Soniox extends Agora.SonioxTts {
         vendor: "soniox";
+    }
+
+    export interface Speko extends Agora.SpekoTts {
+        vendor: "speko";
     }
 }

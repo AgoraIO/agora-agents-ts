@@ -14,6 +14,7 @@ import {
     RTZRSTT,
     SmallestAISTT,
     SpeechmaticsSTT,
+    SpekoSTT,
 } from "../../../src/agentkit/vendors/stt.js";
 import { ElevenLabsTTS } from "../../../src/agentkit/vendors/tts.js";
 import { Area } from "../../../src/core/domain/index.js";
@@ -46,7 +47,7 @@ function baseAgent() {
 }
 
 describe("STT language serialization", () => {
-    test.each([ElevenLabsSTT, FishAudioSTT, QwenSTT])("%s rejects an empty API key", (Provider) => {
+    test.each([ElevenLabsSTT, FishAudioSTT, QwenSTT, SpekoSTT])("%s rejects an empty API key", (Provider) => {
         expect(() => new Provider({ apiKey: "" })).toThrow("requires apiKey");
     });
 

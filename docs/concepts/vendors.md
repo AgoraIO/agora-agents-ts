@@ -17,6 +17,7 @@ Each vendor is a typed class that validates options at construction time and ser
 | `Anthropic`   | Anthropic Claude        | `apiKey`, `model`, `url`, `headers`, `maxTokens`, `maxHistory?`                 |
 | `Gemini`      | Google Gemini           | `apiKey`, `model`, `url?`, `maxHistory?`                                        |
 | `Groq`        | Groq                    | `apiKey`, `model`, `url`, `maxHistory?`                                         |
+| `SpekoLLM` | Speko (global)          | `apiKey`; optional `model`, `url`, `reasoningEffort`, `params` |
 | `VertexAILLM` | Google Vertex AI        | `apiKey`, `model`, `projectId`, `location`, `url?`                              |
 | `AmazonBedrock` | Amazon Bedrock        | `accessKey`, `secretKey`, `region`, `model`                                     |
 | `Dify`        | Dify                    | `apiKey`, `url`, `model`, `user?`, `conversationId?`                            |
@@ -58,6 +59,7 @@ const llm = new OpenAI({
 | `XAiTTS`        | xAI              | Configurable                            |
 | `SmallestAITTS` | Smallest AI (global) | Configurable                         |
 | `SonioxTTS` | Soniox (global) | Configurable; only `apiKey` is required |
+| `SpekoTTS` | Speko (global) | Required output rate in Hz, for example `24000` |
 
 AgentKit exposes generic synthesis through `GenericTTS`. The current implementation accepts HTTP(S) endpoints and emits the generated `generic_http` wire vendor. WebSocket endpoints are not yet supported.
 
@@ -86,6 +88,7 @@ The `sampleRate` is critical when using avatars. See [Avatar Integration](../gui
 | `SpeechmaticsSTT` | Speechmatics      | `key`, `language`, `uri?`; deprecated `apiKey?`  |
 | `ElevenLabsSTT`   | ElevenLabs (global) | `apiKey`; optional `additionalParams` |
 | `FishAudioSTT`    | Fish Audio (global) | `apiKey`; optional `additionalParams` |
+| `SpekoSTT`        | Speko (global) | `apiKey`; optional `additionalParams` |
 | `DeepgramSTT`     | Deepgram          | `model` for Agora-managed `nova-2`/`nova-3`; `apiKey` for BYOK; `language?`, `smartFormat?`, `keyterm?` |
 | `MicrosoftSTT`    | Azure Speech      | `key`, `region`, `language`                      |
 | `OpenAISTT`       | OpenAI Whisper    | `apiKey`, `model?`, `language?`, `prompt?`       |

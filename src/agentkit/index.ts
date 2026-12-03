@@ -24,6 +24,10 @@ export type {
     MinimaxDuplexTtsParams,
     SonioxTts,
     SonioxTtsParams,
+    SpekoAsr,
+    SpekoAsrParams,
+    SpekoTts,
+    SpekoTtsParams,
     StepfunAsr,
     StepfunAsrParams,
 } from "../api/index.js";
@@ -388,6 +392,7 @@ export type {
     GeminiOptions,
     GroqOptions,
     OpenAIOptions,
+    SpekoLLMOptions,
     VertexAILLMOptions,
 } from "./vendors/llm.js";
 // LLM vendor classes
@@ -400,6 +405,7 @@ export {
     Gemini,
     Groq,
     OpenAI,
+    SpekoLLM,
     VertexAILLM,
 } from "./vendors/llm.js";
 export type {
@@ -451,6 +457,7 @@ export type {
     SarvamSTTOptions,
     SmallestAISTTOptions,
     SpeechmaticsSTTOptions,
+    SpekoSTTOptions,
     XAiSTTOptions,
 } from "./vendors/stt.js";
 // STT vendor classes
@@ -471,6 +478,7 @@ export {
     SarvamSTT,
     SmallestAISTT,
     SpeechmaticsSTT,
+    SpekoSTT,
     XAiSTT,
 } from "./vendors/stt.js";
 export type {
@@ -494,6 +502,7 @@ export type {
     SarvamTTSOptions,
     SmallestAITTSOptions,
     SonioxTTSOptions,
+    SpekoTTSOptions,
     TypecastTTSOptions,
     XAiTTSOptions,
 } from "./vendors/tts.js";
@@ -519,6 +528,7 @@ export {
     SarvamTTSLanguage,
     SmallestAITTS,
     SonioxTTS,
+    SpekoTTS,
     TypecastTTS,
     XAiTTS,
 } from "./vendors/tts.js";

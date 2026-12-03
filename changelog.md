@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [v2.17.0] — 2026-12-03
+
+### Added
+
+- **Speko ASR and TTS** — Global AgentKit helpers `SpekoSTT` and `SpekoTTS` support Speko credentials and additional provider parameters. ASR language follows the agent's turn detection. TTS takes an output sample rate and supports skip patterns.
+- **Speko LLM** — The global `SpekoLLM` helper uses Speko's OpenAI-compatible endpoint and defaults to model `auto` with reasoning effort `none`. The endpoint, model, and reasoning effort can be overridden.
+
 ## [v2.16.1] — 2026-12-03
 
 ### Fixed
