@@ -17,9 +17,10 @@ import type * as Agora from "../../api/index.js";
 import { AgentManagementClient } from "../../api/resources/agentManagement/client/Client.js";
 import { AgentsClient } from "../../api/resources/agents/client/Client.js";
 import type { BaseClientOptions } from "../../BaseClient.js";
+import { resolveGeminiLiveModel } from "../vendors/mllm.js";
 
 /** Base URL that serves the preview providers. */
-export const PREVIEW_API_BASE_URL = "https://partner.ai.agora.io/preview/api/conversational-ai-agent";
+export const PREVIEW_API_BASE_URL = "https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent";
 
 /**
  * Request header that opts a request into a preview provider family.
@@ -36,6 +37,8 @@ export const PREVIEW_FEATURE_HEADER = "agora-feature";
  * preview endpoint.
  */
 export const PreviewFeatures = {
+    /** Gemini Live EAP models. */
+    Gemini: "gemini",
     /** @deprecated Gemini ASR, Live, and TTS now use the production endpoint. */
     GeminiLive: "gemini-live",
     /** @deprecated GPT Live now uses the production endpoint. */
@@ -86,15 +89,21 @@ export function createPreviewRoute(client: AgoraClient, features: readonly Previ
     };
 }
 
-/** Compatibility helper; all formerly registered providers now use production. */
-export function requiredPreviewFeatures(_properties: Agora.StartAgentsRequest.Properties): PreviewFeature[] {
-    return [];
+function geminiLiveModelSpec(properties: Agora.StartAgentsRequest.Properties) {
+    const mllm = properties.mllm;
+    const model = mllm?.params?.model;
+    return mllm?.vendor === "gemini" && typeof model === "string" ? resolveGeminiLiveModel(model) : undefined;
 }
 
-const PRODUCTION_GEMINI_MLLM_MODELS: ReadonlySet<string> = new Set([
-    "models/gemini-3.8-live",
-    "models/gemini-3.8-live-extended-thinking",
-]);
+/**
+ * Returns the preview features a start request needs. Routing is chosen by
+ * `mllm.params.model` alone, using `GEMINI_LIVE_MODEL_TABLE`. It reads the
+ * request body rather than the vendor classes, so hand-written configs are
+ * covered too.
+ */
+export function requiredPreviewFeatures(properties: Agora.StartAgentsRequest.Properties): PreviewFeature[] {
+    return geminiLiveModelSpec(properties)?.preview === true ? [PreviewFeatures.Gemini] : [];
+}
 
 /**
  * Normalizes the historical Gemini preview greeting field for production.
@@ -102,13 +111,10 @@ const PRODUCTION_GEMINI_MLLM_MODELS: ReadonlySet<string> = new Set([
  * not need to change code when moving an existing request to production.
  */
 export function applyPreviewShape(properties: Agora.StartAgentsRequest.Properties): void {
+    // Applies to every model in GEMINI_LIVE_MODEL_TABLE, EAP models included,
+    // so an EAP body stays identical to the GA body.
     const mllm = properties.mllm;
-    if (
-        !mllm ||
-        mllm.vendor !== "gemini" ||
-        typeof mllm.params?.model !== "string" ||
-        !PRODUCTION_GEMINI_MLLM_MODELS.has(mllm.params.model)
-    ) {
+    if (!mllm || geminiLiveModelSpec(properties) === undefined) {
         return;
     }
     if (mllm.greeting_message === undefined && mllm.greeting !== undefined) {

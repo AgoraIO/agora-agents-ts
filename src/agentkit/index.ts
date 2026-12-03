@@ -412,6 +412,8 @@ export type {
     AzureOpenAIRealtimeOptions,
     AzureOpenAIRealtimeParams,
     GeminiLiveModel,
+    GeminiLiveModelRow,
+    GeminiLiveModelSpec,
     GeminiLiveOptions,
     GeminiLiveVoice,
     GeminiPreviewVoice,
@@ -425,6 +427,8 @@ export type {
 // MLLM vendor classes
 export {
     AzureOpenAIRealtime,
+    GEMINI_EAP_MLLM_MODELS,
+    GEMINI_LIVE_MODEL_TABLE,
     GEMINI_MLLM_DEFAULT_MODEL,
     GEMINI_MLLM_URL,
     GEMINI_PREVIEW_MLLM_URL,

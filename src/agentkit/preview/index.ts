@@ -24,11 +24,15 @@ export {
 } from "./client.js";
 export type {
     GeminiLiveModel,
+    GeminiLiveModelRow,
+    GeminiLiveModelSpec,
     GeminiLiveVoice,
     GeminiPreviewVoice,
     GeminiThinkingLevel,
 } from "./vendors.js";
 export {
+    GEMINI_EAP_MLLM_MODELS,
+    GEMINI_LIVE_MODEL_TABLE,
     GEMINI_MLLM_DEFAULT_MODEL,
     GEMINI_MLLM_URL,
     GEMINI_PREVIEW_MLLM_URL,

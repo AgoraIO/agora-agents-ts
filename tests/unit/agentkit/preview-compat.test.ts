@@ -29,7 +29,7 @@ describe("preview public API compatibility", () => {
         expect(PreviewOpenAIGPTLive).toBe(ProductionOpenAIGPTLive);
         expect(GeminiLiveModels).toBe(ProductionGeminiLiveModels);
         expect(createPreviewRoute).toBeTypeOf("function");
-        expect(PREVIEW_API_BASE_URL).toContain("/preview/");
+        expect(PREVIEW_API_BASE_URL).toBe("https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent");
         expect(PREVIEW_FEATURE_HEADER).toBe("agora-feature");
         expect(PreviewFeatures.GeminiLive).toBe("gemini-live");
         expect(previewRequestHeaders([PreviewFeatures.GeminiLive], { custom: "kept" })).toEqual({

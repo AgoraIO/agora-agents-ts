@@ -137,7 +137,7 @@ describe("Gemini STT", () => {
         await expect(session.start()).resolves.toBe("agent-1");
 
         const [url, init] = fetchMock.mock.calls[0] ?? [];
-        expect(String(url)).not.toContain("partner.ai.agora.io/preview");
+        expect(String(url)).not.toContain("us-west-1-preview.ai.agora.io");
         expect(new Headers(init?.headers).get("agora-feature")).toBeNull();
         const request = JSON.parse(init?.body as string);
         expect(request.properties.asr.params).toMatchObject({

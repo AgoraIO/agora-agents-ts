@@ -81,6 +81,26 @@ describe("ConvoAI tokens", () => {
             9: { privileges: {} },
         });
     });
+
+    // agora-token 2.0.7 changed ConvoAITokenBuilder.buildToken to
+    // (appId, appCertificate, channelName, account, tokenExpire, privilegeExpire).
+    // Passing the 2.0.6 role argument there signs a token that expires in 1 second.
+    it.each([
+        [{}, 86400, 86400],
+        [{ tokenExpire: 600 }, 600, 600],
+        [{ tokenExpire: 600, privilegeExpire: 300 }, 600, 300],
+    ] as const)("sign the requested token and privilege expiry: %j", (expiry, tokenTtl, privilegeTtl) => {
+        const decoded = decode(
+            generateConvoAIToken({ appId, appCertificate, channelName: "room", uid: 42, ...expiry }),
+        );
+        expect(decoded.expiry).toBe(tokenTtl);
+        const p = privilegeTtl;
+        expect(decoded.services).toEqual({
+            1: { channel: "room", account: "42", privileges: { 1: p, 2: p, 3: p, 4: p } },
+            2: { account: "42", privileges: { 1: p } },
+            9: { privileges: {} },
+        });
+    });
 });
 
 describe("client tokens", () => {

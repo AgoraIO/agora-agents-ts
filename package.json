@@ -1,6 +1,6 @@
 {
     "name": "agora-agents",
-    "version": "2.15.0",
+    "version": "2.16.1",
     "private": false,
     "repository": "github:AgoraIO/agora-agents-ts",
     "type": "commonjs",
@@ -49,7 +49,7 @@
         "test:coverage:unit": "vitest run --project unit --coverage"
     },
     "dependencies": {
-        "agora-token": "^2.0.6"
+        "agora-token": "^2.0.7"
     },
     "devDependencies": {
         "webpack": "^5.97.1",
