@@ -485,6 +485,8 @@ For both `AresSTT` and `FengmingSTT`, `keywords` is serialized at the ASR top le
 
 `GeminiSTT.model` defaults to `gemini-3.5-transcribe-live`, and `sampleRate` defaults to `16000`. `languageHints` serializes as `params.language_hints`; deprecated `languageCodes` is used only when `languageHints` is unset. Omitted arrays are not sent, while explicitly empty arrays are preserved. `customVocabulary` cannot be combined with `wordTimestamp: true`.
 
+Set `model` to `gemini-transcribe-live-1` or `gemini-transcribe-1` to route the session automatically through the preview endpoint with `agora-feature: gemini`. The SDK uses the configured regional production endpoint for other Gemini ASR model IDs. [Gemini ASR preview models](../guides/preview-endpoint.md#gemini-asr-preview-models)
+
 `SpeechmaticsSTT` always serializes its credential as `asr.params.key`. The deprecated `apiKey` option remains accepted for backward compatibility and is normalized to `key`; when both are provided, `key` takes precedence. `DeepgramSTT` keeps the public `apiKey` option and serializes it as the generated `asr.params.api_key` field.
 
 ### SmallestAISTT

@@ -6,10 +6,12 @@ description: Production migration compatibility and retained preview routing hel
 
 # Preview Endpoint
 
-Gemini TTS, Gemini 3.8 MLLMs, OpenAI GPT Live, and Gemini STT are served by the production Conversational AI gateway.
+Gemini TTS, Gemini 3.8 MLLMs, OpenAI GPT Live, and the Gemini 3.5 and 3.7 transcription models are served by the production Conversational AI gateway.
 The [Gemini Live EAP models](#gemini-live-eap-models) are the exception.
 Existing integrations require no routing changes: `AgentSession` sends them through the client's configured
 regional endpoint without a preview feature header.
+
+Gemini ASR also has models served by the preview endpoint. [Gemini ASR preview models](#gemini-asr-preview-models)
 
 ```typescript
 import { Agent, GeminiLive, GeminiLiveModels } from "agora-agents";
@@ -128,6 +130,55 @@ reported to the API team. Until it is fixed, `advanced_features.enable_mllm` is 
 working, and the SDK may switch back to `mllm.enable` once the API is fixed. Only Gemini Live was verified; other MLLM
 vendors were not tested, and the SDK uses `enable_mllm` for them too.
 
+## Gemini ASR preview models
+
+The `GeminiSTT` constructor accepts these exact model IDs for preview routing.
+
+- `gemini-transcribe-live-1`
+- `gemini-transcribe-1`
+
+`AgentSession` checks `asr.vendor` and `asr.params.model` in the resolved start request. When the vendor is `gemini`
+and the model matches either ID, the SDK uses the preview endpoint with `agora-feature: gemini` for the entire
+session. This works with `GeminiSTT` and with hand-written ASR configurations passed through the session builder. All
+other Gemini ASR model IDs use the client's configured regional production endpoint, including the
+`gemini-3.5-transcribe-live` default and `gemini-3.7-transcribe-live`.
+
+The example configures ASR on an existing cascading agent with an LLM and TTS.
+
+<!-- snippet: fragment -->
+
+```typescript
+import { GeminiSTT } from "agora-agents";
+
+const previewAgent = agent.withStt(
+    new GeminiSTT({
+        apiKey: process.env.GOOGLE_API_KEY!,
+        model: "gemini-transcribe-live-1",
+    }),
+);
+```
+
+### Stopping a Gemini ASR preview agent by ID
+
+Use `session.stop()` when you have the session. Once the session starts, requests through `session.raw` also use its
+preview route. The shared `client.agents` and `client.stopAgent()` use the configured regional production endpoint.
+
+If you only have the agent ID, create a preview route with `PreviewFeatures.Gemini`. The route reuses Basic Auth or
+a prebuilt token configured on the client. In App Credentials mode, pass a valid ConvoAI REST token in the per-request
+`Authorization` header using the form `agora token=<token>`.
+
+<!-- snippet: fragment -->
+
+```typescript
+import { createPreviewRoute, PreviewFeatures } from "agora-agents";
+
+const route = createPreviewRoute(client, [PreviewFeatures.Gemini]);
+const headers = client.authMode === "app-credentials"
+    ? { Authorization: `agora token=${convoAiRestToken}` }
+    : undefined;
+await route.agents.stop({ appid: client.appId, agentId }, { headers });
+```
+
 ## Base URL
 
 ```
@@ -150,6 +201,9 @@ The `agentkit/preview/gemini-tts` module re-exports the production TTS class, mo
 `GEMINI_PREVIEW_MLLM_URL` constant remains as an alias to `GEMINI_MLLM_URL`. These exports do not enable preview
 routing. A hand-written Gemini 3.8 config using the old `mllm.greeting` field is normalized to
 `mllm.greeting_message` before the production request is sent.
+
+The `agentkit/preview` paths are internal source modules. Consumers of the npm package import the public vendor
+classes, types, and preview routing helpers from `agora-agents`.
 
 ## Adding a preview provider
 
