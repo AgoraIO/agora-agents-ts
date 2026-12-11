@@ -68,6 +68,12 @@ export const GeminiSTTModels = {
 /** A Gemini transcription model. Known models autocomplete while newer model names remain accepted. */
 export type GeminiSTTModel = (typeof GeminiSTTModels)[keyof typeof GeminiSTTModels] | (string & {});
 
+const GEMINI_ASR_PREVIEW_MODELS: ReadonlySet<string> = new Set(["gemini-transcribe-live-1", "gemini-transcribe-1"]);
+
+export function isGeminiAsrEapModel(model: string): boolean {
+    return GEMINI_ASR_PREVIEW_MODELS.has(model);
+}
+
 /** Transcription output mode for Gemini ASR. */
 export const GeminiTranscriptionMode = {
     Smart: "SMART",

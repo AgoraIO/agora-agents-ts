@@ -7,6 +7,8 @@ import {
     GeminiSTT,
     OpenAIGPTLive,
     PREVIEW_API_BASE_URL,
+    PreviewFeatures,
+    previewRequestHeaders,
     requiredPreviewFeatures,
 } from "../../../src/agentkit/preview/index.js";
 import { Gemini, OpenAI } from "../../../src/agentkit/vendors/llm.js";
@@ -17,6 +19,7 @@ import type * as Agora from "../../../src/api/index.js";
 import { Area } from "../../../src/core/domain/index.js";
 
 const API_KEY = "AIza-test-key";
+const GEMINI_ASR_PREVIEW_MODEL_IDS = ["gemini-transcribe-live-1", "gemini-transcribe-1"];
 
 describe("Gemini 3.8 production MLLM routing", () => {
     test("rejects a blank API key at runtime", () => {
@@ -112,11 +115,11 @@ function sessionOptions() {
 }
 
 /**
- * Completes an agent with GA Gemini ASR plus Gemini LLM and Google TTS.
+ * Completes an agent with Gemini ASR, Gemini LLM, and Google TTS.
  */
-function withGeminiAsr(agent: Agent): Agent {
+function withGeminiAsr(agent: Agent, model?: string): Agent {
     return agent
-        .withStt(new GeminiSTT({ apiKey: API_KEY, languageCodes: ["en-US"] }))
+        .withStt(new GeminiSTT({ apiKey: API_KEY, languageCodes: ["en-US"], model }))
         .withLlm(new Gemini({ apiKey: API_KEY, model: "gemini-2.0-flash" }))
         .withTts(
             new GoogleTTS({
@@ -256,21 +259,48 @@ describe("Gemini 3.5 Transcribe ASR (GA)", () => {
 });
 
 describe("session-scoped preview routing", () => {
-    test("sends Gemini ASR sessions to the GA endpoint without a preview gate", async () => {
+    test.each(GEMINI_ASR_PREVIEW_MODEL_IDS)("keeps %s on the preview endpoint for the session", async (model) => {
         const fetchMock = vi
             .fn<typeof fetch>()
             .mockImplementation(async () => new Response(JSON.stringify({ agent_id: "agent-1" }), { status: 200 }));
-
-        const session = withGeminiAsr(new Agent({ client: createClient(fetchMock) })).createSession(sessionOptions());
+        const client = createClient(fetchMock);
+        const session = withGeminiAsr(new Agent({ client }), model).createSession(sessionOptions());
 
         await session.start();
+        await session.stop();
 
-        expect(fetchMock).toHaveBeenCalledOnce();
-        expect(String(fetchMock.mock.calls[0]?.[0]).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
-
-        const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
-        expect(headers.get("agora-feature")).toBeNull();
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        for (const [url, init] of fetchMock.mock.calls) {
+            expect(String(url).startsWith(`${PREVIEW_API_BASE_URL}/`)).toBe(true);
+            expect(new Headers(init?.headers).get("agora-feature")).toBe("gemini");
+        }
+        expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).properties.asr).toEqual({
+            vendor: "gemini",
+            language: "en-US",
+            params: { api_key: API_KEY, model, sample_rate: 16000, language_hints: ["en-US"] },
+        });
     });
+
+    test.each(["gemini-3.5-transcribe-live", "gemini-3.7-transcribe-live"])(
+        "sends %s to the GA endpoint without a preview gate",
+        async (model) => {
+            const fetchMock = vi
+                .fn<typeof fetch>()
+                .mockImplementation(async () => new Response(JSON.stringify({ agent_id: "agent-1" }), { status: 200 }));
+
+            const session = withGeminiAsr(new Agent({ client: createClient(fetchMock) }), model).createSession(
+                sessionOptions(),
+            );
+
+            await session.start();
+
+            expect(fetchMock).toHaveBeenCalledOnce();
+            expect(String(fetchMock.mock.calls[0]?.[0]).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
+
+            const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
+            expect(headers.get("agora-feature")).toBeNull();
+        },
+    );
 
     test("keeps the full Gemini ASR session lifecycle on the GA endpoint", async () => {
         // A fresh Response per call: a body can only be read once.
@@ -340,15 +370,39 @@ describe("session-scoped preview routing", () => {
 });
 
 describe("preview feature detection", () => {
+    test.each(GEMINI_ASR_PREVIEW_MODEL_IDS)("routes raw Gemini ASR %s by model ID", (model) => {
+        const properties = {
+            asr: { vendor: "gemini", params: { model } },
+            mllm: { vendor: "gemini", params: { model: GeminiLiveModels.Live4 } },
+        } as Agora.StartAgentsRequest.Properties;
+        expect(requiredPreviewFeatures({ asr: properties.asr })).toEqual([PreviewFeatures.Gemini]);
+        expect(requiredPreviewFeatures({ mllm: properties.mllm })).toEqual([PreviewFeatures.Gemini]);
+        const features = requiredPreviewFeatures(properties);
+        expect(features).toEqual([PreviewFeatures.Gemini]);
+        expect(previewRequestHeaders(features)).toEqual({ "agora-feature": "gemini" });
+    });
+
     test("leaves the GA Gemini ASR vendor off preview routing", () => {
         expect(
             requiredPreviewFeatures({ asr: { vendor: "gemini" } } as unknown as Agora.StartAgentsRequest.Properties),
         ).toEqual([]);
     });
 
+    test.each([123, { id: "gemini-transcribe-live-1" }, "models/gemini-transcribe-live-1"])(
+        "leaves unlisted or malformed Gemini ASR model %j off preview routing",
+        (model) => {
+            const properties = {
+                asr: { vendor: "gemini", params: { model } },
+            } as unknown as Agora.StartAgentsRequest.Properties;
+            expect(requiredPreviewFeatures(properties)).toEqual([]);
+        },
+    );
+
     test("leaves a GA pipeline alone", () => {
         expect(
-            requiredPreviewFeatures({ asr: { vendor: "microsoft" } } as unknown as Agora.StartAgentsRequest.Properties),
+            requiredPreviewFeatures({
+                asr: { vendor: "microsoft", params: { model: "gemini-transcribe-live-1" } },
+            } as unknown as Agora.StartAgentsRequest.Properties),
         ).toEqual([]);
     });
 

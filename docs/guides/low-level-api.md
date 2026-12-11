@@ -54,3 +54,5 @@ const info = await session.raw.get({
 ```
 
 You must pass `appid` and `agentId` manually when using generated raw methods.
+
+After `start()`, `session.raw` uses the session's resolved route. Direct `client.agents` calls use the configured regional production endpoint. [Preview Endpoint](preview-endpoint.md)

@@ -18,6 +18,7 @@ import { AgentManagementClient } from "../../api/resources/agentManagement/clien
 import { AgentsClient } from "../../api/resources/agents/client/Client.js";
 import type { BaseClientOptions } from "../../BaseClient.js";
 import { resolveGeminiLiveModel } from "../vendors/mllm.js";
+import { isGeminiAsrEapModel } from "../vendors/stt.js";
 
 /** Base URL that serves the preview providers. */
 export const PREVIEW_API_BASE_URL = "https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent";
@@ -37,7 +38,7 @@ export const PREVIEW_FEATURE_HEADER = "agora-feature";
  * preview endpoint.
  */
 export const PreviewFeatures = {
-    /** Gemini Live EAP models. */
+    /** Gemini Live EAP models. Also used by Gemini ASR EAP models. */
     Gemini: "gemini",
     /** @deprecated Gemini ASR, Live, and TTS now use the production endpoint. */
     GeminiLive: "gemini-live",
@@ -96,13 +97,18 @@ function geminiLiveModelSpec(properties: Agora.StartAgentsRequest.Properties) {
 }
 
 /**
- * Returns the preview features a start request needs. Routing is chosen by
- * `mllm.params.model` alone, using `GEMINI_LIVE_MODEL_TABLE`. It reads the
+ * Returns the preview features a start request needs. MLLM routing is chosen
+ * by `mllm.params.model` alone, using `GEMINI_LIVE_MODEL_TABLE`. It reads the
  * request body rather than the vendor classes, so hand-written configs are
  * covered too.
+ *
+ * Gemini ASR preview routing checks `asr.vendor` and `asr.params.model`.
  */
 export function requiredPreviewFeatures(properties: Agora.StartAgentsRequest.Properties): PreviewFeature[] {
-    return geminiLiveModelSpec(properties)?.preview === true ? [PreviewFeatures.Gemini] : [];
+    const asr = properties.asr;
+    const model = asr?.vendor === "gemini" ? asr.params?.model : undefined;
+    const needsGeminiAsrPreview = typeof model === "string" && isGeminiAsrEapModel(model);
+    return needsGeminiAsrPreview || geminiLiveModelSpec(properties)?.preview === true ? [PreviewFeatures.Gemini] : [];
 }
 
 /**

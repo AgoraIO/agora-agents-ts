@@ -101,6 +101,8 @@ The `sampleRate` is critical when using avatars. See [Avatar Integration](../gui
 
 `AresSTT` and `FengmingSTT` serialize `keywords` at the ASR top level (`asr.keywords`), while arbitrary fields passed through `additionalParams` are kept under `asr.params`.
 
+`AgentSession` selects the preview endpoint when `GeminiSTT` uses `gemini-transcribe-live-1` or `gemini-transcribe-1`. [Gemini ASR preview models](../guides/preview-endpoint.md#gemini-asr-preview-models)
+
 <!-- snippet: executable -->
 
 ```typescript
