@@ -573,7 +573,6 @@ new FishAudioRealtime(options: FishAudioRealtimeOptions)
 | `voice` | `string` | Yes | Fish voice ID |
 | `model` | `string` | No | Defaults to `realtime-1-mini` (`FishAudioRealtimeModels.Mini`) |
 | `url` | `string` | No | Defaults to `wss://api.fish.audio/v1/realtime` (`FISH_AUDIO_REALTIME_URL`) |
-| `inputAudioTranscription` | `Record<string, unknown>` | No | Defaults to `{ model: 'whisper-1' }`. A supplied value replaces the default. |
 | `instructions` | `string` | No | System instructions |
 | `greetingMessage` | `string` | No | Agent greeting message |
 | `failureMessage` | `string` | No | Message played when the model call fails |
@@ -583,7 +582,7 @@ new FishAudioRealtime(options: FishAudioRealtimeOptions)
 | `turnDetection` | `MllmTurnDetectionConfig` | No | MLLM turn detection configuration |
 | `tools` / `mcpServers` | | No | Shared MLLM tool options |
 
-Missing or empty `apiKey` or `voice` throws.
+Caller transcripts are on by default. Fish transcribes with its own model, and caller transcripts arrive once per completed turn. Missing or empty `apiKey` or `voice` throws.
 
 ### OpenAIGPTLive
 
