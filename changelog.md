@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 
 - Added preview access for the Gemini ASR models `gemini-transcribe-live-1` and `gemini-transcribe-1`.
-- Added Fish Audio Realtime-1 Mini preview access through `OpenAIRealtime`. A request with `mllm.vendor` set to `openai`, `mllm.params.model` set to `realtime-1-mini`, and `mllm.url` set to `wss://api.fish.audio/v1/realtime` uses `agora-feature: fish-audio` throughout the session. [Fish Audio preview setup](docs/guides/preview-endpoint.md#fish-audio-realtime-1-mini)
+- Added preview access for Fish Realtime-1 Mini.
 
 ## [v2.16.1] — 2026-12-03
 
