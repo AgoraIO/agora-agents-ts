@@ -60,13 +60,28 @@ function isDeepgramManagedModel(model: string | undefined): model is DeepgramPre
     return model !== undefined && DeepgramPresetModels.includes(model.trim().toLowerCase() as DeepgramPresetModel);
 }
 
-/** Gemini transcription models. */
+/**
+ * Gemini transcription models.
+ *
+ * `TranscribeLive1` and `Transcribe1` are preview models that route to the preview endpoint.
+ */
 export const GeminiSTTModels = {
     Transcribe35Live: "gemini-3.5-transcribe-live",
+    TranscribeLive1: "gemini-transcribe-live-1",
+    Transcribe1: "gemini-transcribe-1",
 } as const;
 
 /** A Gemini transcription model. Known models autocomplete while newer model names remain accepted. */
 export type GeminiSTTModel = (typeof GeminiSTTModels)[keyof typeof GeminiSTTModels] | (string & {});
+
+const GEMINI_ASR_PREVIEW_MODELS: ReadonlySet<string> = new Set([
+    GeminiSTTModels.TranscribeLive1,
+    GeminiSTTModels.Transcribe1,
+]);
+
+export function isGeminiAsrPreviewModel(model: string): boolean {
+    return GEMINI_ASR_PREVIEW_MODELS.has(model);
+}
 
 /** Transcription output mode for Gemini ASR. */
 export const GeminiTranscriptionMode = {

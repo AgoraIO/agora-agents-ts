@@ -1,15 +1,17 @@
 ---
 sidebar_position: 10
 title: Preview Endpoint
-description: Production migration compatibility and retained preview routing helpers.
+description: Preview routing for Fish Audio Realtime-1 Mini, Gemini Live, and Gemini ASR.
 ---
 
 # Preview Endpoint
 
-Gemini TTS, Gemini 3.8 MLLMs, OpenAI GPT Live, and Gemini STT are served by the production Conversational AI gateway.
-The [Gemini Live EAP models](#gemini-live-eap-models) are the exception.
+Gemini TTS, Gemini 3.8 MLLMs, OpenAI GPT Live, and the Gemini 3.5 and 3.7 transcription models are served by the production Conversational AI gateway.
+The [Gemini Live preview models](#gemini-live-preview-models) are the exception.
 Existing integrations require no routing changes: `AgentSession` sends them through the client's configured
 regional endpoint without a preview feature header.
+
+The preview endpoint also serves [Gemini ASR preview models](#gemini-asr-preview-models) and [Fish Audio Realtime-1 Mini](#fish-audio-realtime-1-mini).
 
 ```typescript
 import { Agent, GeminiLive, GeminiLiveModels } from "agora-agents";
@@ -28,10 +30,10 @@ const agentId = await session.start();
 ```
 
 The low-latency `models/gemini-3.8-live` model is the default. `thinkingLevel` is sent only for
-`models/gemini-3.8-live-extended-thinking` and the EAP `gemini-4-live` model. Gemini sessions keep the Google credential at top-level
+`models/gemini-3.8-live-extended-thinking` and the preview `gemini-4-live` model. Gemini sessions keep the Google credential at top-level
 `mllm.api_key`, never at `mllm.params.api_key`, and use the production `mllm.greeting_message` field.
 
-## Gemini Live EAP models
+## Gemini Live preview models
 
 `gemini-4-live` and `gemini-4-live-translate` run on the preview endpoint behind `agora-feature: gemini`. `AgentSession` detects them from `mllm.params.model` in the resolved body, so `GeminiLive` and hand-written configs route the same way. Model IDs are sent exactly as written, without a `models/` prefix.
 
@@ -72,7 +74,7 @@ Only `gemini-4-live-translate` uses them.
 
 Routing is chosen by model name only. `GEMINI_LIVE_MODEL_TABLE` in `src/agentkit/vendors/mllm.ts` maps each model ID to
 `{ preview }`. The same table selects the Gemini 3.8 builder path, the production greeting normalization, and the
-preview route, and `GEMINI_EAP_MLLM_MODELS` is derived from it. A model missing from the table uses the legacy Gemini
+preview route, and `GEMINI_PREVIEW_MLLM_MODELS` is derived from it. A model missing from the table uses the legacy Gemini
 path and the production route.
 
 ```typescript
@@ -95,7 +97,7 @@ have no effect.
 
 ### Start body
 
-A minimal EAP session sends exactly the GA body:
+A minimal preview session sends exactly the GA body:
 
 ```json
 {
@@ -128,13 +130,102 @@ reported to the API team. Until it is fixed, `advanced_features.enable_mllm` is 
 working, and the SDK may switch back to `mllm.enable` once the API is fixed. Only Gemini Live was verified; other MLLM
 vendors were not tested, and the SDK uses `enable_mllm` for them too.
 
+## Gemini ASR preview models
+
+The `GeminiSTT` constructor accepts these exact model IDs for preview routing.
+
+- `gemini-transcribe-live-1`
+- `gemini-transcribe-1`
+
+`AgentSession` checks `asr.vendor` and `asr.params.model` in the resolved start request. When the vendor is `gemini`
+and the model matches either ID, the SDK uses the preview endpoint with `agora-feature: gemini` for the entire
+session. This works with `GeminiSTT` and with hand-written ASR configurations passed through the session builder. All
+other Gemini ASR model IDs use the client's configured regional production endpoint, including the
+`gemini-3.5-transcribe-live` default and `gemini-3.7-transcribe-live`.
+
+The example configures ASR on an existing cascading agent with an LLM and TTS.
+
+<!-- snippet: fragment -->
+
+```typescript
+import { GeminiSTT, GeminiSTTModels } from "agora-agents";
+
+const previewAgent = agent.withStt(
+    new GeminiSTT({
+        apiKey: process.env.GOOGLE_API_KEY!,
+        model: GeminiSTTModels.TranscribeLive1,
+    }),
+);
+```
+
+### Stopping a Gemini ASR preview agent by ID
+
+Use `session.stop()` when you have the session. Once the session starts, requests through `session.raw` also use its
+preview route. The shared `client.agents` and `client.stopAgent()` use the configured regional production endpoint.
+
+If you only have the agent ID, create a preview route with `PreviewFeatures.Gemini`. The route reuses Basic Auth or
+a prebuilt token configured on the client. In App Credentials mode, pass a valid ConvoAI REST token in the per-request
+`Authorization` header using the form `agora token=<token>`.
+
+<!-- snippet: fragment -->
+
+```typescript
+import { createPreviewRoute, PreviewFeatures } from "agora-agents";
+
+const route = createPreviewRoute(client, [PreviewFeatures.Gemini]);
+const headers = client.authMode === "app-credentials"
+    ? { Authorization: `agora token=${convoAiRestToken}` }
+    : undefined;
+await route.agents.stop({ appid: client.appId, agentId }, { headers });
+```
+
+## Fish Audio Realtime-1 Mini
+
+Fish Realtime-1 Mini is a speech-to-speech model that speaks the OpenAI Realtime protocol. Use `FishAudioRealtime` with your Fish API key and voice ID. It sends `mllm.vendor: "openai"` underneath, so the request body is unchanged. `new OpenAIRealtime({ apiKey, url: "wss://api.fish.audio/v1/realtime", model: "realtime-1-mini", voice, inputAudioTranscription: { model: "whisper-1" } })` is equivalent and keeps working.
+
+`FishAudioRealtime` defaults `url` to `wss://api.fish.audio/v1/realtime` (`FISH_AUDIO_REALTIME_URL`), `model` to `realtime-1-mini` (`FishAudioRealtimeModels.Mini`), and `inputAudioTranscription` to `{ model: "whisper-1" }`. Fish omits caller transcripts without it. A value you supply replaces the default. `apiKey` and `voice` are required.
+
+`AgentSession` selects the preview endpoint with `agora-feature: fish-audio` when the resolved request has `mllm.vendor` set to `openai`, `mllm.url` set to `wss://api.fish.audio/v1/realtime`, and `mllm.params.model` set to `realtime-1-mini`. Routing is based on the request body, so a custom `url` uses production. This applies to hand-written MLLM configurations as well. The example enables RTM to receive transcript events.
+
+<!-- snippet: fragment -->
+
+```typescript
+import { Agent, FishAudioRealtime } from "agora-agents";
+
+const session = new Agent({ client })
+    .withMllm(
+        new FishAudioRealtime({
+            apiKey: process.env.FISH_AUDIO_API_KEY!,
+            voice: process.env.FISH_AUDIO_VOICE_ID!,
+        }),
+    )
+    .withAdvancedFeatures({ enable_rtm: true })
+    .createSession({ channel: "demo", agentUid: "1", remoteUids: ["100"] });
+
+const agentId = await session.start();
+```
+
+Use `session.stop()` to stop the agent through its preview route. If you have only the agent ID, select `PreviewFeatures.FishAudio` in `createPreviewRoute`. The route reuses Basic Auth or a prebuilt token configured on the client. A client configured with App Credentials needs a valid ConvoAI REST token in the request's `Authorization` header.
+
+<!-- snippet: fragment -->
+
+```typescript
+import { createPreviewRoute, PreviewFeatures } from "agora-agents";
+
+const route = createPreviewRoute(client, [PreviewFeatures.FishAudio]);
+const headers = client.authMode === "app-credentials"
+    ? { Authorization: `agora token=${convoAiRestToken}` }
+    : undefined;
+await route.agents.stop({ appid: client.appId, agentId }, { headers });
+```
+
 ## Base URL
 
 ```
 https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent
 ```
 
-This is the EAP preview environment. Request paths append to it exactly as they do in production, for example
+This is the preview environment. Request paths append to it exactly as they do in production, for example
 `POST {base}/v2/projects/{appId}/join`. Unlike the legacy host, the base has no `/preview` segment: the service path is
 `/api/conversational-ai-agent`, the same as production. `{host}/preview/api/conversational-ai-agent`,
 `{host}/conversational-ai-agent`, and the bare host all return `404 NotFound`.
@@ -150,6 +241,9 @@ The `agentkit/preview/gemini-tts` module re-exports the production TTS class, mo
 `GEMINI_PREVIEW_MLLM_URL` constant remains as an alias to `GEMINI_MLLM_URL`. These exports do not enable preview
 routing. A hand-written Gemini 3.8 config using the old `mllm.greeting` field is normalized to
 `mllm.greeting_message` before the production request is sent.
+
+The `agentkit/preview` paths are internal source modules. Consumers of the npm package import the public vendor
+classes, types, and preview routing helpers from `agora-agents`.
 
 ## Adding a preview provider
 

@@ -21,7 +21,7 @@ import type {
 import { AliyunLLM, FengmingSTT, MiniMaxCNTTS } from "../vendors/cn.js";
 import { OpenAI } from "../vendors/llm.js";
 import type { AzureOpenAIRealtimeOptions, AzureOpenAIRealtimeParams, QwenOmniOptions } from "../vendors/mllm.js";
-import { AzureOpenAIRealtime, QwenOmni } from "../vendors/mllm.js";
+import { AzureOpenAIRealtime, FishAudioRealtime, QwenOmni } from "../vendors/mllm.js";
 import { DeepgramSTT, GeminiSTT, RTZRSTT, SmallestAISTT } from "../vendors/stt.js";
 import { GenericTTS, MiniMaxTTS, SmallestAITTS } from "../vendors/tts.js";
 
@@ -79,6 +79,8 @@ const globalMllm: GlobalMllmVendor = new AzureOpenAIRealtime({
     turnDetection: { mode: "server_vad" },
 });
 new Agent({ client }).withMllm(globalMllm);
+const globalFishMllm: GlobalMllmVendor = new FishAudioRealtime({ apiKey: "fish-key", voice: "fish-voice" });
+new Agent({ client }).withMllm(globalFishMllm);
 
 type Assert<T extends true> = T;
 type IsExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -166,6 +168,8 @@ const _invalidGlobalMllm: GlobalMllmVendor = new QwenOmni({
         url: "wss://dashscope.aliyuncs.com/api-ws/v1/realtime",
     });
     new Agent({ client }).withMllm(cnMllm);
+    // @ts-expect-error Fish Audio Realtime is a global MLLM vendor.
+    const _invalidCnFishMllm: CNMllmVendor = new FishAudioRealtime({ apiKey: "fish-key", voice: "fish-voice" });
     // @ts-expect-error Azure OpenAI Realtime is a global MLLM vendor.
     const _invalidCnMllm: CNMllmVendor = new AzureOpenAIRealtime({
         apiKey: "azure-key",

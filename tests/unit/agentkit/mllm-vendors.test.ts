@@ -29,7 +29,7 @@ import { Area } from "../../../src/core/domain/index.js";
 const APP_ID = "0".repeat(32);
 const SESSION = { name: "enable-fix", channel: "enable-fix-channel", agentUid: "1", remoteUids: ["100"] };
 const SESSION_OPTS = { channel: "channel", token: "test-token", agentUid: "1", remoteUids: ["100"] };
-const EAP_MODELS = [GeminiLiveModels.Live4, GeminiLiveModels.Live4Translate];
+const PREVIEW_MODELS = [GeminiLiveModels.Live4, GeminiLiveModels.Live4Translate];
 
 function fakeClient() {
     const fetchMock = vi
@@ -57,8 +57,8 @@ async function captureJoin(build: (agent: Agent) => Agent): Promise<Captured> {
 
 const MLLM_VENDORS: [string, () => BaseMLLM][] = [
     ["GeminiLive GA", () => new GeminiLive({ apiKey: "k", model: GeminiLiveModels.Live38 })],
-    ...EAP_MODELS.map((model): [string, () => BaseMLLM] => [
-        `GeminiLive EAP ${model}`,
+    ...PREVIEW_MODELS.map((model): [string, () => BaseMLLM] => [
+        `GeminiLive preview ${model}`,
         () => new GeminiLive({ apiKey: "k", model }),
     ]),
     ["GeminiLive legacy model", () => new GeminiLive({ apiKey: "k", model: "gemini-live-2.5-flash" })],
@@ -148,25 +148,28 @@ describe("MLLM is enabled through advanced_features.enable_mllm", () => {
         expect(bare.advanced_features).toBeUndefined();
     });
 
-    test.each(EAP_MODELS)("%s routes to the preview host and the body equals GA apart from model", async (model) => {
-        const build = (m: string) => (agent: Agent) =>
-            agent
-                .withAdvancedFeatures({ enable_rtm: true })
-                .withParameters({ enable_metrics: true })
-                .withMllm(new GeminiLive({ apiKey: "k", model: m, instructions: "Be brief." }));
-        const eap = await captureJoin(build(model));
-        const ga = await captureJoin(build(GeminiLiveModels.Live38));
+    test.each(PREVIEW_MODELS)(
+        "%s routes to the preview host and the body equals GA apart from model",
+        async (model) => {
+            const build = (m: string) => (agent: Agent) =>
+                agent
+                    .withAdvancedFeatures({ enable_rtm: true })
+                    .withParameters({ enable_metrics: true })
+                    .withMllm(new GeminiLive({ apiKey: "k", model: m, instructions: "Be brief." }));
+            const previewRes = await captureJoin(build(model));
+            const ga = await captureJoin(build(GeminiLiveModels.Live38));
 
-        expect(eap.url).toBe(`${PREVIEW_API_BASE_URL}/v2/projects/${APP_ID}/join`);
-        expect(eap.feature).toBe("gemini");
-        expect(ga.url.startsWith(PREVIEW_API_BASE_URL)).toBe(false);
-        expect(ga.feature).toBeNull();
+            expect(previewRes.url).toBe(`${PREVIEW_API_BASE_URL}/v2/projects/${APP_ID}/join`);
+            expect(previewRes.feature).toBe("gemini");
+            expect(ga.url.startsWith(PREVIEW_API_BASE_URL)).toBe(false);
+            expect(ga.feature).toBeNull();
 
-        const params = eap.body.properties.mllm.params as Record<string, unknown>;
-        expect(params.model).toBe(model);
-        params.model = GeminiLiveModels.Live38;
-        expect(eap.body).toEqual(ga.body);
-        expect(eap.body.properties.advanced_features).toEqual({ enable_rtm: true, enable_mllm: true });
-        expect(eap.body.properties.mllm).not.toHaveProperty("enable");
-    });
+            const params = previewRes.body.properties.mllm.params as Record<string, unknown>;
+            expect(params.model).toBe(model);
+            params.model = GeminiLiveModels.Live38;
+            expect(previewRes.body).toEqual(ga.body);
+            expect(previewRes.body.properties.advanced_features).toEqual({ enable_rtm: true, enable_mllm: true });
+            expect(previewRes.body.properties.mllm).not.toHaveProperty("enable");
+        },
+    );
 });

@@ -485,6 +485,8 @@ For both `AresSTT` and `FengmingSTT`, `keywords` is serialized at the ASR top le
 
 `GeminiSTT.model` defaults to `gemini-3.5-transcribe-live`, and `sampleRate` defaults to `16000`. `languageHints` serializes as `params.language_hints`; deprecated `languageCodes` is used only when `languageHints` is unset. Omitted arrays are not sent, while explicitly empty arrays are preserved. `customVocabulary` cannot be combined with `wordTimestamp: true`.
 
+Set `model` to `gemini-transcribe-live-1` or `gemini-transcribe-1` to route the session automatically through the preview endpoint with `agora-feature: gemini`. The SDK uses the configured regional production endpoint for other Gemini ASR model IDs. [Gemini ASR preview models](../guides/preview-endpoint.md#gemini-asr-preview-models)
+
 `SpeechmaticsSTT` always serializes its credential as `asr.params.key`. The deprecated `apiKey` option remains accepted for backward compatibility and is normalized to `key`; when both are provided, `key` takes precedence. `DeepgramSTT` keeps the public `apiKey` option and serializes it as the generated `asr.params.api_key` field.
 
 ### SmallestAISTT
@@ -527,7 +529,7 @@ AgentKit exposes the switches as booleans even though the generated REST schema 
 
 ## MLLM vendors
 
-All global and CN MLLM helpers share these tool options. This includes `OpenAIRealtime`, `AzureOpenAIRealtime`, `GeminiLive`, `VertexAI`, `XaiGrok`, `OpenAIGPTLive`, and CN `QwenOmni`.
+All global and CN MLLM helpers share these tool options. This includes `OpenAIRealtime`, `FishAudioRealtime`, `AzureOpenAIRealtime`, `GeminiLive`, `VertexAI`, `XaiGrok`, `OpenAIGPTLive`, and CN `QwenOmni`.
 
 | Option | Type | Required | Description |
 |---|---|---|---|
@@ -555,6 +557,33 @@ new OpenAIRealtime(options: OpenAIRealtimeOptions)
 | `messages` | `Record<string, unknown>[]` | No | Conversation messages for short-term memory |
 | `params` | `Record<string, unknown>` | No | Additional MLLM parameters |
 | `turnDetection` | `MllmTurnDetectionConfig` | No | MLLM turn detection configuration; overrides top-level `turn_detection` |
+
+### FishAudioRealtime
+
+Fish Realtime-1 Mini (preview) speaks the OpenAI Realtime protocol. `FishAudioRealtime` delegates to `OpenAIRealtime`, so `toConfig()` returns `mllm.vendor: "openai"` and the same body as `OpenAIRealtime` with the Fish URL and model. See [Preview endpoint](../guides/preview-endpoint.md#fish-audio-realtime-1-mini) for routing.
+
+<!-- snippet: fragment -->
+```typescript
+new FishAudioRealtime(options: FishAudioRealtimeOptions)
+```
+
+| Option | Type | Required | Description |
+|---|---|---|---|
+| `apiKey` | `string` | Yes | Fish Audio API key |
+| `voice` | `string` | Yes | Fish voice ID |
+| `model` | `string` | No | Defaults to `realtime-1-mini` (`FishAudioRealtimeModels.Mini`) |
+| `url` | `string` | No | Defaults to `wss://api.fish.audio/v1/realtime` (`FISH_AUDIO_REALTIME_URL`) |
+| `inputAudioTranscription` | `Record<string, unknown>` | No | Defaults to `{ model: 'whisper-1' }`. A supplied value replaces the default. |
+| `instructions` | `string` | No | System instructions |
+| `greetingMessage` | `string` | No | Agent greeting message |
+| `failureMessage` | `string` | No | Message played when the model call fails |
+| `inputModalities` / `outputModalities` | `string[]` | No | Input and output modalities |
+| `messages` | `Record<string, unknown>[]` | No | Conversation messages for short-term memory |
+| `params` | `Record<string, unknown>` | No | Additional MLLM parameters |
+| `turnDetection` | `MllmTurnDetectionConfig` | No | MLLM turn detection configuration |
+| `tools` / `mcpServers` | | No | Shared MLLM tool options |
+
+Missing or empty `apiKey` or `voice` throws.
 
 ### OpenAIGPTLive
 
@@ -626,7 +655,7 @@ Global Azure OpenAI Realtime wrapper. It emits `mllm.vendor = 'azure'`; `maxHist
 
 `GeminiLive` supports existing Gemini Live models and both public Gemini 3.8 voice models through the configured regional production endpoint. Existing preview-era imports continue to work without adding an `agora-feature` header.
 
-The Gemini Live EAP models (`gemini-4-live`, `gemini-4-live-translate`) are the exception: they route to the preview endpoint with `agora-feature: gemini`. See [Gemini Live EAP models](../guides/preview-endpoint.md#gemini-live-eap-models).
+The Gemini Live preview models (`gemini-4-live`, `gemini-4-live-translate`) are the exception: they route to the preview endpoint with `agora-feature: gemini`. See [Gemini Live preview models](../guides/preview-endpoint.md#gemini-live-preview-models).
 
 <!-- snippet: fragment -->
 ```typescript

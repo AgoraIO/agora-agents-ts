@@ -31,9 +31,9 @@ export const GeminiLiveModels = {
     Live38: "models/gemini-3.8-live",
     /** Public ID for the reasoning voice model. */
     Live38ExtendedThinking: "models/gemini-3.8-live-extended-thinking",
-    /** Gemini Live EAP voice model. Accepts `thinkingLevel`. */
+    /** Gemini Live preview voice model. Accepts `thinkingLevel`. */
     Live4: "gemini-4-live",
-    /** Gemini Live EAP translation model. Set `translateTo` to use it. */
+    /** Gemini Live preview translation model. Set `translateTo` to use it. */
     Live4Translate: "gemini-4-live-translate",
 } as const;
 
@@ -100,8 +100,11 @@ function geminiLiveModelsWhere(predicate: (spec: GeminiLiveModelSpec) => boolean
     );
 }
 
-/** Gemini Live EAP models, served only by the preview endpoint. Derived from {@link GEMINI_LIVE_MODEL_TABLE}. */
-export const GEMINI_EAP_MLLM_MODELS: ReadonlySet<string> = geminiLiveModelsWhere((spec) => spec.preview);
+/** Gemini Live preview models, served only by the preview endpoint. Derived from {@link GEMINI_LIVE_MODEL_TABLE}. */
+export const GEMINI_PREVIEW_MLLM_MODELS: ReadonlySet<string> = geminiLiveModelsWhere((spec) => spec.preview);
+
+/** @deprecated Use GEMINI_PREVIEW_MLLM_MODELS. */
+export const GEMINI_EAP_MLLM_MODELS: ReadonlySet<string> = GEMINI_PREVIEW_MLLM_MODELS;
 
 /** Gemini Live models served by the production endpoint. Derived from {@link GEMINI_LIVE_MODEL_TABLE}. */
 export const PRODUCTION_GEMINI_MLLM_MODELS: ReadonlySet<string> = geminiLiveModelsWhere((spec) => !spec.preview);
@@ -299,6 +302,11 @@ export class OpenAIGPTLive extends BaseMLLM {
     }
 }
 
+/** Reports whether a Fish Audio MLLM model requires the preview endpoint. */
+export function isFishAudioRealtimePreviewModel(model: string): boolean {
+    return model === "realtime-1-mini";
+}
+
 /**
  * Constructor options for OpenAI Realtime API.
  */
@@ -400,6 +408,69 @@ export class OpenAIRealtime extends BaseMLLM {
             ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
             ...(this.tools !== undefined && { tools: this.tools }),
         };
+    }
+}
+
+/** Fish Audio Realtime WebSocket endpoint. */
+export const FISH_AUDIO_REALTIME_URL = "wss://api.fish.audio/v1/realtime";
+
+/** Fish Audio Realtime model IDs. */
+export const FishAudioRealtimeModels = {
+    /** Realtime-1 Mini speech-to-speech model (preview). */
+    Mini: "realtime-1-mini",
+} as const;
+
+/** The model FishAudioRealtime sends by default. */
+const FISH_AUDIO_REALTIME_DEFAULT_MODEL: string = FishAudioRealtimeModels.Mini;
+
+/** The caller transcription FishAudioRealtime sends by default. Fish omits caller transcripts without it. */
+const FISH_AUDIO_REALTIME_DEFAULT_INPUT_TRANSCRIPTION: Readonly<Record<string, unknown>> = Object.freeze({
+    model: "whisper-1",
+});
+
+/**
+ * Constructor options for Fish Audio Realtime.
+ */
+export interface FishAudioRealtimeOptions extends Omit<OpenAIRealtimeOptions, "apiKey" | "voice"> {
+    /** Fish Audio API key */
+    apiKey: string;
+    /** Fish voice ID */
+    voice: string;
+}
+
+/**
+ * Fish Audio Realtime-1 Mini speech-to-speech MLLM vendor (preview).
+ *
+ * Fish speaks the OpenAI Realtime protocol, so the request body is the same
+ * as `OpenAIRealtime` with the Fish URL and model: `mllm.vendor` is `openai`.
+ *
+ * @example
+ * ```typescript
+ * const agent = new Agent({ client }).withMllm(new FishAudioRealtime({
+ *   apiKey: process.env.FISH_API_KEY,
+ *   voice: 'fish-voice-id',
+ * }));
+ * ```
+ */
+export class FishAudioRealtime extends BaseMLLM {
+    private readonly delegate: OpenAIRealtime;
+
+    constructor(options: FishAudioRealtimeOptions) {
+        super(options);
+        requireString(options?.apiKey, "apiKey", "FishAudioRealtime");
+        requireString(options.voice, "voice", "FishAudioRealtime");
+        this.delegate = new OpenAIRealtime({
+            ...options,
+            model: options.model || FISH_AUDIO_REALTIME_DEFAULT_MODEL,
+            url: options.url || FISH_AUDIO_REALTIME_URL,
+            inputAudioTranscription: options.inputAudioTranscription ?? {
+                ...FISH_AUDIO_REALTIME_DEFAULT_INPUT_TRANSCRIPTION,
+            },
+        });
+    }
+
+    toConfig(): MllmConfig {
+        return this.delegate.toConfig();
     }
 }
 
@@ -518,7 +589,7 @@ export interface GeminiLiveOptions extends BaseMllmOptions {
     languageCodes?: readonly string[];
     /**
      * Switches the session to speech translation, sent as params.translate_to
-     * whenever set. The Gemini Live EAP `gemini-4-live-translate` model uses it. Codes are a vendor allow-list that the SDK does not
+     * whenever set. The Gemini Live preview `gemini-4-live-translate` model uses it. Codes are a vendor allow-list that the SDK does not
      * validate: `es` and `pt-BR` work, `es-ES` does not. A rejected code closes
      * the session mid-stream with a 1007.
      */

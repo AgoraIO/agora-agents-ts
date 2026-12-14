@@ -101,6 +101,8 @@ The `sampleRate` is critical when using avatars. See [Avatar Integration](../gui
 
 `AresSTT` and `FengmingSTT` serialize `keywords` at the ASR top level (`asr.keywords`), while arbitrary fields passed through `additionalParams` are kept under `asr.params`.
 
+`AgentSession` selects the preview endpoint when `GeminiSTT` uses `gemini-transcribe-live-1` or `gemini-transcribe-1`. [Gemini ASR preview models](../guides/preview-endpoint.md#gemini-asr-preview-models)
+
 <!-- snippet: executable -->
 
 ```typescript
@@ -113,7 +115,7 @@ const stt = new DeepgramSTT({
 });
 ```
 
-> **Gemini 3.8 models** — `GeminiLive` uses the configured regional production endpoint for both 3.8 model IDs and does not add a preview feature header. The Gemini Live EAP models route to the preview endpoint; see [Gemini Live EAP models](../guides/preview-endpoint.md#gemini-live-eap-models).
+> **Gemini 3.8 models** — `GeminiLive` uses the configured regional production endpoint for both 3.8 model IDs and does not add a preview feature header. The Gemini Live preview models route to the preview endpoint; see [Gemini Live preview models](../guides/preview-endpoint.md#gemini-live-preview-models).
 
 ## MLLM vendors
 
@@ -122,6 +124,7 @@ MLLM (Multimodal LLM) vendors handle audio end-to-end — no separate STT or TTS
 | Class            | Provider                        | Key constructor params                                                                                                                                                                    |
 | ---------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `OpenAIRealtime` | OpenAI Realtime API             | `apiKey`, `model?`, `url?`, `greetingMessage?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?`                                                 |
+| `FishAudioRealtime` | Fish Audio Realtime-1 Mini (preview; sends `mllm.vendor`: `openai`) | `apiKey`, `voice`, `model?`, `url?`, `inputAudioTranscription?`, `greetingMessage?`, `failureMessage?`, `messages?`, `turnDetection?` |
 | `OpenAIGPTLive` | OpenAI GPT Live | `apiKey`, `greeting?`, `model?`, `voice?`, `prompt?`, `params?` |
 | `AzureOpenAIRealtime` | Azure OpenAI Realtime (global) | `apiKey`, `url`, `turnDetection`, `model?`, `voice?`, `instructions?`, `params?`, `messages?`, `outputModalities?`, `maxHistory?`, `greetingMessage?` |
 | `GeminiLive`     | Google Gemini Live API          | `apiKey`, `model`, `url?`, `voice?`, `greetingMessage?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?`                                        |

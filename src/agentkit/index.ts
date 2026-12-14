@@ -405,6 +405,7 @@ export {
 export type {
     AzureOpenAIRealtimeOptions,
     AzureOpenAIRealtimeParams,
+    FishAudioRealtimeOptions,
     GeminiLiveModel,
     GeminiLiveModelRow,
     GeminiLiveModelSpec,
@@ -421,10 +422,14 @@ export type {
 // MLLM vendor classes
 export {
     AzureOpenAIRealtime,
+    FISH_AUDIO_REALTIME_URL,
+    FishAudioRealtime,
+    FishAudioRealtimeModels,
     GEMINI_EAP_MLLM_MODELS,
     GEMINI_LIVE_MODEL_TABLE,
     GEMINI_MLLM_DEFAULT_MODEL,
     GEMINI_MLLM_URL,
+    GEMINI_PREVIEW_MLLM_MODELS,
     GEMINI_PREVIEW_MLLM_URL,
     GeminiLive,
     GeminiLiveModels,

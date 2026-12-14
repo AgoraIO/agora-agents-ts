@@ -17,7 +17,8 @@ import type * as Agora from "../../api/index.js";
 import { AgentManagementClient } from "../../api/resources/agentManagement/client/Client.js";
 import { AgentsClient } from "../../api/resources/agents/client/Client.js";
 import type { BaseClientOptions } from "../../BaseClient.js";
-import { resolveGeminiLiveModel } from "../vendors/mllm.js";
+import { isFishAudioRealtimePreviewModel, resolveGeminiLiveModel } from "../vendors/mllm.js";
+import { isGeminiAsrPreviewModel } from "../vendors/stt.js";
 
 /** Base URL that serves the preview providers. */
 export const PREVIEW_API_BASE_URL = "https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent";
@@ -37,8 +38,10 @@ export const PREVIEW_FEATURE_HEADER = "agora-feature";
  * preview endpoint.
  */
 export const PreviewFeatures = {
-    /** Gemini Live EAP models. */
+    /** Gemini Live preview models. Also used by Gemini ASR preview models. */
     Gemini: "gemini",
+    /** Fish Audio Realtime-1 Mini speech-to-speech. */
+    FishAudio: "fish-audio",
     /** @deprecated Gemini ASR, Live, and TTS now use the production endpoint. */
     GeminiLive: "gemini-live",
     /** @deprecated GPT Live now uses the production endpoint. */
@@ -96,13 +99,31 @@ function geminiLiveModelSpec(properties: Agora.StartAgentsRequest.Properties) {
 }
 
 /**
- * Returns the preview features a start request needs. Routing is chosen by
- * `mllm.params.model` alone, using `GEMINI_LIVE_MODEL_TABLE`. It reads the
- * request body rather than the vendor classes, so hand-written configs are
- * covered too.
+ * Returns the preview features required by the resolved start request, including
+ * hand-written configs.
  */
 export function requiredPreviewFeatures(properties: Agora.StartAgentsRequest.Properties): PreviewFeature[] {
-    return geminiLiveModelSpec(properties)?.preview === true ? [PreviewFeatures.Gemini] : [];
+    const features = new Set<PreviewFeature>();
+    const asr = properties.asr;
+    const asrModel = asr?.vendor === "gemini" ? asr.params?.model : undefined;
+    if (typeof asrModel === "string" && isGeminiAsrPreviewModel(asrModel)) {
+        features.add(PreviewFeatures.Gemini);
+    }
+
+    const mllm = properties.mllm;
+    const mllmModel = mllm?.params?.model;
+    if (geminiLiveModelSpec(properties)?.preview === true) {
+        features.add(PreviewFeatures.Gemini);
+    } else if (
+        mllm?.vendor === "openai" &&
+        mllm.url === "wss://api.fish.audio/v1/realtime" &&
+        typeof mllmModel === "string" &&
+        isFishAudioRealtimePreviewModel(mllmModel)
+    ) {
+        features.add(PreviewFeatures.FishAudio);
+    }
+
+    return [...features];
 }
 
 /**
@@ -111,8 +132,8 @@ export function requiredPreviewFeatures(properties: Agora.StartAgentsRequest.Pro
  * not need to change code when moving an existing request to production.
  */
 export function applyPreviewShape(properties: Agora.StartAgentsRequest.Properties): void {
-    // Applies to every model in GEMINI_LIVE_MODEL_TABLE, EAP models included,
-    // so an EAP body stays identical to the GA body.
+    // Applies to every model in GEMINI_LIVE_MODEL_TABLE, preview models included,
+    // so a preview body stays identical to the GA body.
     const mllm = properties.mllm;
     if (!mllm || geminiLiveModelSpec(properties) === undefined) {
         return;
