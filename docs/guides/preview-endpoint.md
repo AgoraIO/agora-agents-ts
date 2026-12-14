@@ -148,12 +148,12 @@ The example configures ASR on an existing cascading agent with an LLM and TTS.
 <!-- snippet: fragment -->
 
 ```typescript
-import { GeminiSTT } from "agora-agents";
+import { GeminiSTT, GeminiSTTModels } from "agora-agents";
 
 const previewAgent = agent.withStt(
     new GeminiSTT({
         apiKey: process.env.GOOGLE_API_KEY!,
-        model: "gemini-transcribe-live-1",
+        model: GeminiSTTModels.TranscribeLive1,
     }),
 );
 ```

@@ -22,7 +22,7 @@ import {
     GeminiLive,
     OpenAIRealtime,
 } from "../../../src/agentkit/vendors/mllm.js";
-import { DeepgramSTT, FishAudioSTT } from "../../../src/agentkit/vendors/stt.js";
+import { DeepgramSTT, FishAudioSTT, GeminiSTTModels } from "../../../src/agentkit/vendors/stt.js";
 import { FishAudioTTS, GoogleTTS, MiniMaxTTS } from "../../../src/agentkit/vendors/tts.js";
 import type * as Agora from "../../../src/api/index.js";
 import { Area } from "../../../src/core/domain/index.js";
@@ -584,6 +584,20 @@ describe("preview feature detection", () => {
         const features = requiredPreviewFeatures(properties);
         expect(features).toEqual([PreviewFeatures.Gemini]);
         expect(previewRequestHeaders(features)).toEqual({ "agora-feature": "gemini" });
+    });
+
+    test("exposes named constants for the Gemini ASR preview models", () => {
+        expect(GeminiSTTModels.TranscribeLive1).toBe("gemini-transcribe-live-1");
+        expect(GeminiSTTModels.Transcribe1).toBe("gemini-transcribe-1");
+        for (const model of [GeminiSTTModels.TranscribeLive1, GeminiSTTModels.Transcribe1]) {
+            const asr = withGeminiAsr(new Agent({ client: createClient() }), model).toProperties({
+                channel: "preview-channel",
+                agentUid: "1",
+                remoteUids: ["100"],
+                token: "test-token",
+            }).asr;
+            expect(requiredPreviewFeatures({ asr })).toEqual([PreviewFeatures.Gemini]);
+        }
     });
 
     test("leaves the GA Gemini ASR vendor off preview routing", () => {
