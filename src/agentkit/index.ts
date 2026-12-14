@@ -405,6 +405,7 @@ export {
 export type {
     AzureOpenAIRealtimeOptions,
     AzureOpenAIRealtimeParams,
+    FishAudioRealtimeOptions,
     GeminiLiveModel,
     GeminiLiveModelRow,
     GeminiLiveModelSpec,
@@ -413,7 +414,6 @@ export type {
     GeminiPreviewVoice,
     GeminiThinkingLevel,
     OpenAIGPTLiveOptions,
-    FishAudioRealtimeOptions,
     OpenAIRealtimeOptions,
     QwenOmniOptions,
     VertexAIOptions,
