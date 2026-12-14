@@ -181,9 +181,9 @@ await route.agents.stop({ appid: client.appId, agentId }, { headers });
 
 ## Fish Audio Realtime-1 Mini
 
-Fish Realtime-1 Mini is a speech-to-speech model that speaks the OpenAI Realtime protocol. Use `FishAudioRealtime` with your Fish API key and voice ID. It sends `mllm.vendor: "openai"` underneath, so the request body is unchanged. `new OpenAIRealtime({ apiKey, url: "wss://api.fish.audio/v1/realtime", model: "realtime-1-mini", voice, inputAudioTranscription: { model: "whisper-1" } })` is equivalent and keeps working.
+Fish Realtime-1 Mini is a speech-to-speech model that speaks the OpenAI Realtime protocol. Use `FishAudioRealtime` with your Fish API key and voice ID. It sends `mllm.vendor: "openai"` underneath, so the request body is unchanged. `new OpenAIRealtime({ apiKey, url: "wss://api.fish.audio/v1/realtime", model: "realtime-1-mini", voice, inputAudioTranscription: {} })` is equivalent and keeps working.
 
-`FishAudioRealtime` defaults `url` to `wss://api.fish.audio/v1/realtime` (`FISH_AUDIO_REALTIME_URL`), `model` to `realtime-1-mini` (`FishAudioRealtimeModels.Mini`), and `inputAudioTranscription` to `{ model: "whisper-1" }`. Fish omits caller transcripts without it. A value you supply replaces the default. `apiKey` and `voice` are required.
+`FishAudioRealtime` defaults `url` to `wss://api.fish.audio/v1/realtime` (`FISH_AUDIO_REALTIME_URL`) and `model` to `realtime-1-mini` (`FishAudioRealtimeModels.Mini`). Caller transcripts are on by default. Fish transcribes with its own model, and caller transcripts arrive once per completed turn. `apiKey` and `voice` are required.
 
 `AgentSession` selects the preview endpoint with `agora-feature: fish-audio` when the resolved request has `mllm.vendor` set to `openai`, `mllm.url` set to `wss://api.fish.audio/v1/realtime`, and `mllm.params.model` set to `realtime-1-mini`. Routing is based on the request body, so a custom `url` uses production. This applies to hand-written MLLM configurations as well. The example enables RTM to receive transcript events.
 

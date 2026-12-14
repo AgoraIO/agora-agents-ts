@@ -397,9 +397,7 @@ describe("Fish Audio Realtime-1 Mini preview", () => {
         const fetchMock = fetchForSession();
         const client = createClient(fetchMock);
         const session = new Agent({ client })
-            .withMllm(
-                new OpenAIRealtime({ apiKey, url, model, voice, inputAudioTranscription: { model: "whisper-1" } }),
-            )
+            .withMllm(new OpenAIRealtime({ apiKey, url, model, voice, inputAudioTranscription: {} }))
             .withAdvancedFeatures({ enable_rtm: true })
             .createSession(sessionOptions());
 
@@ -421,8 +419,9 @@ describe("Fish Audio Realtime-1 Mini preview", () => {
         const { properties } = JSON.parse(String(joinInit?.body));
         expect(properties.mllm).toEqual({
             ...mllm,
-            params: { ...mllm.params, input_audio_transcription: { model: "whisper-1" } },
+            params: { ...mllm.params, input_audio_transcription: {} },
         });
+        expect(properties.mllm.params.input_audio_transcription).toEqual({});
         expect(properties.advanced_features).toEqual({ enable_rtm: true, enable_mllm: true });
         expect(properties.parameters.data_channel).toBe("rtm");
     });
@@ -433,7 +432,7 @@ describe("Fish Audio Realtime-1 Mini preview", () => {
             vendor: "openai",
             api_key: apiKey,
             url,
-            params: { model, voice, input_audio_transcription: { model: "whisper-1" } },
+            params: { model, voice, input_audio_transcription: {} },
         });
         expect(FISH_AUDIO_REALTIME_URL).toBe(url);
         expect(FishAudioRealtimeModels.Mini).toBe(model);
@@ -443,16 +442,15 @@ describe("Fish Audio Realtime-1 Mini preview", () => {
                 url,
                 model,
                 voice,
-                inputAudioTranscription: { model: "whisper-1" },
+                inputAudioTranscription: {},
             }).toConfig(),
         );
     });
 
-    test("FishAudioRealtime overrides replace defaults and match OpenAIRealtime", () => {
+    test("FishAudioRealtime overrides replace defaults, always send transcription, and match OpenAIRealtime", () => {
         const options = {
             apiKey,
             voice,
-            inputAudioTranscription: { model: "custom-asr", language: "en" },
             greetingMessage: "Hi there",
             failureMessage: "Sorry",
             instructions: "Be brief",
@@ -462,8 +460,8 @@ describe("Fish Audio Realtime-1 Mini preview", () => {
         const config = new FishAudioRealtime(options).toConfig();
         expect(config.greeting_message).toBe("Hi there");
         expect(config.messages).toEqual(options.messages);
-        expect(config.params?.input_audio_transcription).toEqual({ model: "custom-asr", language: "en" });
-        expect(config).toEqual(new OpenAIRealtime({ ...options, url, model }).toConfig());
+        expect(config.params?.input_audio_transcription).toEqual({});
+        expect(config).toEqual(new OpenAIRealtime({ ...options, url, model, inputAudioTranscription: {} }).toConfig());
     });
 
     test("FishAudioRealtime requires apiKey and voice", () => {
@@ -488,7 +486,9 @@ describe("Fish Audio Realtime-1 Mini preview", () => {
             expect(new Headers(init?.headers).get("agora-feature")).toBe("fish-audio");
         }
         const [, joinInit] = fetchMock.mock.calls[0] ?? [];
-        expect(JSON.parse(String(joinInit?.body)).properties.mllm.vendor).toBe("openai");
+        const { mllm: sent } = JSON.parse(String(joinInit?.body)).properties;
+        expect(sent.vendor).toBe("openai");
+        expect(sent.params.input_audio_transcription).toEqual({});
     });
 
     test("FishAudioRealtime with a custom URL falls back to production (routing is body-based)", async () => {

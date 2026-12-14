@@ -59,6 +59,11 @@ function _fishAudioRealtimeRequiresVoice(): FishAudioRealtime {
     return new FishAudioRealtime({ apiKey: "test" });
 }
 
+function _fishAudioRealtimeHidesInputTranscription(): FishAudioRealtime {
+    // @ts-expect-error - Fish ignores the transcription model, so the option is not exposed.
+    return new FishAudioRealtime({ apiKey: "test", voice: "v", inputAudioTranscription: { model: "x" } });
+}
+
 /** The preview ASR variant is part of `SttConfig`, so hand-written configs type-check too. */
 const _handWrittenAsr: SttConfig = {
     vendor: "gemini",

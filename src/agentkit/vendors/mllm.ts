@@ -423,15 +423,18 @@ export const FishAudioRealtimeModels = {
 /** The model FishAudioRealtime sends by default. */
 const FISH_AUDIO_REALTIME_DEFAULT_MODEL: string = FishAudioRealtimeModels.Mini;
 
-/** The caller transcription FishAudioRealtime sends by default. Fish omits caller transcripts without it. */
-const FISH_AUDIO_REALTIME_DEFAULT_INPUT_TRANSCRIPTION: Readonly<Record<string, unknown>> = Object.freeze({
-    model: "whisper-1",
-});
+/**
+ * The caller transcription FishAudioRealtime always sends. The empty object turns caller
+ * transcripts on; Fish uses its own transcription model. The Agora start request needs the
+ * object present until product makes transcription on by default.
+ */
+const FISH_AUDIO_REALTIME_DEFAULT_INPUT_TRANSCRIPTION: Readonly<Record<string, unknown>> = Object.freeze({});
 
 /**
  * Constructor options for Fish Audio Realtime.
  */
-export interface FishAudioRealtimeOptions extends Omit<OpenAIRealtimeOptions, "apiKey" | "voice"> {
+export interface FishAudioRealtimeOptions
+    extends Omit<OpenAIRealtimeOptions, "apiKey" | "voice" | "inputAudioTranscription"> {
     /** Fish Audio API key */
     apiKey: string;
     /** Fish voice ID */
@@ -463,9 +466,7 @@ export class FishAudioRealtime extends BaseMLLM {
             ...options,
             model: options.model || FISH_AUDIO_REALTIME_DEFAULT_MODEL,
             url: options.url || FISH_AUDIO_REALTIME_URL,
-            inputAudioTranscription: options.inputAudioTranscription ?? {
-                ...FISH_AUDIO_REALTIME_DEFAULT_INPUT_TRANSCRIPTION,
-            },
+            inputAudioTranscription: { ...FISH_AUDIO_REALTIME_DEFAULT_INPUT_TRANSCRIPTION },
         });
     }
 
