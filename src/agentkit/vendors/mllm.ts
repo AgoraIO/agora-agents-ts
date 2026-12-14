@@ -31,9 +31,9 @@ export const GeminiLiveModels = {
     Live38: "models/gemini-3.8-live",
     /** Public ID for the reasoning voice model. */
     Live38ExtendedThinking: "models/gemini-3.8-live-extended-thinking",
-    /** Gemini Live EAP voice model. Accepts `thinkingLevel`. */
+    /** Gemini Live preview voice model. Accepts `thinkingLevel`. */
     Live4: "gemini-4-live",
-    /** Gemini Live EAP translation model. Set `translateTo` to use it. */
+    /** Gemini Live preview translation model. Set `translateTo` to use it. */
     Live4Translate: "gemini-4-live-translate",
 } as const;
 
@@ -100,8 +100,11 @@ function geminiLiveModelsWhere(predicate: (spec: GeminiLiveModelSpec) => boolean
     );
 }
 
-/** Gemini Live EAP models, served only by the preview endpoint. Derived from {@link GEMINI_LIVE_MODEL_TABLE}. */
-export const GEMINI_EAP_MLLM_MODELS: ReadonlySet<string> = geminiLiveModelsWhere((spec) => spec.preview);
+/** Gemini Live preview models, served only by the preview endpoint. Derived from {@link GEMINI_LIVE_MODEL_TABLE}. */
+export const GEMINI_PREVIEW_MLLM_MODELS: ReadonlySet<string> = geminiLiveModelsWhere((spec) => spec.preview);
+
+/** @deprecated Use GEMINI_PREVIEW_MLLM_MODELS. */
+export const GEMINI_EAP_MLLM_MODELS: ReadonlySet<string> = GEMINI_PREVIEW_MLLM_MODELS;
 
 /** Gemini Live models served by the production endpoint. Derived from {@link GEMINI_LIVE_MODEL_TABLE}. */
 export const PRODUCTION_GEMINI_MLLM_MODELS: ReadonlySet<string> = geminiLiveModelsWhere((spec) => !spec.preview);
@@ -300,7 +303,7 @@ export class OpenAIGPTLive extends BaseMLLM {
 }
 
 /** Reports whether a Fish Audio MLLM model requires the preview endpoint. */
-export function isFishAudioRealtimeEapModel(model: string): boolean {
+export function isFishAudioRealtimePreviewModel(model: string): boolean {
     return model === "realtime-1-mini";
 }
 
@@ -586,7 +589,7 @@ export interface GeminiLiveOptions extends BaseMllmOptions {
     languageCodes?: readonly string[];
     /**
      * Switches the session to speech translation, sent as params.translate_to
-     * whenever set. The Gemini Live EAP `gemini-4-live-translate` model uses it. Codes are a vendor allow-list that the SDK does not
+     * whenever set. The Gemini Live preview `gemini-4-live-translate` model uses it. Codes are a vendor allow-list that the SDK does not
      * validate: `es` and `pt-BR` work, `es-ES` does not. A rejected code closes
      * the session mid-stream with a 1007.
      */

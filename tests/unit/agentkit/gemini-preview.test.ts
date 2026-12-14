@@ -6,6 +6,7 @@ import {
     GEMINI_EAP_MLLM_MODELS,
     GEMINI_LIVE_MODEL_TABLE,
     GEMINI_MLLM_URL,
+    GEMINI_PREVIEW_MLLM_MODELS,
     GeminiLiveModels,
     PREVIEW_API_BASE_URL,
     requiredPreviewFeatures,
@@ -21,7 +22,7 @@ import type * as Agora from "../../../src/api/index.js";
 import { Area } from "../../../src/core/domain/index.js";
 
 const API_KEY = "test-google-api-key";
-const EAP_MODELS = [GeminiLiveModels.Live4, GeminiLiveModels.Live4Translate];
+const PREVIEW_MODELS = [GeminiLiveModels.Live4, GeminiLiveModels.Live4Translate];
 
 function setup(options: Omit<GeminiLiveOptions, "apiKey">, configure: (agent: Agent) => Agent = (agent) => agent) {
     const fetchMock = vi
@@ -76,18 +77,22 @@ async function withTableRows(rows: Record<string, GeminiLiveModelRow>, run: () =
     }
 }
 
-describe("Gemini Live EAP models", () => {
-    test("the model table derives the EAP set", () => {
+describe("Gemini Live preview models", () => {
+    test("GEMINI_EAP_MLLM_MODELS remains a deprecated alias of GEMINI_PREVIEW_MLLM_MODELS", () => {
+        expect(GEMINI_EAP_MLLM_MODELS).toBe(GEMINI_PREVIEW_MLLM_MODELS);
+    });
+
+    test("the model table derives the preview set", () => {
         expect(GeminiLiveModels.Live4).toBe("gemini-4-live");
         expect(GeminiLiveModels.Live4Translate).toBe("gemini-4-live-translate");
-        expect([...GEMINI_EAP_MLLM_MODELS].sort()).toEqual([...EAP_MODELS].sort());
+        expect([...GEMINI_PREVIEW_MLLM_MODELS].sort()).toEqual([...PREVIEW_MODELS].sort());
         expect(resolveGeminiLiveModel(GeminiLiveModels.Live4)).toEqual({ preview: true, extendedThinking: true });
         expect(resolveGeminiLiveModel(GeminiLiveModels.Live4Translate)).toEqual({ preview: true });
         expect(resolveGeminiLiveModel(GeminiLiveModels.Live38)?.preview).toBe(false);
         expect(resolveGeminiLiveModel("models/gemini-2.0-flash-live-001")).toBeUndefined();
     });
 
-    test.each(EAP_MODELS)("%s goes to the preview host and sends the GA body", async (model) => {
+    test.each(PREVIEW_MODELS)("%s goes to the preview host and sends the GA body", async (model) => {
         const configure = (agent: Agent) =>
             agent
                 .withAdvancedFeatures({ enable_rtm: true })
@@ -99,20 +104,20 @@ describe("Gemini Live EAP models", () => {
             transcribeUser: true,
         };
 
-        const eap = await startAndCapture({ ...options, model }, configure);
+        const previewRes = await startAndCapture({ ...options, model }, configure);
         const ga = await startAndCapture({ ...options, model: GeminiLiveModels.Live38 }, configure);
 
-        expect(eap.url).toBe(`${PREVIEW_API_BASE_URL}/v2/projects/${"0".repeat(32)}/join`);
-        expect(eap.feature).toBe("gemini");
+        expect(previewRes.url).toBe(`${PREVIEW_API_BASE_URL}/v2/projects/${"0".repeat(32)}/join`);
+        expect(previewRes.feature).toBe("gemini");
         expect(ga.url.startsWith(PREVIEW_API_BASE_URL)).toBe(false);
         expect(ga.feature).toBeNull();
-        expect(eap.model).toBe(model);
+        expect(previewRes.model).toBe(model);
         expect(ga.model).toBe(GeminiLiveModels.Live38);
-        expect(eap.body).toEqual(ga.body);
-        expect(eap.body.properties.advanced_features).toEqual({ enable_rtm: true, enable_mllm: true });
-        expect(eap.body.properties.mllm).not.toHaveProperty("enable");
-        expect(eap.body.properties.parameters.audio_scenario).toBe("default");
-        expect(eap.body.properties.mllm).toMatchObject({
+        expect(previewRes.body).toEqual(ga.body);
+        expect(previewRes.body.properties.advanced_features).toEqual({ enable_rtm: true, enable_mllm: true });
+        expect(previewRes.body.properties.mllm).not.toHaveProperty("enable");
+        expect(previewRes.body.properties.parameters.audio_scenario).toBe("default");
+        expect(previewRes.body.properties.mllm).toMatchObject({
             vendor: "gemini",
             url: GEMINI_MLLM_URL,
             api_key: API_KEY,
@@ -121,13 +126,13 @@ describe("Gemini Live EAP models", () => {
         });
     });
 
-    test.each(EAP_MODELS)("a minimal %s session matches a minimal GA session", async (model) => {
-        const eap = await startAndCapture({ model });
+    test.each(PREVIEW_MODELS)("a minimal %s session matches a minimal GA session", async (model) => {
+        const previewRes = await startAndCapture({ model });
         const ga = await startAndCapture({ model: GeminiLiveModels.Live38 });
 
-        expect(eap.feature).toBe("gemini");
-        expect(eap.body).toEqual(ga.body);
-        expect(eap.body.properties).toEqual({
+        expect(previewRes.feature).toBe("gemini");
+        expect(previewRes.body).toEqual(ga.body);
+        expect(previewRes.body.properties).toEqual({
             channel: "preview-channel",
             token: "<token>",
             agent_rtc_uid: "1",
@@ -143,7 +148,7 @@ describe("Gemini Live EAP models", () => {
         });
     });
 
-    test("the table holds only the GA and gemini-4 models; retired EAP code names are gone", () => {
+    test("the table holds only the GA and gemini-4 models; retired preview code names are gone", () => {
         expect(Object.keys(GEMINI_LIVE_MODEL_TABLE).sort()).toEqual(
             [
                 GeminiLiveModels.Live38,
@@ -161,22 +166,26 @@ describe("Gemini Live EAP models", () => {
     test.each(GeminiThinkingLevels)(
         "gemini-4-live sends thinkingLevel %s as mllm.params.thinking_level",
         async (level) => {
-            const eap = await startAndCapture({ model: GeminiLiveModels.Live4, thinkingLevel: level });
+            const previewRes = await startAndCapture({ model: GeminiLiveModels.Live4, thinkingLevel: level });
 
-            expect(eap.url).toBe(`${PREVIEW_API_BASE_URL}/v2/projects/${"0".repeat(32)}/join`);
-            expect(eap.feature).toBe("gemini");
-            expect(eap.model).toBe("gemini-4-live");
-            expect(eap.body.properties.mllm.params).toEqual({ model: "<model>", voice: "Puck", thinking_level: level });
-            expect(eap.body.properties.mllm).not.toHaveProperty("thinking_level");
+            expect(previewRes.url).toBe(`${PREVIEW_API_BASE_URL}/v2/projects/${"0".repeat(32)}/join`);
+            expect(previewRes.feature).toBe("gemini");
+            expect(previewRes.model).toBe("gemini-4-live");
+            expect(previewRes.body.properties.mllm.params).toEqual({
+                model: "<model>",
+                voice: "Puck",
+                thinking_level: level,
+            });
+            expect(previewRes.body.properties.mllm).not.toHaveProperty("thinking_level");
         },
     );
 
     test("gemini-4-live omits thinking_level when no thinkingLevel is set", async () => {
-        const eap = await startAndCapture({ model: GeminiLiveModels.Live4 });
+        const previewRes = await startAndCapture({ model: GeminiLiveModels.Live4 });
 
-        expect(eap.feature).toBe("gemini");
-        expect(eap.body.properties.mllm.params).toEqual({ model: "<model>", voice: "Puck" });
-        expect(eap.body.properties.mllm.params).not.toHaveProperty("thinking_level");
+        expect(previewRes.feature).toBe("gemini");
+        expect(previewRes.body.properties.mllm.params).toEqual({ model: "<model>", voice: "Puck" });
+        expect(previewRes.body.properties.mllm.params).not.toHaveProperty("thinking_level");
     });
 
     test("gemini-4-live thinking_level matches the 3.8 Extended Thinking placement", () => {
@@ -203,16 +212,16 @@ describe("Gemini Live EAP models", () => {
     });
 
     test("gemini-4-live-translate sends translate options on the preview route", async () => {
-        const eap = await startAndCapture({
+        const previewRes = await startAndCapture({
             model: GeminiLiveModels.Live4Translate,
             translateTo: "es",
             echoTargetLanguage: false,
         });
 
-        expect(eap.url).toBe(`${PREVIEW_API_BASE_URL}/v2/projects/${"0".repeat(32)}/join`);
-        expect(eap.feature).toBe("gemini");
-        expect(eap.model).toBe("gemini-4-live-translate");
-        expect(eap.body.properties.mllm.params).toEqual({
+        expect(previewRes.url).toBe(`${PREVIEW_API_BASE_URL}/v2/projects/${"0".repeat(32)}/join`);
+        expect(previewRes.feature).toBe("gemini");
+        expect(previewRes.model).toBe("gemini-4-live-translate");
+        expect(previewRes.body.properties.mllm.params).toEqual({
             model: "<model>",
             voice: "Puck",
             translate_to: "es",
@@ -271,7 +280,7 @@ describe("Gemini Live EAP models", () => {
         const gemini = (vendor: string, model: string) =>
             ({ mllm: { vendor, params: { model } } }) as Agora.StartAgentsRequest.Properties;
 
-        for (const model of EAP_MODELS) {
+        for (const model of PREVIEW_MODELS) {
             expect(requiredPreviewFeatures(gemini("gemini", model))).toEqual(["gemini"]);
         }
         expect(requiredPreviewFeatures(gemini("gemini", GeminiLiveModels.Live38))).toEqual([]);
@@ -280,8 +289,8 @@ describe("Gemini Live EAP models", () => {
         expect(requiredPreviewFeatures(gemini("gemini", "models/gemini-4-live"))).toEqual([]);
     });
 
-    test("hand-written EAP configs use the GA greeting normalization", () => {
-        for (const model of [...EAP_MODELS, GeminiLiveModels.Live38]) {
+    test("hand-written preview configs use the GA greeting normalization", () => {
+        for (const model of [...PREVIEW_MODELS, GeminiLiveModels.Live38]) {
             const properties = {
                 mllm: { vendor: "gemini", params: { model }, greeting: "Hi" },
             } as unknown as Agora.StartAgentsRequest.Properties;
@@ -318,7 +327,7 @@ describe("Gemini Live model aliases", () => {
                 const options = { instructions: "Be brief.", transcribeUser: true, translateTo: "es" };
                 const alias = await startAndCapture({ ...options, model: "code-name-test" });
                 const target = await startAndCapture({ ...options, model: "gemini-live-public-test" });
-                const eap = await startAndCapture({ ...options, model: GeminiLiveModels.Live4Translate });
+                const previewRes = await startAndCapture({ ...options, model: GeminiLiveModels.Live4Translate });
 
                 expect(alias.url).toBe(target.url);
                 expect(alias.url.startsWith(`${PREVIEW_API_BASE_URL}/`)).toBe(true);
@@ -327,7 +336,7 @@ describe("Gemini Live model aliases", () => {
                 // The alias is sent as written.
                 expect(alias.model).toBe("code-name-test");
                 expect(alias.body).toEqual(target.body);
-                expect(alias.body).toEqual(eap.body);
+                expect(alias.body).toEqual(previewRes.body);
             },
         );
     });

@@ -655,7 +655,7 @@ Global Azure OpenAI Realtime wrapper. It emits `mllm.vendor = 'azure'`; `maxHist
 
 `GeminiLive` supports existing Gemini Live models and both public Gemini 3.8 voice models through the configured regional production endpoint. Existing preview-era imports continue to work without adding an `agora-feature` header.
 
-The Gemini Live EAP models (`gemini-4-live`, `gemini-4-live-translate`) are the exception: they route to the preview endpoint with `agora-feature: gemini`. See [Gemini Live EAP models](../guides/preview-endpoint.md#gemini-live-eap-models).
+The Gemini Live preview models (`gemini-4-live`, `gemini-4-live-translate`) are the exception: they route to the preview endpoint with `agora-feature: gemini`. See [Gemini Live preview models](../guides/preview-endpoint.md#gemini-live-preview-models).
 
 <!-- snippet: fragment -->
 ```typescript

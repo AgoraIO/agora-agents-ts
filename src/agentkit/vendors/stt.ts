@@ -79,7 +79,7 @@ const GEMINI_ASR_PREVIEW_MODELS: ReadonlySet<string> = new Set([
     GeminiSTTModels.Transcribe1,
 ]);
 
-export function isGeminiAsrEapModel(model: string): boolean {
+export function isGeminiAsrPreviewModel(model: string): boolean {
     return GEMINI_ASR_PREVIEW_MODELS.has(model);
 }
 

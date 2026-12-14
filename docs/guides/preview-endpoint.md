@@ -7,7 +7,7 @@ description: Preview routing for Fish Audio Realtime-1 Mini, Gemini Live, and Ge
 # Preview Endpoint
 
 Gemini TTS, Gemini 3.8 MLLMs, OpenAI GPT Live, and the Gemini 3.5 and 3.7 transcription models are served by the production Conversational AI gateway.
-The [Gemini Live EAP models](#gemini-live-eap-models) are the exception.
+The [Gemini Live preview models](#gemini-live-preview-models) are the exception.
 Existing integrations require no routing changes: `AgentSession` sends them through the client's configured
 regional endpoint without a preview feature header.
 
@@ -30,10 +30,10 @@ const agentId = await session.start();
 ```
 
 The low-latency `models/gemini-3.8-live` model is the default. `thinkingLevel` is sent only for
-`models/gemini-3.8-live-extended-thinking` and the EAP `gemini-4-live` model. Gemini sessions keep the Google credential at top-level
+`models/gemini-3.8-live-extended-thinking` and the preview `gemini-4-live` model. Gemini sessions keep the Google credential at top-level
 `mllm.api_key`, never at `mllm.params.api_key`, and use the production `mllm.greeting_message` field.
 
-## Gemini Live EAP models
+## Gemini Live preview models
 
 `gemini-4-live` and `gemini-4-live-translate` run on the preview endpoint behind `agora-feature: gemini`. `AgentSession` detects them from `mllm.params.model` in the resolved body, so `GeminiLive` and hand-written configs route the same way. Model IDs are sent exactly as written, without a `models/` prefix.
 
@@ -74,7 +74,7 @@ Only `gemini-4-live-translate` uses them.
 
 Routing is chosen by model name only. `GEMINI_LIVE_MODEL_TABLE` in `src/agentkit/vendors/mllm.ts` maps each model ID to
 `{ preview }`. The same table selects the Gemini 3.8 builder path, the production greeting normalization, and the
-preview route, and `GEMINI_EAP_MLLM_MODELS` is derived from it. A model missing from the table uses the legacy Gemini
+preview route, and `GEMINI_PREVIEW_MLLM_MODELS` is derived from it. A model missing from the table uses the legacy Gemini
 path and the production route.
 
 ```typescript
@@ -97,7 +97,7 @@ have no effect.
 
 ### Start body
 
-A minimal EAP session sends exactly the GA body:
+A minimal preview session sends exactly the GA body:
 
 ```json
 {
@@ -225,7 +225,7 @@ await route.agents.stop({ appid: client.appId, agentId }, { headers });
 https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent
 ```
 
-This is the EAP preview environment. Request paths append to it exactly as they do in production, for example
+This is the preview environment. Request paths append to it exactly as they do in production, for example
 `POST {base}/v2/projects/{appId}/join`. Unlike the legacy host, the base has no `/preview` segment: the service path is
 `/api/conversational-ai-agent`, the same as production. `{host}/preview/api/conversational-ai-agent`,
 `{host}/conversational-ai-agent`, and the bare host all return `404 NotFound`.

@@ -17,8 +17,8 @@ import type * as Agora from "../../api/index.js";
 import { AgentManagementClient } from "../../api/resources/agentManagement/client/Client.js";
 import { AgentsClient } from "../../api/resources/agents/client/Client.js";
 import type { BaseClientOptions } from "../../BaseClient.js";
-import { isFishAudioRealtimeEapModel, resolveGeminiLiveModel } from "../vendors/mllm.js";
-import { isGeminiAsrEapModel } from "../vendors/stt.js";
+import { isFishAudioRealtimePreviewModel, resolveGeminiLiveModel } from "../vendors/mllm.js";
+import { isGeminiAsrPreviewModel } from "../vendors/stt.js";
 
 /** Base URL that serves the preview providers. */
 export const PREVIEW_API_BASE_URL = "https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent";
@@ -38,7 +38,7 @@ export const PREVIEW_FEATURE_HEADER = "agora-feature";
  * preview endpoint.
  */
 export const PreviewFeatures = {
-    /** Gemini Live EAP models. Also used by Gemini ASR EAP models. */
+    /** Gemini Live preview models. Also used by Gemini ASR preview models. */
     Gemini: "gemini",
     /** Fish Audio Realtime-1 Mini speech-to-speech. */
     FishAudio: "fish-audio",
@@ -106,7 +106,7 @@ export function requiredPreviewFeatures(properties: Agora.StartAgentsRequest.Pro
     const features = new Set<PreviewFeature>();
     const asr = properties.asr;
     const asrModel = asr?.vendor === "gemini" ? asr.params?.model : undefined;
-    if (typeof asrModel === "string" && isGeminiAsrEapModel(asrModel)) {
+    if (typeof asrModel === "string" && isGeminiAsrPreviewModel(asrModel)) {
         features.add(PreviewFeatures.Gemini);
     }
 
@@ -118,7 +118,7 @@ export function requiredPreviewFeatures(properties: Agora.StartAgentsRequest.Pro
         mllm?.vendor === "openai" &&
         mllm.url === "wss://api.fish.audio/v1/realtime" &&
         typeof mllmModel === "string" &&
-        isFishAudioRealtimeEapModel(mllmModel)
+        isFishAudioRealtimePreviewModel(mllmModel)
     ) {
         features.add(PreviewFeatures.FishAudio);
     }
@@ -132,8 +132,8 @@ export function requiredPreviewFeatures(properties: Agora.StartAgentsRequest.Pro
  * not need to change code when moving an existing request to production.
  */
 export function applyPreviewShape(properties: Agora.StartAgentsRequest.Properties): void {
-    // Applies to every model in GEMINI_LIVE_MODEL_TABLE, EAP models included,
-    // so an EAP body stays identical to the GA body.
+    // Applies to every model in GEMINI_LIVE_MODEL_TABLE, preview models included,
+    // so a preview body stays identical to the GA body.
     const mllm = properties.mllm;
     if (!mllm || geminiLiveModelSpec(properties) === undefined) {
         return;

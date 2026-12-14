@@ -115,7 +115,7 @@ const stt = new DeepgramSTT({
 });
 ```
 
-> **Gemini 3.8 models** — `GeminiLive` uses the configured regional production endpoint for both 3.8 model IDs and does not add a preview feature header. The Gemini Live EAP models route to the preview endpoint; see [Gemini Live EAP models](../guides/preview-endpoint.md#gemini-live-eap-models).
+> **Gemini 3.8 models** — `GeminiLive` uses the configured regional production endpoint for both 3.8 model IDs and does not add a preview feature header. The Gemini Live preview models route to the preview endpoint; see [Gemini Live preview models](../guides/preview-endpoint.md#gemini-live-preview-models).
 
 ## MLLM vendors
 
