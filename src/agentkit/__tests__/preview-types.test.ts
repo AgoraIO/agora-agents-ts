@@ -12,7 +12,7 @@ import { Agent } from "../Agent.js";
 import type { GeminiTTSConfig as LegacyGeminiTTSConfig } from "../preview/gemini-tts.js";
 import { GeminiSTT, GeminiTTS, OpenAIGPTLive } from "../preview/index.js";
 import type { MllmVendor, SttConfig, TtsConfig } from "../types.js";
-import { OpenAIRealtime } from "../vendors/mllm.js";
+import { FishAudioRealtime, OpenAIRealtime } from "../vendors/mllm.js";
 import type { GeminiTTSConfig, GeminiTTSOptions } from "../vendors/tts.js";
 
 const CLIENT = new AgoraClient({
@@ -52,6 +52,11 @@ function _validOpenAIGPTLive(): Agent {
 function _openAIRealtimeCannotSelectGPTLive(): OpenAIRealtime {
     // @ts-expect-error - GPT Live has a separate vendor helper.
     return new OpenAIRealtime({ apiKey: "test", mode: "live" });
+}
+
+function _fishAudioRealtimeRequiresVoice(): FishAudioRealtime {
+    // @ts-expect-error - voice is required.
+    return new FishAudioRealtime({ apiKey: "test" });
 }
 
 /** The preview ASR variant is part of `SttConfig`, so hand-written configs type-check too. */

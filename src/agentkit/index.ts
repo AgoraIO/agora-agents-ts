@@ -413,6 +413,7 @@ export type {
     GeminiPreviewVoice,
     GeminiThinkingLevel,
     OpenAIGPTLiveOptions,
+    FishAudioRealtimeOptions,
     OpenAIRealtimeOptions,
     QwenOmniOptions,
     VertexAIOptions,
@@ -421,6 +422,9 @@ export type {
 // MLLM vendor classes
 export {
     AzureOpenAIRealtime,
+    FISH_AUDIO_REALTIME_URL,
+    FishAudioRealtime,
+    FishAudioRealtimeModels,
     GEMINI_EAP_MLLM_MODELS,
     GEMINI_LIVE_MODEL_TABLE,
     GEMINI_MLLM_DEFAULT_MODEL,

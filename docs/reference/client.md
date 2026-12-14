@@ -63,7 +63,9 @@ See [Authentication](../getting-started/authentication.md) for details on each m
 
 ### `stopAgent(agentId: string): Promise<void>`
 
-Stop a running agent by ID without holding an `AgentSession` reference. Uses the same credentials as this client. Returns successfully if the agent has already stopped (404 is treated as success). When `authMode` is `"app-credentials"`, the SDK mints a short-lived REST token for the stop request.
+Stop a running agent by ID at the client's configured regional production endpoint. This method uses the client's credentials and treats a 404 response as success. When `authMode` is `"app-credentials"`, the SDK mints a short-lived REST token for the stop request.
+
+For a preview agent, use `session.stop()` or create a preview route if you only have the agent ID. [Stopping a Gemini ASR preview agent by ID](../guides/preview-endpoint.md#stopping-a-gemini-asr-preview-agent-by-id)
 
 ### `nextRegion(): void`
 

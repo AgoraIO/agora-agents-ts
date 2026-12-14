@@ -170,6 +170,7 @@ export type {
     OpenAIGPTLiveOptions,
     // Vendor option types
     OpenAIOptions,
+    FishAudioRealtimeOptions,
     OpenAIRealtimeOptions,
     OpenAISTTOptions,
     OpenAITTSOptions,
@@ -321,6 +322,9 @@ export {
     FillerWordsSelectionRule,
     FishAudioSTT,
     FishAudioTTS,
+    FISH_AUDIO_REALTIME_URL,
+    FishAudioRealtime,
+    FishAudioRealtimeModels,
     GEMINI_EAP_MLLM_MODELS,
     GEMINI_LIVE_MODEL_TABLE,
     GEMINI_MLLM_DEFAULT_MODEL,

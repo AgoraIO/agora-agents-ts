@@ -299,6 +299,11 @@ export class OpenAIGPTLive extends BaseMLLM {
     }
 }
 
+/** Reports whether a Fish Audio MLLM model requires the preview endpoint. */
+export function isFishAudioRealtimeEapModel(model: string): boolean {
+    return model === "realtime-1-mini";
+}
+
 /**
  * Constructor options for OpenAI Realtime API.
  */
@@ -400,6 +405,69 @@ export class OpenAIRealtime extends BaseMLLM {
             ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
             ...(this.tools !== undefined && { tools: this.tools }),
         };
+    }
+}
+
+/** Fish Audio Realtime WebSocket endpoint. */
+export const FISH_AUDIO_REALTIME_URL = "wss://api.fish.audio/v1/realtime";
+
+/** Fish Audio Realtime model IDs. */
+export const FishAudioRealtimeModels = {
+    /** Realtime-1 Mini speech-to-speech model (preview). */
+    Mini: "realtime-1-mini",
+} as const;
+
+/** The model FishAudioRealtime sends by default. */
+const FISH_AUDIO_REALTIME_DEFAULT_MODEL: string = FishAudioRealtimeModels.Mini;
+
+/** The caller transcription FishAudioRealtime sends by default. Fish omits caller transcripts without it. */
+const FISH_AUDIO_REALTIME_DEFAULT_INPUT_TRANSCRIPTION: Readonly<Record<string, unknown>> = Object.freeze({
+    model: "whisper-1",
+});
+
+/**
+ * Constructor options for Fish Audio Realtime.
+ */
+export interface FishAudioRealtimeOptions extends Omit<OpenAIRealtimeOptions, "apiKey" | "voice"> {
+    /** Fish Audio API key */
+    apiKey: string;
+    /** Fish voice ID */
+    voice: string;
+}
+
+/**
+ * Fish Audio Realtime-1 Mini speech-to-speech MLLM vendor (preview).
+ *
+ * Fish speaks the OpenAI Realtime protocol, so the request body is the same
+ * as `OpenAIRealtime` with the Fish URL and model: `mllm.vendor` is `openai`.
+ *
+ * @example
+ * ```typescript
+ * const agent = new Agent({ client }).withMllm(new FishAudioRealtime({
+ *   apiKey: process.env.FISH_API_KEY,
+ *   voice: 'fish-voice-id',
+ * }));
+ * ```
+ */
+export class FishAudioRealtime extends BaseMLLM {
+    private readonly delegate: OpenAIRealtime;
+
+    constructor(options: FishAudioRealtimeOptions) {
+        super(options);
+        requireString(options?.apiKey, "apiKey", "FishAudioRealtime");
+        requireString(options.voice, "voice", "FishAudioRealtime");
+        this.delegate = new OpenAIRealtime({
+            ...options,
+            model: options.model || FISH_AUDIO_REALTIME_DEFAULT_MODEL,
+            url: options.url || FISH_AUDIO_REALTIME_URL,
+            inputAudioTranscription: options.inputAudioTranscription ?? {
+                ...FISH_AUDIO_REALTIME_DEFAULT_INPUT_TRANSCRIPTION,
+            },
+        });
+    }
+
+    toConfig(): MllmConfig {
+        return this.delegate.toConfig();
     }
 }
 
