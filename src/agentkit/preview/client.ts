@@ -17,7 +17,7 @@ import type * as Agora from "../../api/index.js";
 import { AgentManagementClient } from "../../api/resources/agentManagement/client/Client.js";
 import { AgentsClient } from "../../api/resources/agents/client/Client.js";
 import type { BaseClientOptions } from "../../BaseClient.js";
-import { resolveGeminiLiveModel } from "../vendors/mllm.js";
+import { isFishAudioRealtimeEapModel, resolveGeminiLiveModel } from "../vendors/mllm.js";
 import { isGeminiAsrEapModel } from "../vendors/stt.js";
 
 /** Base URL that serves the preview providers. */
@@ -40,6 +40,8 @@ export const PREVIEW_FEATURE_HEADER = "agora-feature";
 export const PreviewFeatures = {
     /** Gemini Live EAP models. Also used by Gemini ASR EAP models. */
     Gemini: "gemini",
+    /** Fish Audio Realtime-1 Mini speech-to-speech. */
+    FishAudio: "fish-audio",
     /** @deprecated Gemini ASR, Live, and TTS now use the production endpoint. */
     GeminiLive: "gemini-live",
     /** @deprecated GPT Live now uses the production endpoint. */
@@ -97,18 +99,31 @@ function geminiLiveModelSpec(properties: Agora.StartAgentsRequest.Properties) {
 }
 
 /**
- * Returns the preview features a start request needs. MLLM routing is chosen
- * by `mllm.params.model` alone, using `GEMINI_LIVE_MODEL_TABLE`. It reads the
- * request body rather than the vendor classes, so hand-written configs are
- * covered too.
- *
- * Gemini ASR preview routing checks `asr.vendor` and `asr.params.model`.
+ * Returns the preview features required by the resolved start request, including
+ * hand-written configs.
  */
 export function requiredPreviewFeatures(properties: Agora.StartAgentsRequest.Properties): PreviewFeature[] {
+    const features = new Set<PreviewFeature>();
     const asr = properties.asr;
-    const model = asr?.vendor === "gemini" ? asr.params?.model : undefined;
-    const needsGeminiAsrPreview = typeof model === "string" && isGeminiAsrEapModel(model);
-    return needsGeminiAsrPreview || geminiLiveModelSpec(properties)?.preview === true ? [PreviewFeatures.Gemini] : [];
+    const asrModel = asr?.vendor === "gemini" ? asr.params?.model : undefined;
+    if (typeof asrModel === "string" && isGeminiAsrEapModel(asrModel)) {
+        features.add(PreviewFeatures.Gemini);
+    }
+
+    const mllm = properties.mllm;
+    const mllmModel = mllm?.params?.model;
+    if (geminiLiveModelSpec(properties)?.preview === true) {
+        features.add(PreviewFeatures.Gemini);
+    } else if (
+        mllm?.vendor === "openai" &&
+        mllm.url === "wss://api.fish.audio/v1/realtime" &&
+        typeof mllmModel === "string" &&
+        isFishAudioRealtimeEapModel(mllmModel)
+    ) {
+        features.add(PreviewFeatures.FishAudio);
+    }
+
+    return [...features];
 }
 
 /**

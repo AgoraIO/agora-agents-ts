@@ -1,7 +1,7 @@
 ---
 sidebar_position: 10
 title: Preview Endpoint
-description: Production migration compatibility and retained preview routing helpers.
+description: Preview routing for Fish Audio Realtime-1 Mini, Gemini Live, and Gemini ASR.
 ---
 
 # Preview Endpoint
@@ -11,7 +11,7 @@ The [Gemini Live EAP models](#gemini-live-eap-models) are the exception.
 Existing integrations require no routing changes: `AgentSession` sends them through the client's configured
 regional endpoint without a preview feature header.
 
-Gemini ASR also has models served by the preview endpoint. [Gemini ASR preview models](#gemini-asr-preview-models)
+The preview endpoint also serves [Gemini ASR preview models](#gemini-asr-preview-models) and [Fish Audio Realtime-1 Mini](#fish-audio-realtime-1-mini).
 
 ```typescript
 import { Agent, GeminiLive, GeminiLiveModels } from "agora-agents";
@@ -173,6 +173,47 @@ a prebuilt token configured on the client. In App Credentials mode, pass a valid
 import { createPreviewRoute, PreviewFeatures } from "agora-agents";
 
 const route = createPreviewRoute(client, [PreviewFeatures.Gemini]);
+const headers = client.authMode === "app-credentials"
+    ? { Authorization: `agora token=${convoAiRestToken}` }
+    : undefined;
+await route.agents.stop({ appid: client.appId, agentId }, { headers });
+```
+
+## Fish Audio Realtime-1 Mini
+
+Fish Realtime-1 Mini uses the OpenAI Realtime protocol for speech-to-speech. Configure `OpenAIRealtime` with the Fish WebSocket URL, API key, and voice ID. `AgentSession` selects the preview endpoint with `agora-feature: fish-audio` when the resolved request has `mllm.vendor` set to `openai`, `mllm.url` set to `wss://api.fish.audio/v1/realtime`, and `mllm.params.model` set to `realtime-1-mini`. This applies to hand-written MLLM configurations as well.
+
+Set `inputAudioTranscription` to `{ model: "whisper-1" }` to include the caller's spoken turns in the transcript. Fish omits user transcripts for spoken turns when this option is absent. The example enables RTM to receive transcript events.
+
+<!-- snippet: fragment -->
+
+```typescript
+import { Agent, OpenAIRealtime } from "agora-agents";
+
+const session = new Agent({ client })
+    .withMllm(
+        new OpenAIRealtime({
+            apiKey: process.env.FISH_AUDIO_API_KEY!,
+            url: "wss://api.fish.audio/v1/realtime",
+            model: "realtime-1-mini",
+            voice: process.env.FISH_AUDIO_VOICE_ID!,
+            inputAudioTranscription: { model: "whisper-1" },
+        }),
+    )
+    .withAdvancedFeatures({ enable_rtm: true })
+    .createSession({ channel: "demo", agentUid: "1", remoteUids: ["100"] });
+
+const agentId = await session.start();
+```
+
+Use `session.stop()` to stop the agent through its preview route. If you have only the agent ID, select `PreviewFeatures.FishAudio` in `createPreviewRoute`. The route reuses Basic Auth or a prebuilt token configured on the client. A client configured with App Credentials needs a valid ConvoAI REST token in the request's `Authorization` header.
+
+<!-- snippet: fragment -->
+
+```typescript
+import { createPreviewRoute, PreviewFeatures } from "agora-agents";
+
+const route = createPreviewRoute(client, [PreviewFeatures.FishAudio]);
 const headers = client.authMode === "app-credentials"
     ? { Authorization: `agora token=${convoAiRestToken}` }
     : undefined;

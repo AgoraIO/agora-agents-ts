@@ -3,6 +3,7 @@ import { AgoraClient } from "../../../src/AgoraPoolClient.js";
 import { Agent } from "../../../src/agentkit/Agent.js";
 import {
     applyPreviewShape,
+    createPreviewRoute,
     GeminiLiveModels,
     GeminiSTT,
     OpenAIGPTLive,
@@ -11,10 +12,12 @@ import {
     previewRequestHeaders,
     requiredPreviewFeatures,
 } from "../../../src/agentkit/preview/index.js";
+import type { MllmConfig } from "../../../src/agentkit/types.js";
+import { BaseMLLM } from "../../../src/agentkit/vendors/base.js";
 import { Gemini, OpenAI } from "../../../src/agentkit/vendors/llm.js";
-import { GeminiLive } from "../../../src/agentkit/vendors/mllm.js";
-import { DeepgramSTT } from "../../../src/agentkit/vendors/stt.js";
-import { GoogleTTS, MiniMaxTTS } from "../../../src/agentkit/vendors/tts.js";
+import { GeminiLive, OpenAIRealtime } from "../../../src/agentkit/vendors/mllm.js";
+import { DeepgramSTT, FishAudioSTT } from "../../../src/agentkit/vendors/stt.js";
+import { FishAudioTTS, GoogleTTS, MiniMaxTTS } from "../../../src/agentkit/vendors/tts.js";
 import type * as Agora from "../../../src/api/index.js";
 import { Area } from "../../../src/core/domain/index.js";
 
@@ -366,6 +369,124 @@ describe("session-scoped preview routing", () => {
         const [url, init] = fetchMock.mock.calls[0] ?? [];
         expect(String(url).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
         expect(new Headers(init?.headers).get("agora-feature")).toBeNull();
+    });
+});
+
+describe("Fish Audio Realtime-1 Mini preview", () => {
+    const url = "wss://api.fish.audio/v1/realtime";
+    const model = "realtime-1-mini";
+    const apiKey = "fish-test-key";
+    const voice = "fish-voice-id";
+    const mllm = { vendor: "openai", url, api_key: apiKey, params: { model, voice } } as const;
+
+    function fetchForSession() {
+        return vi
+            .fn<typeof fetch>()
+            .mockImplementation(
+                async () => new Response(JSON.stringify({ agent_id: "agent-1", data: { list: [] } }), { status: 200 }),
+            );
+    }
+
+    test("uses the Fish gate for the session lifecycle and by-ID operations", async () => {
+        const fetchMock = fetchForSession();
+        const client = createClient(fetchMock);
+        const session = new Agent({ client })
+            .withMllm(
+                new OpenAIRealtime({ apiKey, url, model, voice, inputAudioTranscription: { model: "whisper-1" } }),
+            )
+            .withAdvancedFeatures({ enable_rtm: true })
+            .createSession(sessionOptions());
+
+        const agentId = await session.start();
+        await session.say("hello");
+        await session.interrupt();
+        await session.getHistory();
+        await session.raw.get({ appid: client.appId, agentId }, { headers: { "Agora-Feature": "caller-value" } });
+        await session.stop();
+        await createPreviewRoute(client, [PreviewFeatures.FishAudio]).agents.stop({ appid: client.appId, agentId });
+
+        expect(fetchMock).toHaveBeenCalledTimes(7);
+        for (const [requestUrl, init] of fetchMock.mock.calls) {
+            expect(String(requestUrl).startsWith(`${PREVIEW_API_BASE_URL}/`)).toBe(true);
+            expect(new Headers(init?.headers).get("agora-feature")).toBe("fish-audio");
+        }
+        const [joinUrl, joinInit] = fetchMock.mock.calls[0] ?? [];
+        expect(String(joinUrl)).toBe(`${PREVIEW_API_BASE_URL}/v2/projects/${client.appId}/join`);
+        const { properties } = JSON.parse(String(joinInit?.body));
+        expect(properties.mllm).toEqual({
+            ...mllm,
+            params: { ...mllm.params, input_audio_transcription: { model: "whisper-1" } },
+        });
+        expect(properties.advanced_features).toEqual({ enable_rtm: true, enable_mllm: true });
+        expect(properties.parameters.data_channel).toBe("rtm");
+    });
+
+    test("routes a hand-written MLLM config and preserves omitted transcription", async () => {
+        class RawMllm extends BaseMLLM {
+            toConfig(): MllmConfig {
+                return mllm;
+            }
+        }
+
+        const fetchMock = fetchForSession();
+        const client = createClient(fetchMock);
+        await new Agent({ client }).withMllm(new RawMllm()).createSession(sessionOptions()).start();
+
+        const [requestUrl, init] = fetchMock.mock.calls[0] ?? [];
+        expect(String(requestUrl)).toBe(`${PREVIEW_API_BASE_URL}/v2/projects/${client.appId}/join`);
+        expect(new Headers(init?.headers).get("agora-feature")).toBe("fish-audio");
+        expect(JSON.parse(String(init?.body)).properties.mllm).toEqual(mllm);
+    });
+
+    test.each<Agora.Mllm>([
+        { ...mllm, url: "wss://custom.example/realtime" },
+        { ...mllm, url: `${url}?custom=true` },
+        { vendor: "openai", params: { model } },
+    ])("requires the exact Fish WebSocket URL for %j", (config) => {
+        expect(requiredPreviewFeatures({ mllm: config })).toEqual([]);
+    });
+
+    test.each<Agora.Mllm>([
+        { ...mllm, vendor: "gemini" },
+        { url, params: { model } },
+    ])("requires the OpenAI MLLM vendor for %j", (config) => {
+        expect(requiredPreviewFeatures({ mllm: config })).toEqual([]);
+    });
+
+    test("keeps regional routing for other models and the Fish Audio ASR and TTS pipeline", async () => {
+        const fetchMock = fetchForSession();
+        const client = createClient(fetchMock);
+        const agent = new Agent({ client });
+
+        await agent
+            .withMllm(new OpenAIRealtime({ apiKey: "openai-test-key", model: "gpt-realtime" }))
+            .createSession(sessionOptions())
+            .start();
+        await agent
+            .withMllm(new OpenAIRealtime({ apiKey, url, model: "another-model" }))
+            .createSession(sessionOptions())
+            .start();
+        await agent
+            .withStt(new FishAudioSTT({ apiKey }))
+            .withLlm(new OpenAI({ model: "gpt-5-mini" }))
+            .withTts(new FishAudioTTS({ key: apiKey, referenceId: voice, backend: "speech-1.5" }))
+            .createSession(sessionOptions())
+            .start();
+
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+        for (const [requestUrl, init] of fetchMock.mock.calls) {
+            expect(String(requestUrl).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
+            expect(new Headers(init?.headers).get("agora-feature")).toBeNull();
+        }
+    });
+
+    test("collects both feature flags from the resolved request body", () => {
+        const features = requiredPreviewFeatures({
+            asr: { vendor: "gemini", params: { model: "gemini-transcribe-live-1" } },
+            mllm,
+        } as Agora.StartAgentsRequest.Properties);
+        expect(features).toEqual([PreviewFeatures.Gemini, PreviewFeatures.FishAudio]);
+        expect(previewRequestHeaders(features)).toEqual({ "agora-feature": "gemini,fish-audio" });
     });
 });
 

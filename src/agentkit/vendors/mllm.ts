@@ -299,6 +299,11 @@ export class OpenAIGPTLive extends BaseMLLM {
     }
 }
 
+/** Reports whether a Fish Audio MLLM model requires the preview endpoint. */
+export function isFishAudioRealtimeEapModel(model: string): boolean {
+    return model === "realtime-1-mini";
+}
+
 /**
  * Constructor options for OpenAI Realtime API.
  */
