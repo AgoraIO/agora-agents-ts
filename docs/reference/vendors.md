@@ -529,7 +529,7 @@ AgentKit exposes the switches as booleans even though the generated REST schema 
 
 ## MLLM vendors
 
-All global and CN MLLM helpers share these tool options. This includes `OpenAIRealtime`, `FishAudioRealtime`, `AzureOpenAIRealtime`, `GeminiLive`, `VertexAI`, `XaiGrok`, `OpenAIGPTLive`, and CN `QwenOmni`.
+All global and CN MLLM helpers share these tool options. This includes `OpenAIRealtime`, `FishAudioRealtime`, `SonioxOmnio`, `AzureOpenAIRealtime`, `GeminiLive`, `VertexAI`, `XaiGrok`, `OpenAIGPTLive`, and CN `QwenOmni`.
 
 | Option | Type | Required | Description |
 |---|---|---|---|
@@ -583,6 +583,34 @@ new FishAudioRealtime(options: FishAudioRealtimeOptions)
 | `tools` / `mcpServers` | | No | Shared MLLM tool options |
 
 Caller transcripts are on by default. Fish transcribes with its own model, and caller transcripts arrive once per completed turn. Missing or empty `apiKey` or `voice` throws.
+
+### SonioxOmnio
+
+Soniox Omnio (preview) is a speech-to-speech model. `toConfig()` returns `mllm.vendor: "soniox"`. Sessions route to the preview endpoint with `agora-feature: avatar-actions`. See [Preview endpoint](../guides/preview-endpoint.md#soniox-omnio) for routing and the request body.
+
+<!-- snippet: fragment -->
+```typescript
+new SonioxOmnio(options: SonioxOmnioOptions)
+```
+
+| Option | Type | Required | Description |
+|---|---|---|---|
+| `apiKey` | `string` | Yes | Soniox API key (`mllm.api_key`) |
+| `voice` | `string` | No | Output voice (`params.voice`). Defaults to `Emma` |
+| `model` | `SonioxOmnioModel` | No | `params.model`. Defaults to `omnio-v1-preview` (`SonioxOmnioModels.V1Preview`); `omnio-v1` is `SonioxOmnioModels.V1` |
+| `url` | `string` | No | Defaults to `wss://interactions-rt.soniox.com/v1/interactions-websocket` (`SONIOX_OMNIO_URL`); always sent |
+| `instructions` | `string` | No | System prompt, sent as the first `mllm.messages` entry with role `system` |
+| `messages` | `Record<string, unknown>[]` | No | Conversation messages, sent after `instructions` |
+| `greetingMessage` | `string` | No | Agent greeting message |
+| `failureMessage` | `string` | No | Message played when the model call fails |
+| `singleLanguage` | `boolean` | No | Keep the whole call in the initial language (`params.single_language`) |
+| `initialLanguage` | `string` | No | Language code the call starts in, for example `en` (`params.initial_language`) |
+| `languageHints` | `string[]` | No | Language codes the caller is likely to speak (`params.language_hints`) |
+| `speed` | `number` | No | Speech speed from `0.7` to `1.3` (`params.speed`) |
+| `params` | `Record<string, unknown>` | No | Additional MLLM parameters; typed options win on conflict |
+| `tools` / `mcpServers` | | No | Shared MLLM tool options |
+
+Omnio decides the end of each turn itself, so there is no `turnDetection` or `inputAudioTranscription` option. Missing or empty `apiKey` throws.
 
 ### OpenAIGPTLive
 

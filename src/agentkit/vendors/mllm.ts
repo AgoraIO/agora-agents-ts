@@ -475,6 +475,129 @@ export class FishAudioRealtime extends BaseMLLM {
     }
 }
 
+// =============================================================================
+// Soniox Omnio (MLLM, preview)
+// =============================================================================
+
+/** Wire vendor name for Soniox Omnio. */
+const SONIOX_OMNIO_VENDOR = "soniox";
+
+/** Soniox Omnio WebSocket endpoint. */
+export const SONIOX_OMNIO_URL = "wss://interactions-rt.soniox.com/v1/interactions-websocket";
+
+/** Soniox Omnio model IDs. */
+export const SonioxOmnioModels = {
+    /** Omnio v1 preview speech-to-speech model. The default. */
+    V1Preview: "omnio-v1-preview",
+    /** Omnio v1 speech-to-speech model. */
+    V1: "omnio-v1",
+} as const;
+
+/** A Soniox Omnio model. Known models autocomplete while future model IDs remain accepted. */
+export type SonioxOmnioModel = (typeof SonioxOmnioModels)[keyof typeof SonioxOmnioModels] | (string & {});
+
+/** The model SonioxOmnio sends by default. */
+const SONIOX_OMNIO_DEFAULT_MODEL: string = SonioxOmnioModels.V1Preview;
+
+/** The voice SonioxOmnio sends by default. */
+const SONIOX_OMNIO_DEFAULT_VOICE = "Emma";
+
+/**
+ * Reports whether a Soniox MLLM model requires the preview endpoint.
+ * Agora currently serves every Soniox Omnio model on the preview host.
+ */
+export function isSonioxOmnioPreviewModel(model: string): boolean {
+    return model === SonioxOmnioModels.V1Preview || model === SonioxOmnioModels.V1;
+}
+
+/**
+ * Constructor options for Soniox Omnio.
+ *
+ * Omnio decides the end of each turn itself and transcribes the caller with its
+ * own model, so there is no `turnDetection` or `inputAudioTranscription` option.
+ */
+export interface SonioxOmnioOptions extends BaseMllmOptions {
+    /** Soniox API key */
+    apiKey: string;
+    /** Output voice. Defaults to `Emma`. */
+    voice?: string;
+    /** Model ID. Defaults to `omnio-v1-preview` (`SonioxOmnioModels.V1Preview`). */
+    model?: SonioxOmnioModel;
+    /** WebSocket URL. Defaults to {@link SONIOX_OMNIO_URL} when omitted or empty. */
+    url?: string;
+    /** System prompt. Sent as the first `mllm.messages` entry with role `system`. */
+    instructions?: string;
+    /** Conversation messages for short-term memory. Sent after `instructions`. */
+    messages?: Record<string, unknown>[];
+    /** Agent greeting message */
+    greetingMessage?: string;
+    /** Message played on failure */
+    failureMessage?: string;
+    /** Keep the whole call in the initial language. Sent as `params.single_language`. */
+    singleLanguage?: boolean;
+    /** Language code the call starts in, for example `en`. Sent as `params.initial_language`. */
+    initialLanguage?: string;
+    /** Language codes the caller is likely to speak. Sent as `params.language_hints`. */
+    languageHints?: string[];
+    /** Speech speed, from 0.7 to 1.3. Sent as `params.speed`. */
+    speed?: number;
+    /** Additional MLLM parameters. Typed options win on conflict. */
+    params?: Record<string, unknown>;
+}
+
+/**
+ * Soniox Omnio speech-to-speech MLLM vendor (preview).
+ *
+ * Sends `mllm.vendor: "soniox"`. `AgentSession` routes these sessions to the
+ * preview host with `agora-feature: avatar-actions`.
+ *
+ * @example
+ * ```typescript
+ * const agent = new Agent({ client }).withMllm(new SonioxOmnio({
+ *   apiKey: process.env.SONIOX_API_KEY,
+ *   instructions: 'You are a helpful voice assistant.',
+ *   greetingMessage: "Hi, I'm Emma. How can I help?",
+ * }));
+ * ```
+ */
+export class SonioxOmnio extends BaseMLLM {
+    private readonly options: SonioxOmnioOptions;
+
+    constructor(options: SonioxOmnioOptions) {
+        super(options);
+        requireString(options?.apiKey, "apiKey", "SonioxOmnio");
+        this.options = options;
+    }
+
+    toConfig(): MllmConfig {
+        const o = this.options;
+        const messages = [
+            ...(o.instructions !== undefined ? [{ role: "system", content: o.instructions }] : []),
+            ...(o.messages ?? []),
+        ];
+        const params: Record<string, unknown> = {
+            ...o.params,
+            model: o.model || SONIOX_OMNIO_DEFAULT_MODEL,
+            voice: o.voice || SONIOX_OMNIO_DEFAULT_VOICE,
+            ...(o.singleLanguage !== undefined && { single_language: o.singleLanguage }),
+            ...(o.initialLanguage !== undefined && { initial_language: o.initialLanguage }),
+            ...(o.languageHints !== undefined && { language_hints: o.languageHints }),
+            ...(o.speed !== undefined && { speed: o.speed }),
+        };
+        return {
+            vendor: SONIOX_OMNIO_VENDOR,
+            url: o.url || SONIOX_OMNIO_URL,
+            api_key: o.apiKey,
+            ...(o.greetingMessage !== undefined && { greeting_message: o.greetingMessage }),
+            ...(o.failureMessage !== undefined && { failure_message: o.failureMessage }),
+            ...(messages.length > 0 && { messages }),
+            params,
+            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
+            ...(this.tools !== undefined && { tools: this.tools }),
+        };
+    }
+}
+
 /** Parameters accepted by Azure OpenAI Realtime. */
 export interface AzureOpenAIRealtimeParams {
     /** System instructions that define agent behavior */

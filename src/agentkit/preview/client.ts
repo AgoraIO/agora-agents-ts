@@ -17,7 +17,7 @@ import type * as Agora from "../../api/index.js";
 import { AgentManagementClient } from "../../api/resources/agentManagement/client/Client.js";
 import { AgentsClient } from "../../api/resources/agents/client/Client.js";
 import type { BaseClientOptions } from "../../BaseClient.js";
-import { isFishAudioRealtimePreviewModel, resolveGeminiLiveModel } from "../vendors/mllm.js";
+import { isFishAudioRealtimePreviewModel, isSonioxOmnioPreviewModel, resolveGeminiLiveModel } from "../vendors/mllm.js";
 import { isGeminiAsrPreviewModel } from "../vendors/stt.js";
 
 /** Base URL that serves the preview providers. */
@@ -42,6 +42,8 @@ export const PreviewFeatures = {
     Gemini: "gemini",
     /** Fish Audio Realtime-1 Mini speech-to-speech. */
     FishAudio: "fish-audio",
+    /** Soniox Omnio speech-to-speech. */
+    SonioxOmnio: "avatar-actions",
     /** @deprecated Gemini ASR, Live, and TTS now use the production endpoint. */
     GeminiLive: "gemini-live",
     /** @deprecated GPT Live now uses the production endpoint. */
@@ -121,6 +123,12 @@ export function requiredPreviewFeatures(properties: Agora.StartAgentsRequest.Pro
         isFishAudioRealtimePreviewModel(mllmModel)
     ) {
         features.add(PreviewFeatures.FishAudio);
+    } else if (
+        (mllm?.vendor as string | undefined) === "soniox" &&
+        typeof mllmModel === "string" &&
+        isSonioxOmnioPreviewModel(mllmModel)
+    ) {
+        features.add(PreviewFeatures.SonioxOmnio);
     }
 
     return [...features];

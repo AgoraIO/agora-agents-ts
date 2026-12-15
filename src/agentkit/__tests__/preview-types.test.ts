@@ -12,7 +12,7 @@ import { Agent } from "../Agent.js";
 import type { GeminiTTSConfig as LegacyGeminiTTSConfig } from "../preview/gemini-tts.js";
 import { GeminiSTT, GeminiTTS, OpenAIGPTLive } from "../preview/index.js";
 import type { MllmVendor, SttConfig, TtsConfig } from "../types.js";
-import { FishAudioRealtime, OpenAIRealtime } from "../vendors/mllm.js";
+import { FishAudioRealtime, OpenAIRealtime, SonioxOmnio, SonioxOmnioModels } from "../vendors/mllm.js";
 import type { GeminiTTSConfig, GeminiTTSOptions } from "../vendors/tts.js";
 
 const CLIENT = new AgoraClient({
@@ -22,6 +22,7 @@ const CLIENT = new AgoraClient({
 });
 
 const _gptLiveVendorName: MllmVendor = "openai_gpt_live";
+const _sonioxVendorName: MllmVendor = "soniox";
 
 // ============================================
 // ✅ VALID CONFIGURATIONS
@@ -62,6 +63,36 @@ function _fishAudioRealtimeRequiresVoice(): FishAudioRealtime {
 function _fishAudioRealtimeHidesInputTranscription(): FishAudioRealtime {
     // @ts-expect-error - Fish ignores the transcription model, so the option is not exposed.
     return new FishAudioRealtime({ apiKey: "test", voice: "v", inputAudioTranscription: { model: "x" } });
+}
+
+function _validSonioxOmnio(): Agent {
+    return new Agent({ client: CLIENT }).withMllm(
+        new SonioxOmnio({
+            apiKey: "test",
+            model: SonioxOmnioModels.V1,
+            voice: "Emma",
+            instructions: "Be brief",
+            singleLanguage: true,
+            initialLanguage: "en",
+            languageHints: ["en"],
+            speed: 1.0,
+        }),
+    );
+}
+
+function _sonioxOmnioRequiresApiKey(): SonioxOmnio {
+    // @ts-expect-error - apiKey is required.
+    return new SonioxOmnio({ voice: "Emma" });
+}
+
+function _sonioxOmnioHasNoTurnDetection(): SonioxOmnio {
+    // @ts-expect-error - Omnio decides the end of turn itself.
+    return new SonioxOmnio({ apiKey: "test", turnDetection: { mode: "server_vad" } });
+}
+
+function _sonioxOmnioHasNoInputTranscription(): SonioxOmnio {
+    // @ts-expect-error - Omnio transcribes the caller with its own model.
+    return new SonioxOmnio({ apiKey: "test", inputAudioTranscription: {} });
 }
 
 /** The preview ASR variant is part of `SttConfig`, so hand-written configs type-check too. */

@@ -19,6 +19,7 @@ import {
     GeminiLiveModels,
     OpenAIGPTLive,
     OpenAIRealtime,
+    SonioxOmnio,
     VertexAI,
     XaiGrok,
 } from "../../../src/agentkit/vendors/mllm.js";
@@ -73,6 +74,7 @@ const MLLM_VENDORS: [string, () => BaseMLLM][] = [
         () => new VertexAI({ model: "m", projectId: "p", location: "us-central1", adcCredentialsString: "{}" }),
     ],
     ["XaiGrok", () => new XaiGrok({ apiKey: "k" })],
+    ["SonioxOmnio", () => new SonioxOmnio({ apiKey: "k" })],
 ];
 
 describe("MLLM is enabled through advanced_features.enable_mllm", () => {

@@ -1,7 +1,7 @@
 ---
 sidebar_position: 10
 title: Preview Endpoint
-description: Preview routing for Fish Audio Realtime-1 Mini, Gemini Live, and Gemini ASR.
+description: Preview routing for Soniox Omnio, Fish Audio Realtime-1 Mini, Gemini Live, and Gemini ASR.
 ---
 
 # Preview Endpoint
@@ -11,7 +11,7 @@ The [Gemini Live preview models](#gemini-live-preview-models) are the exception.
 Existing integrations require no routing changes: `AgentSession` sends them through the client's configured
 regional endpoint without a preview feature header.
 
-The preview endpoint also serves [Gemini ASR preview models](#gemini-asr-preview-models) and [Fish Audio Realtime-1 Mini](#fish-audio-realtime-1-mini).
+The preview endpoint also serves [Gemini ASR preview models](#gemini-asr-preview-models), [Fish Audio Realtime-1 Mini](#fish-audio-realtime-1-mini), and [Soniox Omnio](#soniox-omnio).
 
 ```typescript
 import { Agent, GeminiLive, GeminiLiveModels } from "agora-agents";
@@ -218,6 +218,68 @@ const headers = client.authMode === "app-credentials"
     : undefined;
 await route.agents.stop({ appid: client.appId, agentId }, { headers });
 ```
+
+## Soniox Omnio
+
+Soniox Omnio is a speech-to-speech model. Use `SonioxOmnio` with your Soniox API key. It sends `mllm.vendor: "soniox"`.
+
+`SonioxOmnio` defaults `url` to `wss://interactions-rt.soniox.com/v1/interactions-websocket` (`SONIOX_OMNIO_URL`), `model` to `omnio-v1-preview` (`SonioxOmnioModels.V1Preview`), and `voice` to `Emma`. `omnio-v1` is available as `SonioxOmnioModels.V1`. `apiKey` is required. Omnio decides the end of each turn itself and transcribes the caller with its own model, so `SonioxOmnio` has no `turnDetection` or `inputAudioTranscription` option and never sends `turn_detection` or `input_audio_transcription`.
+
+| Option | Wire field | Notes |
+| ------ | ---------- | ----- |
+| `apiKey` | `mllm.api_key` | Required. |
+| `voice` | `mllm.params.voice` | Defaults to `Emma`. |
+| `model` | `mllm.params.model` | Defaults to `omnio-v1-preview`. |
+| `url` | `mllm.url` | Defaults to `SONIOX_OMNIO_URL`. Always sent. |
+| `instructions` | `mllm.messages` | Sent as the first message, with role `system`. |
+| `messages` | `mllm.messages` | Sent after `instructions`. |
+| `greetingMessage` | `mllm.greeting_message` | |
+| `failureMessage` | `mllm.failure_message` | |
+| `singleLanguage` | `mllm.params.single_language` | Keeps the whole call in the initial language. |
+| `initialLanguage` | `mllm.params.initial_language` | Language code the call starts in, for example `en`. |
+| `languageHints` | `mllm.params.language_hints` | Language codes the caller is likely to speak. |
+| `speed` | `mllm.params.speed` | Speech speed, from `0.7` to `1.3`. |
+| `params` | `mllm.params` | Extra parameters. Typed options win on conflict. |
+| `tools`, `mcpServers` | `mllm.tools`, `mllm.mcp_servers` | Call `agent.withTools()` to enable invocation. |
+
+`AgentSession` selects the preview endpoint with `agora-feature: avatar-actions` (`PreviewFeatures.SonioxOmnio`) when the resolved request has `mllm.vendor` set to `soniox` and `mllm.params.model` set to `omnio-v1-preview` or `omnio-v1`. This applies to hand-written MLLM configurations as well. Another model stays on production. The example enables RTM to receive transcript events.
+
+<!-- snippet: fragment -->
+
+```typescript
+import { Agent, SonioxOmnio } from "agora-agents";
+
+const session = new Agent({ client })
+    .withMllm(
+        new SonioxOmnio({
+            apiKey: process.env.SONIOX_API_KEY!,
+            instructions: "You are a friendly voice assistant.",
+            greetingMessage: "Hi, I'm Emma. How can I help?",
+        }),
+    )
+    .withAdvancedFeatures({ enable_rtm: true })
+    .createSession({ channel: "demo", agentUid: "1", remoteUids: ["100"] });
+
+const agentId = await session.start();
+```
+
+The session sends `POST https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent/v2/projects/{appId}/join` with `agora-feature: avatar-actions` and this `advanced_features` and `mllm`:
+
+```json
+{
+  "advanced_features": { "enable_rtm": true, "enable_mllm": true },
+  "mllm": {
+    "vendor": "soniox",
+    "url": "wss://interactions-rt.soniox.com/v1/interactions-websocket",
+    "api_key": "<soniox-api-key>",
+    "greeting_message": "Hi, I'm Emma. How can I help?",
+    "messages": [{ "role": "system", "content": "You are a friendly voice assistant." }],
+    "params": { "model": "omnio-v1-preview", "voice": "Emma" }
+  }
+}
+```
+
+Use `session.stop()` to stop the agent through its preview route. If you have only the agent ID, select `PreviewFeatures.SonioxOmnio` in `createPreviewRoute`, as shown for Fish above.
 
 ## Base URL
 
