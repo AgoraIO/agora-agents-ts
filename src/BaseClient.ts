@@ -44,8 +44,8 @@ export function normalizeClientOptions<T extends BaseClientOptions>(options: T):
         {
             "X-Fern-Language": "JavaScript",
             "X-Fern-SDK-Name": "agora-agents",
-            "X-Fern-SDK-Version": "v2.17.0",
-            "User-Agent": "agora-agents/v2.17.0",
+            "X-Fern-SDK-Version": "v2.18.0",
+            "User-Agent": "agora-agents/v2.18.0",
             "X-Fern-Runtime": core.RUNTIME.type,
             "X-Fern-Runtime-Version": core.RUNTIME.version,
         },
