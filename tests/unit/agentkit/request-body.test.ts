@@ -23,6 +23,7 @@ import {
     OpenAIGPTLive,
     OpenAIRealtime,
     QwenOmni,
+    SonioxOmnio,
     VertexAI,
     XaiGrok,
 } from "../../../src/agentkit/vendors/mllm.js";
@@ -1607,6 +1608,7 @@ describe("MLLM vendor coverage", () => {
         ],
         ["xAI Grok (global)", new XaiGrok({ apiKey: "key", tools: [tool], mcpServers: [mcpServer] })],
         ["GPT Live (global)", new OpenAIGPTLive({ apiKey: "key", tools: [tool], mcpServers: [mcpServer] })],
+        ["Soniox Omnio (global)", new SonioxOmnio({ apiKey: "key", tools: [tool], mcpServers: [mcpServer] })],
         [
             "Qwen Omni (CN)",
             new QwenOmni({

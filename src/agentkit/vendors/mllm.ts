@@ -450,7 +450,7 @@ export interface FishAudioRealtimeOptions
  * @example
  * ```typescript
  * const agent = new Agent({ client }).withMllm(new FishAudioRealtime({
- *   apiKey: process.env.FISH_API_KEY,
+ *   apiKey: process.env.FISH_API_KEY!,
  *   voice: 'fish-voice-id',
  * }));
  * ```
@@ -472,6 +472,146 @@ export class FishAudioRealtime extends BaseMLLM {
 
     toConfig(): MllmConfig {
         return this.delegate.toConfig();
+    }
+}
+
+// =============================================================================
+// Soniox Omnio (MLLM)
+// =============================================================================
+
+/** Wire vendor name for Soniox Omnio. */
+const SONIOX_OMNIO_VENDOR = "soniox";
+
+/** Soniox Omnio WebSocket endpoint. */
+export const SONIOX_OMNIO_URL = "wss://interactions-rt.soniox.com/v1/interactions-websocket";
+
+/** Soniox Omnio model IDs. */
+export const SonioxOmnioModels = {
+    /** Omnio v1 speech-to-speech model. The default. */
+    V1: "omnio-v1",
+} as const;
+
+/** A Soniox Omnio model. Known models autocomplete while future model IDs remain accepted. */
+export type SonioxOmnioModel = (typeof SonioxOmnioModels)[keyof typeof SonioxOmnioModels] | (string & {});
+
+/** The model SonioxOmnio sends by default. */
+const SONIOX_OMNIO_DEFAULT_MODEL: string = SonioxOmnioModels.V1;
+
+/** The voice SonioxOmnio sends by default. */
+const SONIOX_OMNIO_DEFAULT_VOICE = "Emma";
+
+/** `params` keys SonioxOmnio rejects because Omnio handles them itself. */
+const SONIOX_OMNIO_UNSUPPORTED_PARAMS: Record<string, string> = {
+    turn_detection: "Omnio handles turn-taking itself",
+    input_audio_transcription: "Omnio transcribes the caller with its own model",
+};
+
+/** Returns the trimmed value, or `fallback` when the value is missing, empty, or whitespace-only. */
+function stringOrDefault(value: string | undefined, fallback: string): string {
+    return value?.trim() || fallback;
+}
+
+/**
+ * Constructor options for Soniox Omnio.
+ *
+ * Omnio decides the end of each turn itself and transcribes the caller with its
+ * own model, so there is no `turnDetection` or `inputAudioTranscription` option,
+ * and `params.turn_detection` or `params.input_audio_transcription` throws.
+ */
+export interface SonioxOmnioOptions extends BaseMllmOptions {
+    /** Soniox API key */
+    apiKey: string;
+    /** Output voice. Defaults to `Emma` when omitted, empty, or whitespace-only. */
+    voice?: string;
+    /** Model ID. Defaults to `omnio-v1` (`SonioxOmnioModels.V1`) when omitted, empty, or whitespace-only. */
+    model?: SonioxOmnioModel;
+    /** WebSocket URL. Defaults to {@link SONIOX_OMNIO_URL} when omitted, empty, or whitespace-only. */
+    url?: string;
+    /** Optional system prompt. Sent as the first `mllm.messages` entry with role `system`. */
+    instructions?: string;
+    /** Conversation messages for short-term memory. Sent after `instructions`. */
+    messages?: Record<string, unknown>[];
+    /** Agent greeting message */
+    greetingMessage?: string;
+    /** Message played on failure */
+    failureMessage?: string;
+    /** Keep the whole call in the initial language. Sent as `params.single_language`. */
+    singleLanguage?: boolean;
+    /** Language code the call starts in, for example `en`. Sent as `params.initial_language`. */
+    initialLanguage?: string;
+    /** Language codes the caller is likely to speak. Sent as `params.language_hints`. */
+    languageHints?: string[];
+    /**
+     * Speech speed, from 0.7 to 1.3. Sent as `params.speed`. Soniox rejects other
+     * values; the SDK does not check the range.
+     */
+    speed?: number;
+    /**
+     * Additional Soniox Omnio session fields, sent in `mllm.params` unchanged.
+     * Typed options win on conflict. Soniox ignores fields it does not recognise,
+     * so check spelling against https://docs.soniox.com/omnio/configuration.
+     */
+    params?: Record<string, unknown>;
+}
+
+/**
+ * Soniox Omnio speech-to-speech MLLM vendor.
+ *
+ * Sends `mllm.vendor: "soniox"`. Soniox Omnio is served through Agora's preview
+ * endpoint: `AgentSession` routes these sessions to the preview host with
+ * `agora-feature: avatar-actions`.
+ *
+ * @example
+ * ```typescript
+ * const agent = new Agent({ client }).withMllm(new SonioxOmnio({
+ *   apiKey: process.env.SONIOX_API_KEY!,
+ *   instructions: 'You are a helpful voice assistant.',
+ *   greetingMessage: "Hi, I'm Emma. How can I help?",
+ * }));
+ * ```
+ */
+export class SonioxOmnio extends BaseMLLM {
+    private readonly options: SonioxOmnioOptions;
+
+    constructor(options: SonioxOmnioOptions) {
+        super(options);
+        if (typeof options?.apiKey !== "string" || !options.apiKey.trim()) {
+            throw new Error("SonioxOmnio requires apiKey");
+        }
+        for (const [key, reason] of Object.entries(SONIOX_OMNIO_UNSUPPORTED_PARAMS)) {
+            if (options.params != null && key in options.params) {
+                throw new Error(`SonioxOmnio does not support params.${key}; ${reason}`);
+            }
+        }
+        this.options = options;
+    }
+
+    toConfig(): MllmConfig {
+        const o = this.options;
+        const messages = [
+            ...(o.instructions !== undefined ? [{ role: "system", content: o.instructions }] : []),
+            ...(o.messages ?? []),
+        ];
+        const params: Record<string, unknown> = {
+            ...o.params,
+            model: stringOrDefault(o.model, SONIOX_OMNIO_DEFAULT_MODEL),
+            voice: stringOrDefault(o.voice, SONIOX_OMNIO_DEFAULT_VOICE),
+            ...(o.singleLanguage !== undefined && { single_language: o.singleLanguage }),
+            ...(o.initialLanguage !== undefined && { initial_language: o.initialLanguage }),
+            ...(o.languageHints !== undefined && { language_hints: o.languageHints }),
+            ...(o.speed !== undefined && { speed: o.speed }),
+        };
+        return {
+            vendor: SONIOX_OMNIO_VENDOR,
+            url: stringOrDefault(o.url, SONIOX_OMNIO_URL),
+            api_key: o.apiKey,
+            ...(o.greetingMessage !== undefined && { greeting_message: o.greetingMessage }),
+            ...(o.failureMessage !== undefined && { failure_message: o.failureMessage }),
+            ...(messages.length > 0 && { messages }),
+            params,
+            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
+            ...(this.tools !== undefined && { tools: this.tools }),
+        };
     }
 }
 

@@ -416,6 +416,8 @@ export type {
     OpenAIGPTLiveOptions,
     OpenAIRealtimeOptions,
     QwenOmniOptions,
+    SonioxOmnioModel,
+    SonioxOmnioOptions,
     VertexAIOptions,
     XaiGrokOptions,
 } from "./vendors/mllm.js";
@@ -437,6 +439,9 @@ export {
     OpenAIGPTLive,
     OpenAIRealtime,
     QwenOmni,
+    SONIOX_OMNIO_URL,
+    SonioxOmnio,
+    SonioxOmnioModels,
     VertexAI,
     XaiGrok,
 } from "./vendors/mllm.js";
