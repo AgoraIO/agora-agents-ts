@@ -221,28 +221,30 @@ await route.agents.stop({ appid: client.appId, agentId }, { headers });
 
 ## Soniox Omnio
 
-Soniox Omnio is a speech-to-speech model. Use `SonioxOmnio` with your Soniox API key. It sends `mllm.vendor: "soniox"`.
+Soniox Omnio is a speech-to-speech model, served through Agora's preview endpoint. Use `SonioxOmnio` with your Soniox API key. It sends `mllm.vendor: "soniox"`.
 
-`SonioxOmnio` defaults `url` to `wss://interactions-rt.soniox.com/v1/interactions-websocket` (`SONIOX_OMNIO_URL`), `model` to `omnio-v1-preview` (`SonioxOmnioModels.V1Preview`), and `voice` to `Emma`. `omnio-v1` is available as `SonioxOmnioModels.V1`. `apiKey` is required. Omnio decides the end of each turn itself and transcribes the caller with its own model, so `SonioxOmnio` has no `turnDetection` or `inputAudioTranscription` option and never sends `turn_detection` or `input_audio_transcription`.
+`SonioxOmnio` defaults `url` to `wss://interactions-rt.soniox.com/v1/interactions-websocket` (`SONIOX_OMNIO_URL`), `model` to `omnio-v1` (`SonioxOmnioModels.V1`), and `voice` to `Emma`. An empty or whitespace-only `voice`, `model`, or `url` uses the default. `apiKey` is required; a missing, empty, or whitespace-only key throws. `instructions` is optional. Omnio decides the end of each turn itself and transcribes the caller with its own model, so `SonioxOmnio` has no `turnDetection` or `inputAudioTranscription` option and never sends `turn_detection` or `input_audio_transcription`. Setting `params.turn_detection` or `params.input_audio_transcription` throws.
 
 | Option | Wire field | Notes |
 | ------ | ---------- | ----- |
 | `apiKey` | `mllm.api_key` | Required. |
 | `voice` | `mllm.params.voice` | Defaults to `Emma`. |
-| `model` | `mllm.params.model` | Defaults to `omnio-v1-preview`. |
+| `model` | `mllm.params.model` | Defaults to `omnio-v1`. |
 | `url` | `mllm.url` | Defaults to `SONIOX_OMNIO_URL`. Always sent. |
-| `instructions` | `mllm.messages` | Sent as the first message, with role `system`. |
+| `instructions` | `mllm.messages` | Optional. Sent as the first message, with role `system`. |
 | `messages` | `mllm.messages` | Sent after `instructions`. |
 | `greetingMessage` | `mllm.greeting_message` | |
 | `failureMessage` | `mllm.failure_message` | |
 | `singleLanguage` | `mllm.params.single_language` | Keeps the whole call in the initial language. |
 | `initialLanguage` | `mllm.params.initial_language` | Language code the call starts in, for example `en`. |
 | `languageHints` | `mllm.params.language_hints` | Language codes the caller is likely to speak. |
-| `speed` | `mllm.params.speed` | Speech speed, from `0.7` to `1.3`. |
-| `params` | `mllm.params` | Extra parameters. Typed options win on conflict. |
+| `speed` | `mllm.params.speed` | Speech speed, from `0.7` to `1.3`. Soniox rejects other values; the SDK does not check the range. |
+| `params` | `mllm.params` | Other Soniox Omnio session fields, sent unchanged. Typed options win on conflict. |
 | `tools`, `mcpServers` | `mllm.tools`, `mllm.mcp_servers` | Call `agent.withTools()` to enable invocation. |
 
-`AgentSession` selects the preview endpoint with `agora-feature: avatar-actions` (`PreviewFeatures.SonioxOmnio`) when the resolved request has `mllm.vendor` set to `soniox` and `mllm.params.model` set to `omnio-v1-preview` or `omnio-v1`. This applies to hand-written MLLM configurations as well. Another model stays on production. The example enables RTM to receive transcript events.
+Other Soniox Omnio session fields, for example `timezone`, `recognition_context`, `max_duration_ms`, and `voice_isolation_enabled`, can be set through `params`. They are sent in `mllm.params` unchanged. Soniox ignores fields it doesn't recognise, so check the spelling against the [Soniox Omnio configuration reference](https://docs.soniox.com/omnio/configuration).
+
+`AgentSession` selects the preview endpoint with `agora-feature: avatar-actions` (`PreviewFeatures.SonioxOmnio`) whenever the resolved request has `mllm.vendor` set to `soniox`, whatever the model. This applies to hand-written MLLM configurations as well. The example enables RTM to receive transcript events.
 
 <!-- snippet: fragment -->
 
@@ -274,7 +276,7 @@ The session sends `POST https://us-west-1-preview.ai.agora.io/api/conversational
     "api_key": "<soniox-api-key>",
     "greeting_message": "Hi, I'm Emma. How can I help?",
     "messages": [{ "role": "system", "content": "You are a friendly voice assistant." }],
-    "params": { "model": "omnio-v1-preview", "voice": "Emma" }
+    "params": { "model": "omnio-v1", "voice": "Emma" }
   }
 }
 ```

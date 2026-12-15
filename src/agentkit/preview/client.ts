@@ -17,7 +17,7 @@ import type * as Agora from "../../api/index.js";
 import { AgentManagementClient } from "../../api/resources/agentManagement/client/Client.js";
 import { AgentsClient } from "../../api/resources/agents/client/Client.js";
 import type { BaseClientOptions } from "../../BaseClient.js";
-import { isFishAudioRealtimePreviewModel, isSonioxOmnioPreviewModel, resolveGeminiLiveModel } from "../vendors/mllm.js";
+import { isFishAudioRealtimePreviewModel, resolveGeminiLiveModel } from "../vendors/mllm.js";
 import { isGeminiAsrPreviewModel } from "../vendors/stt.js";
 
 /** Base URL that serves the preview providers. */
@@ -123,11 +123,9 @@ export function requiredPreviewFeatures(properties: Agora.StartAgentsRequest.Pro
         isFishAudioRealtimePreviewModel(mllmModel)
     ) {
         features.add(PreviewFeatures.FishAudio);
-    } else if (
-        (mllm?.vendor as string | undefined) === "soniox" &&
-        typeof mllmModel === "string" &&
-        isSonioxOmnioPreviewModel(mllmModel)
-    ) {
+    } else if ((mllm?.vendor as string | undefined) === "soniox") {
+        // Route every Soniox MLLM through the preview endpoint, whatever the model,
+        // until Agora serves Soniox in production.
         features.add(PreviewFeatures.SonioxOmnio);
     }
 

@@ -21,7 +21,6 @@ import {
     FishAudioRealtime,
     FishAudioRealtimeModels,
     GeminiLive,
-    isSonioxOmnioPreviewModel,
     OpenAIRealtime,
     SONIOX_OMNIO_URL,
     SonioxOmnio,
@@ -589,7 +588,7 @@ describe("Soniox Omnio preview", () => {
         api_key: apiKey,
         greeting_message: greeting,
         messages: [{ role: "system", content: systemPrompt }],
-        params: { model: "omnio-v1-preview", voice: "Emma" },
+        params: { model: "omnio-v1", voice: "Emma" },
     };
 
     function fetchForSession() {
@@ -602,12 +601,8 @@ describe("Soniox Omnio preview", () => {
 
     test("exposes the Soniox constants", () => {
         expect(SONIOX_OMNIO_URL).toBe(url);
-        expect(SonioxOmnioModels.V1Preview).toBe("omnio-v1-preview");
-        expect(SonioxOmnioModels.V1).toBe("omnio-v1");
+        expect(SonioxOmnioModels).toEqual({ V1: "omnio-v1" });
         expect(PreviewFeatures.SonioxOmnio).toBe("avatar-actions");
-        expect(isSonioxOmnioPreviewModel("omnio-v1-preview")).toBe(true);
-        expect(isSonioxOmnioPreviewModel("omnio-v1")).toBe(true);
-        expect(isSonioxOmnioPreviewModel("omnio-v2")).toBe(false);
     });
 
     test("SonioxOmnio defaults produce the target body", () => {
@@ -623,7 +618,7 @@ describe("Soniox Omnio preview", () => {
             vendor: "soniox",
             url,
             api_key: apiKey,
-            params: { model: "omnio-v1-preview", voice: "Emma" },
+            params: { model: "omnio-v1", voice: "Emma" },
         });
     });
 
@@ -679,6 +674,46 @@ describe("Soniox Omnio preview", () => {
     test("SonioxOmnio requires apiKey", () => {
         expect(() => new SonioxOmnio({} as never)).toThrow("SonioxOmnio requires apiKey");
         expect(() => new SonioxOmnio({ apiKey: "" })).toThrow("SonioxOmnio requires apiKey");
+        expect(() => new SonioxOmnio({ apiKey: "   " })).toThrow("SonioxOmnio requires apiKey");
+    });
+
+    test("SonioxOmnio rejects params.turn_detection", () => {
+        expect(() => new SonioxOmnio({ apiKey, params: { turn_detection: { type: "server_vad" } } })).toThrow(
+            "SonioxOmnio does not support params.turn_detection; Omnio handles turn-taking itself",
+        );
+    });
+
+    test("SonioxOmnio rejects params.input_audio_transcription", () => {
+        expect(() => new SonioxOmnio({ apiKey, params: { input_audio_transcription: {} } })).toThrow(
+            "SonioxOmnio does not support params.input_audio_transcription",
+        );
+    });
+
+    test.each(["", "   "])("SonioxOmnio uses the defaults for voice, model, and url %j", (value) => {
+        expect(new SonioxOmnio({ apiKey, voice: value, model: value, url: value }).toConfig()).toEqual({
+            vendor: "soniox",
+            url,
+            api_key: apiKey,
+            params: { model: "omnio-v1", voice: "Emma" },
+        });
+    });
+
+    test("SonioxOmnio omits messages when the list is empty and there are no instructions", () => {
+        expect(new SonioxOmnio({ apiKey, messages: [] }).toConfig()).not.toHaveProperty("messages");
+    });
+
+    test("SonioxOmnio passes other params through unchanged", () => {
+        const config = new SonioxOmnio({
+            apiKey,
+            params: { timezone: "Europe/Berlin", recognition_context: { terms: ["Agora"] }, max_duration_ms: 60000 },
+        }).toConfig();
+        expect(config.params).toEqual({
+            timezone: "Europe/Berlin",
+            recognition_context: { terms: ["Agora"] },
+            max_duration_ms: 60000,
+            model: "omnio-v1",
+            voice: "Emma",
+        });
     });
 
     test("SonioxOmnio sessions use the avatar-actions gate for every call", async () => {
@@ -730,20 +765,23 @@ describe("Soniox Omnio preview", () => {
         expect(JSON.parse(String(init?.body)).properties.mllm).toEqual(defaultMllm);
     });
 
-    test.each(["omnio-v1-preview", "omnio-v1"])("routes raw Soniox model %s", (model) => {
-        const mllm = { vendor: "soniox", params: { model } } as unknown as Agora.Mllm;
-        expect(requiredPreviewFeatures({ mllm })).toEqual([PreviewFeatures.SonioxOmnio]);
-    });
-
     test.each<unknown>([
+        { vendor: "soniox", params: { model: "omnio-v1" } },
         { vendor: "soniox", params: { model: "unknown-model" } },
+        { vendor: "soniox", params: {} },
         { vendor: "soniox" },
-        { vendor: "openai", params: { model: "omnio-v1-preview" } },
-    ])("leaves %j off preview routing", (mllm) => {
-        expect(requiredPreviewFeatures({ mllm } as Agora.StartAgentsRequest.Properties)).toEqual([]);
+    ])("routes raw Soniox config %j to preview", (mllm) => {
+        expect(requiredPreviewFeatures({ mllm } as Agora.StartAgentsRequest.Properties)).toEqual([
+            PreviewFeatures.SonioxOmnio,
+        ]);
     });
 
-    test("a Soniox config with an unknown model stays on production", async () => {
+    test("leaves a non-Soniox vendor with an Omnio model off preview routing", () => {
+        const mllm = { vendor: "openai", params: { model: "omnio-v1" } } as Agora.Mllm;
+        expect(requiredPreviewFeatures({ mllm })).toEqual([]);
+    });
+
+    test("a Soniox config with an unknown model still routes to preview", async () => {
         const fetchMock = fetchForSession();
         const client = createClient(fetchMock);
         await new Agent({ client })
@@ -752,8 +790,8 @@ describe("Soniox Omnio preview", () => {
             .start();
 
         const [requestUrl, init] = fetchMock.mock.calls[0] ?? [];
-        expect(String(requestUrl).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
-        expect(new Headers(init?.headers).get("agora-feature")).toBeNull();
+        expect(String(requestUrl)).toBe(`${PREVIEW_API_BASE_URL}/v2/projects/${client.appId}/join`);
+        expect(new Headers(init?.headers).get("agora-feature")).toBe("avatar-actions");
     });
 
     test("debug redaction hides the Soniox API key", () => {
