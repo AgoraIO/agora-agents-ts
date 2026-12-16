@@ -198,10 +198,13 @@ The SDK also includes named helpers for the remaining Agora-supported LLM provid
 | Class | Provider | Key options |
 |---|---|---|
 | `Groq` | Groq | `apiKey`, `model`, `url` |
+| `SpekoLLM` | Speko (global) | `apiKey`, `model?`, `url?`, `reasoningEffort?`, `params?` |
 | `VertexAILLM` | Google Vertex AI | `apiKey`, `model`, `projectId`, `location`, `url?` |
 | `AmazonBedrock` | Amazon Bedrock | `accessKey`, `secretKey`, `region`, `model` |
 | `Dify` | Dify | `apiKey`, `url`, `model`, `user?`, `conversationId?` |
 | `CustomLLM` | OpenAI-compatible LLM | `apiKey`, `model`, `url` |
+
+`SpekoLLM` sends `llm.vendor: "custom"` and `llm.style: "openai"`. It defaults to `https://router.speko.dev/v1/chat/completions`, model `"auto"`, and reasoning effort `"none"`. Pass `reasoningEffort` or `params.reasoning_effort` to override the reasoning default. The named `reasoningEffort` takes precedence. As with `CustomLLM`, `params.model` takes precedence over `model`.
 
 ---
 
@@ -372,6 +375,24 @@ import { SonioxTTS } from 'agora-agents';
 const tts = new SonioxTTS({ apiKey: 'your-soniox-key' });
 ```
 
+### SpekoTTS
+
+The global Speko TTS provider sends `tts.vendor: "speko"`.
+
+| Option | Type | Required | Description |
+|---|---|---|---|
+| `apiKey` | `string` | Yes | Speko API key |
+| `sampleRate` | `number` | Yes | Positive output sample rate in Hz. Use `24000` for 24 kHz output. |
+| `skipPatterns` | `number[]` | No | Bracketed content patterns to skip |
+| `additionalParams` | `Record<string, unknown>` | No | Provider parameters merged into `tts.params`. Explicit credentials and sample rate take precedence. |
+
+<!-- snippet: executable -->
+```typescript
+import { SpekoTTS } from 'agora-agents';
+
+const tts = new SpekoTTS({ apiKey: 'your-speko-key', sampleRate: 24000 });
+```
+
 ### Other TTS vendors
 
 The following vendors share a similar pattern. See `src/agentkit/vendors/tts.ts` for the full constructor options:
@@ -440,6 +461,26 @@ Global Fish Audio ASR provider (`asr.vendor: "fishaudio"`). The explicit key tak
 import { FishAudioSTT } from 'agora-agents';
 
 const stt = new FishAudioSTT({ apiKey: 'your-fishaudio-key' });
+```
+
+### SpekoSTT
+
+The global Speko ASR provider sends `asr.vendor: "speko"`. The explicit `apiKey` takes precedence over `additionalParams.api_key`. REST `asr.language` follows the agent's `turnDetection.language` and defaults to `en-US`.
+
+<!-- snippet: executable -->
+```typescript
+import { AgoraClient, Agent, Area, SpekoLLM, SpekoSTT, SpekoTTS } from 'agora-agents';
+
+const apiKey = 'your-speko-key';
+const client = new AgoraClient({
+  area: Area.US,
+  appId: 'your-agora-app-id',
+  appCertificate: 'your-agora-app-certificate',
+});
+const agent = new Agent({ client })
+  .withStt(new SpekoSTT({ apiKey }))
+  .withLlm(new SpekoLLM({ apiKey }))
+  .withTts(new SpekoTTS({ apiKey, sampleRate: 24000 }));
 ```
 
 ### DeepgramSTT

@@ -12,6 +12,28 @@ function _requireString(value: unknown, field: string, vendor: string): asserts 
     }
 }
 
+/** Constructor options for global Speko ASR. */
+export interface SpekoSTTOptions {
+    apiKey: string;
+    /** Additional provider parameters. The explicit API key takes precedence. */
+    additionalParams?: Record<string, unknown>;
+}
+
+/** Speko ASR for global deployments. */
+export class SpekoSTT extends BaseSTT {
+    constructor(private readonly options: SpekoSTTOptions) {
+        super();
+        _requireString(options.apiKey, "apiKey", "SpekoSTT");
+    }
+
+    toConfig(): SttConfig {
+        return {
+            vendor: "speko",
+            params: { ...this.options.additionalParams, api_key: this.options.apiKey },
+        };
+    }
+}
+
 /** Constructor options for global ElevenLabs ASR. */
 export interface ElevenLabsSTTOptions {
     apiKey: string;
