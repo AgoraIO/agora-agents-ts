@@ -130,7 +130,7 @@ export type LlmToolServer = LlmToolServerType;
 
 /** MLLM configuration, including production vendors not present in the generated schema yet. */
 export type MllmConfig = Omit<Mllm, "vendor"> & {
-    vendor?: Mllm.Vendor | "openai_gpt_live" | "soniox";
+    vendor?: Mllm.Vendor | "openai_gpt_live" | "soniox" | "gemini_duplex";
 };
 
 /** MLLM wire vendor name, including schema compatibility extensions. */

@@ -38,7 +38,7 @@ export const PREVIEW_FEATURE_HEADER = "agora-feature";
  * preview endpoint.
  */
 export const PreviewFeatures = {
-    /** Gemini Live preview models. Also used by Gemini ASR preview models. */
+    /** Gemini Live preview models and Gemini Live Duplex. Also used by Gemini ASR preview models. */
     Gemini: "gemini",
     /** Fish Audio Realtime-1 Mini speech-to-speech. */
     FishAudio: "fish-audio",
@@ -123,6 +123,9 @@ export function requiredPreviewFeatures(properties: Agora.StartAgentsRequest.Pro
         isFishAudioRealtimePreviewModel(mllmModel)
     ) {
         features.add(PreviewFeatures.FishAudio);
+    } else if ((mllm?.vendor as string | undefined) === "gemini_duplex") {
+        // Gemini Live Duplex is served only by the preview endpoint, whatever the model.
+        features.add(PreviewFeatures.Gemini);
     } else if ((mllm?.vendor as string | undefined) === "soniox") {
         // Route every Soniox MLLM through the preview endpoint, whatever the model,
         // until Agora serves Soniox in production.
