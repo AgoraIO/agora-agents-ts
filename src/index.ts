@@ -435,9 +435,8 @@ export {
     XfyunSTT,
 } from "./agentkit/index.js";
 export { UnsupportedSessionOperationError } from "./agentkit/session-backend.js";
-export type { AssignNumberOptions, DeployOptions, SaveOptions, SecretRef, VariableDefinition } from "./agentkit/v3.js";
+export type { AssignNumberOptions, SaveOptions, SecretRef, VariableDefinition } from "./agentkit/v3.js";
 export {
-    DeployedAgent,
     NumberNotFoundError,
     SavedAgent,
     SecretRefNotSupportedError,

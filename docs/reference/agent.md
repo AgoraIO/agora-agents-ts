@@ -272,6 +272,6 @@ Think value constants: `ThinkOnListeningActionInject`, `ThinkOnListeningActionIn
 
 `agent.save(options?: SaveOptions): Promise<SavedAgent>` persists the builder without starting a session. `SaveOptions` accepts optional `name` and `agentId`; omitting the ID creates a new stored agent. The returned handle exposes `id`, `name`, `etag`, `raw`, `update(config, {name?})`, `delete()`, `assignNumber()`, `unassignNumber()`, and `listNumbers()`.
 
-`SavedAgent.get(client, id)` loads a handle. `saved.update(config)` preserves its ID and name, requires the same client instance, and uses a fresh ETag for a conditional update. It returns a new snapshot. The builder and previous handle remain unchanged. `Agent.deploy` and `DeployedAgent` remain compatibility aliases.
+`SavedAgent.get(client, id)` loads a handle. `saved.update(config)` preserves its ID and name, requires the same client instance, and uses a fresh ETag for a conditional update. It returns a new snapshot. The builder and previous handle remain unchanged.
 
 See [Saving agents](../guides/saved-agents.md) for the lifecycle and [the full signatures and transport behavior](./v3.md#agentkit-surface). Saved handles expose `createSession(options)`; start, stop and get-info are supported through the new session adapter. Builder configurations containing secret references or variables automatically use ephemeral startup. See the guide for unsupported session controls/options.

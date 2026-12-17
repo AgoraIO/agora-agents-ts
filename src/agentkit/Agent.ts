@@ -2,9 +2,7 @@ import { callSessionOptions, createStoredSession } from "./session-backend.js";
 import {
     assertNoSecretRefs,
     buildV3Agent,
-    type DeployedAgent,
-    type DeployOptions,
-    deployAgent,
+    saveAgent,
     type SavedAgent,
     type SaveOptions,
     type VariableDefinition,
@@ -775,16 +773,11 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             // Keep Platform language precedence separate from legacy interaction defaults.
             config.stt = this._resolvePlatformAsrConfig();
         }
-        return deployAgent(
+        return saveAgent(
             this._client,
             buildV3Agent(config, this._variables, options.name ?? `agent-${Date.now()}`),
             options,
         );
-    }
-
-    /** Compatibility alias for save(). */
-    deploy(options: DeployOptions = {}): Promise<DeployedAgent> {
-        return this.save(options);
     }
 
     /** Build an ephemeral session from this configuration, even after save(). */

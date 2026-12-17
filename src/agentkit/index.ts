@@ -274,9 +274,8 @@ export type {
     XAiTts,
     XAiTtsParams,
 } from "./types.js";
-export type { AssignNumberOptions, DeployOptions, SaveOptions, SecretRef, VariableDefinition } from "./v3.js";
+export type { AssignNumberOptions, SaveOptions, SecretRef, VariableDefinition } from "./v3.js";
 export {
-    DeployedAgent,
     NumberNotFoundError,
     SavedAgent,
     SecretRefNotSupportedError,

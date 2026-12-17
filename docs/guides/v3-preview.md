@@ -28,6 +28,18 @@ RTC sessions support token authentication. For phone calls, numbers and campaign
 
 The provisional contract supports cascaded pipelines. Realtime and MLLM builders and conversation controls remain pending confirmation. They cannot currently run on Platform sessions. Audit preset and pipeline IDs, speech controls, history and turn retrieval before switching.
 
+## Save and retrieve an agent
+
+With a configured client, save once and store the returned agent ID. A later process can use that ID with a client for the same project. Neither operation starts a session.
+
+```ts
+const saved = await new Agent({ client }).save({ name: "Support" });
+const loaded = await SavedAgent.get(client, saved.id);
+console.log(loaded.id, loaded.name, loaded.etag);
+```
+
+The returned handle exposes the ID, name and ETag. For the full readable configuration, use `await client.agents.get({ id: saved.id })`. Write-only credentials are omitted.
+
 ## Retrieve an existing session
 
 After a process restart, use a client for the same project and the saved `agent_session_id`. The lookup makes a single GET request. It works for RTC and phone sessions, including sessions started with inline configuration.

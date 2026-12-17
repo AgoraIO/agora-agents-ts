@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { redeployPatch } from "../../../src/agentkit/v3.js";
+import { savePatch } from "../../../src/agentkit/v3.js";
 import type { V3 } from "../../../src/index.js";
 import {
     Agent,
@@ -117,13 +117,13 @@ describe("latest public contract", () => {
                 tts: { vendor: "elevenlabs", credential: { mode: "byok", fields: { key: "$secrets.voice.key" } } },
             },
         };
-        expect((redeployPatch(previous, desired).pipeline as any).tts.credential.fields).toEqual({
+        expect((savePatch(previous, desired).pipeline as any).tts.credential.fields).toEqual({
             aws_access_key_id: null,
             aws_secret_access_key: null,
             key: "$secrets.voice.key",
         });
         desired.pipeline = { mode: "cascaded", tts: { vendor: "elevenlabs", credential: { mode: "managed" } } };
-        expect((redeployPatch(previous, desired).pipeline as any).tts.credential).toEqual({
+        expect((savePatch(previous, desired).pipeline as any).tts.credential).toEqual({
             mode: "managed",
             fields: null,
         });
@@ -133,7 +133,7 @@ describe("latest public contract", () => {
             ...saved,
             pipeline: { mode: "cascaded", llm: { vendor: "amazon", credential: { mode: "byok" } } },
         } as V3.AgentResponse;
-        const patch = redeployPatch(previous, {
+        const patch = savePatch(previous, {
             agent_name: "Support",
             pipeline: {
                 mode: "cascaded",

@@ -1,12 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildV3Agent, deployAgent, redeployPatch } from "../../../src/agentkit/v3.js";
+import { buildV3Agent, saveAgent, savePatch } from "../../../src/agentkit/v3.js";
 import {
     Agent,
     AgentSession,
     AgoraClient,
     Area,
     DeepgramSTT,
-    DeployedAgent,
     OpenAI,
     OpenAIRealtime,
     OpenAITTS,
@@ -134,7 +133,7 @@ describe("v3 preview", () => {
         await expect(create.client.agents.create({ agent_name: "A" })).rejects.toMatchObject({ statusCode: 500 });
         expect(create.fetch).toHaveBeenCalledTimes(1);
     });
-    it("deploys immutable variables, credentials, messages and cascaded modules", async () => {
+    it("saves immutable variables, credentials, messages and cascaded modules", async () => {
         const { client, fetch } = setup([response(saved(), 201)]);
         const base = new Agent({ client })
             .withLlm(
@@ -150,8 +149,8 @@ describe("v3 preview", () => {
             )
             .withStt(new DeepgramSTT({ apiKey: secretRef("prod", "asr"), model: "nova-3" }));
         const agent = base.withVariable("outcome", { type: "bool", extract: true, description: "Resolved?" });
-        const deployed = await agent.deploy({ name: "Test" });
-        expect(deployed.id).toBe("agent-1");
+        const handle = await agent.save({ name: "Test" });
+        expect(handle.id).toBe("agent-1");
         expect(body(fetch)).toMatchObject({
             instructions: "Help",
             messages: [{ role: "user", content: "Hello" }],
@@ -178,7 +177,7 @@ describe("v3 preview", () => {
                 mode: "default",
                 config: { start_of_speech: { mode: "vad", vad_config: { interrupt_duration_ms: 160 } } },
             });
-        await agent.deploy({ name: "German" });
+        await agent.save({ name: "German" });
         expect(body(fetch).pipeline.asr).toMatchObject({
             vendor: "deepgram",
             language: "de-DE",
@@ -198,18 +197,18 @@ describe("v3 preview", () => {
     });
     it("uses default ASR for explicit interaction language without adding one to partial configs", async () => {
         const { client, fetch } = setup([response(saved()), response(saved()), response(saved())]);
-        await new Agent({ client }).withTurnDetection({ language: "ja-JP" }).deploy({ name: "Japanese" });
+        await new Agent({ client }).withTurnDetection({ language: "ja-JP" }).save({ name: "Japanese" });
         expect(body(fetch).pipeline.asr).toEqual({
             vendor: "ares",
             language: "ja-JP",
             credential: { mode: "managed" },
         });
         expect(body(fetch).pipeline.turn_detection).not.toHaveProperty("language");
-        await new Agent({ client }).deploy({ name: "Default" });
+        await new Agent({ client }).save({ name: "Default" });
         expect(body(fetch, 1)).not.toHaveProperty("pipeline");
         await new Agent({ client })
             .withStt(new DeepgramSTT({ apiKey: secretRef("prod", "key"), model: "nova-3", language: "fr" }))
-            .deploy({ name: "Default interaction language" });
+            .save({ name: "Default interaction language" });
         expect(body(fetch, 2).pipeline.asr).toMatchObject({ language: "fr" });
         expect(buildV3Agent({ client, turnDetection: { language: "es-ES" } }, {}, "Direct").pipeline).toMatchObject({
             mode: "cascaded",
@@ -224,10 +223,10 @@ describe("v3 preview", () => {
             model: "gpt-4o-mini",
             params: { instructions: "Provider-specific setting" },
         });
-        await new Agent({ client, instructions: "Agent fallback" }).withLlm(vendor).deploy({ name: "Cascaded" });
+        await new Agent({ client, instructions: "Agent fallback" }).withLlm(vendor).save({ name: "Cascaded" });
         expect(body(fetch).instructions).toBe("Agent fallback");
         expect(body(fetch).pipeline.llm.params.instructions).toBe("Provider-specific setting");
-        await new Agent({ client }).withLlm(vendor).deploy({ name: "No instructions" });
+        await new Agent({ client }).withLlm(vendor).save({ name: "No instructions" });
         expect(body(fetch, 1)).not.toHaveProperty("instructions");
         expect(body(fetch, 1).pipeline.llm.params.instructions).toBe("Provider-specific setting");
         expect(body(fetch, 1).pipeline).not.toHaveProperty("asr");
@@ -333,7 +332,7 @@ describe("v3 preview", () => {
             speaking_interrupt_duration_ms: 160,
             prefix_padding_ms: 500,
         };
-        await deployAgent(
+        await saveAgent(
             client,
             {
                 agent_name: "Semantic",
@@ -356,7 +355,7 @@ describe("v3 preview", () => {
     ] as const)("rejects out-of-range %s start-of-speech %o before HTTP", async (type, fields, field) => {
         const { client, fetch } = setup();
         const pipeline = { mode: "cascaded", turn_detection: { start_of_speech: { type, ...fields } } } as const;
-        const error = await deployAgent(client, { agent_name: "Bad", pipeline }, {}).catch((e: unknown) => e);
+        const error = await saveAgent(client, { agent_name: "Bad", pipeline }, {}).catch((e: unknown) => e);
         expect(error).toBeInstanceOf(UnsupportedFieldError);
         expect((error as UnsupportedFieldError).fields).toEqual([
             `agent.pipeline.turn_detection.start_of_speech.${field}`,
@@ -369,7 +368,7 @@ describe("v3 preview", () => {
         { interrupt_duration_ms: null, prefix_padding_ms: null },
     ])("accepts semantic start-of-speech boundary values %o", async (fields) => {
         const { client, fetch } = setup([response(saved())]);
-        await deployAgent(
+        await saveAgent(
             client,
             {
                 agent_name: "Edge",
@@ -387,17 +386,17 @@ describe("v3 preview", () => {
             labels: { a: "b" },
             parameters: { enable_metrics: true },
         });
-        expect(() => agent.deploy()).toThrow(UnsupportedFieldError);
+        expect(() => agent.save()).toThrow(UnsupportedFieldError);
         expect(fetch).not.toHaveBeenCalled();
         try {
-            agent.deploy();
+            agent.save();
         } catch (e) {
             expect((e as UnsupportedFieldError).fields).toEqual(
                 expect.arrayContaining(["pipelineId", "labels", "parameters.enable_metrics"]),
             );
         }
     });
-    it("clears readable nested fields but excludes response metadata on redeploy", async () => {
+    it("clears readable nested fields but excludes response metadata on update", async () => {
         const previous = saved({
             instructions: "old",
             pipeline: {
@@ -412,7 +411,7 @@ describe("v3 preview", () => {
                 llm: { vendor: "openai", credential: { mode: "managed" as const }, params: { bar: 2 } },
             },
         };
-        expect(redeployPatch(previous as any, desired)).toEqual({
+        expect(savePatch(previous as any, desired)).toEqual({
             agent_name: "New",
             instructions: null,
             pipeline: {
@@ -425,11 +424,11 @@ describe("v3 preview", () => {
             },
         });
         const { client, fetch } = setup([response(previous), response(saved())]);
-        await new Agent({ client }).deploy({ name: "New", agentId: "agent-1" });
+        await new Agent({ client }).save({ name: "New", agentId: "agent-1" });
         expect(new Headers(request(fetch, 1).init.headers).get("If-Match")).toBe('"v1"');
         expect(body(fetch, 1)).not.toHaveProperty("create_ts");
     });
-    it("keeps the stored agent name when redeploying without a name", async () => {
+    it("keeps the stored agent name when updating without a name", async () => {
         const previous = saved();
         const { client, fetch } = setup([response(previous), response(saved())]);
         await new Agent({ client }).save({ agentId: "agent-1" });
@@ -447,13 +446,13 @@ describe("v3 preview", () => {
             response(number()),
             response(number()),
         ]);
-        const deployed = await DeployedAgent.get(client, "agent-1");
-        await deployed.assignNumber("+12025550123", { maxCallDurationSeconds: 900 });
+        const handle = await SavedAgent.get(client, "agent-1");
+        await handle.assignNumber("+12025550123", { maxCallDurationSeconds: 900 });
         expect(body(fetch, 4)).toEqual({
             inbound: { agent: "agent-1", call_policy: { max_call_duration_seconds: 900 } },
         });
         expect(new Headers(request(fetch, 6).init.headers).get("If-Match")).toBe('"v2"');
-        await deployed.unassignNumber("num-1");
+        await handle.unassignNumber("num-1");
         expect(body(fetch, 8)).toEqual({ inbound: { agent: null } });
     });
     it("copies variable options and does not leak v3 settings into v2 configuration", async () => {
@@ -462,8 +461,8 @@ describe("v3 preview", () => {
         const options = ["yes", "no"];
         const configured = base.withVariable("choice", { type: "str", options });
         options.push("mutated");
-        await configured.deploy();
-        await base.deploy();
+        await configured.save();
+        await base.save();
         expect(body(fetch).variables.choice.options).toEqual(["yes", "no"]);
         expect(body(fetch, 1)).not.toHaveProperty("variables");
     });
@@ -474,7 +473,7 @@ describe("v3 preview", () => {
                 llm: { credential: { mode: "byok", source: "server" }, params: { credential: { stale: true } } },
             },
         });
-        const patch = redeployPatch(previous as any, {
+        const patch = savePatch(previous as any, {
             agent_name: "A",
             pipeline: {
                 mode: "cascaded",
@@ -557,8 +556,8 @@ describe("v3 preview", () => {
             ),
             response(page([number("missing"), { ...number("unassigned"), inbound: { agent: null } }, owned2])),
         ]);
-        const deployed = await DeployedAgent.get(client, "agent-1");
-        expect(await deployed.listNumbers()).toEqual([owned1, owned2]);
+        const handle = await SavedAgent.get(client, "agent-1");
+        expect(await handle.listNumbers()).toEqual([owned1, owned2]);
         expect(fetch).toHaveBeenCalledTimes(3);
         for (const index of [1, 2]) {
             const call = request(fetch, index);
@@ -607,7 +606,6 @@ describe("configuration lifecycle", () => {
         );
         const stored = await persistedConfig.save(options);
         expect(stored).toBeInstanceOf(SavedAgent);
-        expect(stored).toBeInstanceOf(DeployedAgent);
         expect(stored.id).toBe("agent-1");
         expect(stored.raw).toBe(client.agents);
         const updated = await stored.update(persistedConfig.withGreeting("Updated"));
@@ -623,7 +621,7 @@ describe("configuration lifecycle", () => {
         expect("start" in stored).toBe(false);
         expect(typeof stored.createSession).toBe("function");
     });
-    it("shares provisioning resources and keeps compatibility aliases", async () => {
+    it("shares provisioning resources and loads saved agents by ID", async () => {
         const { client, fetch } = setup([
             response({ name: "keys" }),
             response(number()),
@@ -635,9 +633,12 @@ describe("configuration lifecycle", () => {
         await client.secrets.create({ name: "keys", secrets: { key: "secret" } });
         await client.numbers.create({ number: "+12025550123", sip_trunk: { hostname: "sip.example" } });
         const config = new Agent({ client });
-        expect(await config.deploy({ name: "Legacy" })).toBeInstanceOf(SavedAgent);
-        expect(await SavedAgent.get(client, "agent-1")).toBeInstanceOf(DeployedAgent);
-        expect(DeployedAgent).toBe(SavedAgent);
+        const created = await config.save({ name: "Support" });
+        const loaded = await SavedAgent.get(client, created.id);
+        expect(loaded).toBeInstanceOf(SavedAgent);
+        expect(loaded.id).toBe(created.id);
+        expect(String(fetch.mock.calls[3][0])).toMatch(/\/agents\/agent-1$/);
+        expect(config).not.toHaveProperty("deploy");
         expect(fetch).toHaveBeenCalledTimes(4);
     });
     it("snapshots the save target while the current configuration is being fetched", async () => {

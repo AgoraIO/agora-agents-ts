@@ -470,7 +470,7 @@ function credentialFieldNames(kind: string, vendor?: string): string[] {
     return ["api_key"];
 }
 /** Explicitly clear readable stale keys under standard JSON merge-patch semantics. */
-export function redeployPatch(previous: V3.AgentResponse, desired: V3.AgentCreateRequest): V3.AgentPatchRequest {
+export function savePatch(previous: V3.AgentResponse, desired: V3.AgentCreateRequest): V3.AgentPatchRequest {
     const merge = (old: Map, next: Map, path = ""): Map => {
         const module = /^pipeline\.(asr|llm|tts|avatar)$/.test(path);
         const result: Map = { ...next };
@@ -513,12 +513,10 @@ export interface SaveOptions {
     name?: string;
     agentId?: string;
 }
-/** Compatibility name for save options. */
-export type DeployOptions = SaveOptions;
-export async function deployAgent(
+export async function saveAgent(
     client: AgoraClient,
     body: V3.AgentCreateRequest,
-    options: DeployOptions,
+    options: SaveOptions,
 ): Promise<SavedAgent> {
     const invalid = validateContract(body, contract.AgentRequest_AgentCreateInput, "agent");
     if (invalid.length) throw new UnsupportedFieldError(invalid);
@@ -535,10 +533,10 @@ export async function deployAgent(
     let response: WithRawResponse<V3.AgentResponse>;
     if (agentId !== undefined) {
         const current = await client.agents.get({ id: agentId }).withRawResponse();
-        // Redeploying without an explicit name keeps the stored name instead of a generated placeholder.
+        // Saving without an explicit name keeps the stored name instead of a generated placeholder.
         const desired = options.name === undefined ? { ...body, agent_name: current.data.agent_name } : body;
         response = await client.agents
-            .update({ ...redeployPatch(current.data, desired), id: agentId, ifMatch: etag(current) })
+            .update({ ...savePatch(current.data, desired), id: agentId, ifMatch: etag(current) })
             .withRawResponse();
     } else response = await client.agents.create(body).withRawResponse();
     return new SavedAgent(client, response.data, etag(response));
@@ -643,6 +641,3 @@ export class SavedAgent {
         }
     }
 }
-
-/** Compatibility alias; save() and deploy() return the same handle type. */
-export { SavedAgent as DeployedAgent };
