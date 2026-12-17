@@ -22,7 +22,8 @@ import type * as Agora from "../../../src/api/index.js";
 import { Area } from "../../../src/core/domain/index.js";
 
 const API_KEY = "test-google-api-key";
-const PREVIEW_MODELS = [GeminiLiveModels.Live4, GeminiLiveModels.Live4Translate];
+const PREVIEW_MODELS = [GeminiLiveModels.Live4, GeminiLiveModels.Live4Translate, GeminiLiveModels.Live1];
+const THINKING_PREVIEW_MODELS = [GeminiLiveModels.Live4, GeminiLiveModels.Live1];
 
 function setup(options: Omit<GeminiLiveOptions, "apiKey">, configure: (agent: Agent) => Agent = (agent) => agent) {
     const fetchMock = vi
@@ -85,9 +86,13 @@ describe("Gemini Live preview models", () => {
     test("the model table derives the preview set", () => {
         expect(GeminiLiveModels.Live4).toBe("gemini-4-live");
         expect(GeminiLiveModels.Live4Translate).toBe("gemini-4-live-translate");
+        expect(GeminiLiveModels.Live1).toBe("models/gemini-live-1");
         expect([...GEMINI_PREVIEW_MLLM_MODELS].sort()).toEqual([...PREVIEW_MODELS].sort());
         expect(resolveGeminiLiveModel(GeminiLiveModels.Live4)).toEqual({ preview: true, extendedThinking: true });
         expect(resolveGeminiLiveModel(GeminiLiveModels.Live4Translate)).toEqual({ preview: true });
+        expect(resolveGeminiLiveModel(GeminiLiveModels.Live1)).toEqual({ preview: true, extendedThinking: true });
+        expect(resolveGeminiLiveModel("gemini-live-1")).toBeUndefined();
+        expect(resolveGeminiLiveModel("models/gemini-live-duplex-1")).toBeUndefined();
         expect(resolveGeminiLiveModel(GeminiLiveModels.Live38)?.preview).toBe(false);
         expect(resolveGeminiLiveModel("models/gemini-2.0-flash-live-001")).toBeUndefined();
     });
@@ -155,37 +160,37 @@ describe("Gemini Live preview models", () => {
                 GeminiLiveModels.Live38ExtendedThinking,
                 GeminiLiveModels.Live4,
                 GeminiLiveModels.Live4Translate,
+                GeminiLiveModels.Live1,
             ].sort(),
         );
         expect(Object.values(GeminiLiveModels).sort()).toEqual(Object.keys(GEMINI_LIVE_MODEL_TABLE).sort());
         expect(Object.keys(GeminiLiveModels).sort()).toEqual(
-            ["Live38", "Live38ExtendedThinking", "Live4", "Live4Translate"].sort(),
+            ["Live38", "Live38ExtendedThinking", "Live4", "Live4Translate", "Live1"].sort(),
         );
     });
 
-    test.each(GeminiThinkingLevels)(
-        "gemini-4-live sends thinkingLevel %s as mllm.params.thinking_level",
-        async (level) => {
-            const previewRes = await startAndCapture({ model: GeminiLiveModels.Live4, thinkingLevel: level });
+    describe.each(THINKING_PREVIEW_MODELS)("%s thinkingLevel", (model) => {
+        test.each(GeminiThinkingLevels)("sends thinkingLevel %s as mllm.params.thinking_level", async (level) => {
+            const previewRes = await startAndCapture({ model, thinkingLevel: level });
 
             expect(previewRes.url).toBe(`${PREVIEW_API_BASE_URL}/v2/projects/${"0".repeat(32)}/join`);
             expect(previewRes.feature).toBe("gemini");
-            expect(previewRes.model).toBe("gemini-4-live");
+            expect(previewRes.model).toBe(model);
             expect(previewRes.body.properties.mllm.params).toEqual({
                 model: "<model>",
                 voice: "Puck",
                 thinking_level: level,
             });
             expect(previewRes.body.properties.mllm).not.toHaveProperty("thinking_level");
-        },
-    );
+        });
 
-    test("gemini-4-live omits thinking_level when no thinkingLevel is set", async () => {
-        const previewRes = await startAndCapture({ model: GeminiLiveModels.Live4 });
+        test("omits thinking_level when no thinkingLevel is set", async () => {
+            const previewRes = await startAndCapture({ model });
 
-        expect(previewRes.feature).toBe("gemini");
-        expect(previewRes.body.properties.mllm.params).toEqual({ model: "<model>", voice: "Puck" });
-        expect(previewRes.body.properties.mllm.params).not.toHaveProperty("thinking_level");
+            expect(previewRes.feature).toBe("gemini");
+            expect(previewRes.body.properties.mllm.params).toEqual({ model: "<model>", voice: "Puck" });
+            expect(previewRes.body.properties.mllm.params).not.toHaveProperty("thinking_level");
+        });
     });
 
     test("gemini-4-live thinking_level matches the 3.8 Extended Thinking placement", () => {
@@ -287,6 +292,8 @@ describe("Gemini Live preview models", () => {
         expect(requiredPreviewFeatures(gemini("gemini", "unknown-model"))).toEqual([]);
         expect(requiredPreviewFeatures(gemini("openai", GeminiLiveModels.Live4Translate))).toEqual([]);
         expect(requiredPreviewFeatures(gemini("gemini", "models/gemini-4-live"))).toEqual([]);
+        expect(requiredPreviewFeatures(gemini("gemini", "gemini-live-1"))).toEqual([]);
+        expect(requiredPreviewFeatures(gemini("gemini", "models/gemini-live-duplex-1"))).toEqual([]);
     });
 
     test("hand-written preview configs use the GA greeting normalization", () => {

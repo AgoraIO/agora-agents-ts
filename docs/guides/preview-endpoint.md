@@ -30,17 +30,20 @@ const agentId = await session.start();
 ```
 
 The low-latency `models/gemini-3.8-live` model is the default. `thinkingLevel` is sent only for
-`models/gemini-3.8-live-extended-thinking` and the preview `gemini-4-live` model. Gemini sessions keep the Google credential at top-level
+`models/gemini-3.8-live-extended-thinking` and the preview `gemini-4-live` and `models/gemini-live-1` models. Gemini sessions keep the Google credential at top-level
 `mllm.api_key`, never at `mllm.params.api_key`, and use the production `mllm.greeting_message` field.
 
 ## Gemini Live preview models
 
-`gemini-4-live` and `gemini-4-live-translate` run on the preview endpoint behind `agora-feature: gemini`. `AgentSession` detects them from `mllm.params.model` in the resolved body, so `GeminiLive` and hand-written configs route the same way. Model IDs are sent exactly as written, without a `models/` prefix.
+`gemini-4-live`, `gemini-4-live-translate` and `models/gemini-live-1` run on the preview endpoint behind `agora-feature: gemini`. `AgentSession` detects them from `mllm.params.model` in the resolved body, so `GeminiLive` and hand-written configs route the same way. Model IDs are sent exactly as written; `gemini-4-live` and `gemini-4-live-translate` have no `models/` prefix, and `models/gemini-live-1` has one.
 
 | Model | Constant | Notes |
 | ----- | -------- | ----- |
 | `gemini-4-live` | `GeminiLiveModels.Live4` | Voice model. Accepts `thinkingLevel` (`low`, `medium`, `high`). |
 | `gemini-4-live-translate` | `GeminiLiveModels.Live4Translate` | Live Translate: speech in, translated speech out. Use `translateTo` and `echoTargetLanguage`. |
+| `models/gemini-live-1` | `GeminiLiveModels.Live1` | Gemini Live 1 preview voice model. Accepts `thinkingLevel` (`low`, `medium`, `high`). |
+
+Gemini Live Duplex 1 runs through a separate vendor, see [Gemini Live Duplex](#gemini-live-duplex).
 
 ```typescript
 new GeminiLive({
@@ -80,6 +83,7 @@ path and the production route.
 ```typescript
 [GeminiLiveModels.Live4]: { preview: true, extendedThinking: true },
 [GeminiLiveModels.Live4Translate]: { preview: true },
+[GeminiLiveModels.Live1]: { preview: true, extendedThinking: true },
 ```
 
 `extendedThinking` lets a model accept `thinkingLevel`. The table also supports alias rows,
@@ -217,6 +221,49 @@ const headers = client.authMode === "app-credentials"
     ? { Authorization: `agora token=${convoAiRestToken}` }
     : undefined;
 await route.agents.stop({ appid: client.appId, agentId }, { headers });
+```
+
+## Gemini Live Duplex
+
+Gemini Live Duplex 1 is a preview full-duplex voice model. It only works through the Gemini Interactions API, so it does not run on `GeminiLive` (`new GeminiLive({ model: "models/gemini-live-duplex-1" })` throws). Use `GeminiLiveDuplex`, which sends `mllm.vendor: "gemini_duplex"`.
+
+Limits: English (en-US) only, server VAD only, no conversation history or text input, prebuilt voices only.
+
+| Option | Wire field | Notes |
+| ------ | ---------- | ----- |
+| `apiKey` | `mllm.api_key` | Required. |
+| `url` | `mllm.url` | Defaults to `GEMINI_LIVE_DUPLEX_URL` (`wss://generativelanguage.googleapis.com/v1beta/interactions/live`). Always sent; the engine fails without it. |
+| `model` | `mllm.params.model` | Defaults to `models/gemini-live-duplex-1` (`GeminiLiveDuplexModels.LiveDuplex1`). Any string is accepted. |
+| `voice`, `language`, `instructions` | `mllm.params.voice`, `language`, `instructions` | Optional. Prebuilt voices only. |
+| `thinkingLevel` | `mllm.params.thinking_level` | `low`, `medium`, or `high`. Omitted when unset. |
+| `googleSearch` | `mllm.params.google_search` | Omitted when unset. |
+| `turnDetection` | `mllm.turn_detection` | Always sent as `{ mode: "server_vad" }`. Any other mode throws. |
+| `greetingMessage`, `failureMessage` | `mllm.greeting_message`, `mllm.failure_message` | Optional. |
+
+`AgentSession` routes every session whose `mllm.vendor` is `gemini_duplex` to the preview host with `agora-feature: gemini`, for start, stop, and all other calls.
+
+```typescript
+import { Agent, GeminiLiveDuplex } from "agora-agents";
+
+const agent = new Agent({ client }).withMllm(
+    new GeminiLiveDuplex({
+        apiKey: process.env.GOOGLE_API_KEY!,
+        instructions: "You are a helpful voice assistant.",
+        googleSearch: true,
+    }),
+);
+```
+
+A default `new GeminiLiveDuplex({ apiKey })` sends:
+
+```json
+"mllm": {
+    "vendor": "gemini_duplex",
+    "url": "wss://generativelanguage.googleapis.com/v1beta/interactions/live",
+    "api_key": "<google-api-key>",
+    "params": { "model": "models/gemini-live-duplex-1" },
+    "turn_detection": { "mode": "server_vad" }
+}
 ```
 
 ## Soniox Omnio

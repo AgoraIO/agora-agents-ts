@@ -16,6 +16,7 @@ import { OpenAI } from "../../../src/agentkit/vendors/llm.js";
 import {
     AzureOpenAIRealtime,
     GeminiLive,
+    GeminiLiveDuplex,
     GeminiLiveModels,
     OpenAIGPTLive,
     OpenAIRealtime,
@@ -30,7 +31,7 @@ import { Area } from "../../../src/core/domain/index.js";
 const APP_ID = "0".repeat(32);
 const SESSION = { name: "enable-fix", channel: "enable-fix-channel", agentUid: "1", remoteUids: ["100"] };
 const SESSION_OPTS = { channel: "channel", token: "test-token", agentUid: "1", remoteUids: ["100"] };
-const PREVIEW_MODELS = [GeminiLiveModels.Live4, GeminiLiveModels.Live4Translate];
+const PREVIEW_MODELS = [GeminiLiveModels.Live4, GeminiLiveModels.Live4Translate, GeminiLiveModels.Live1];
 
 function fakeClient() {
     const fetchMock = vi
@@ -75,6 +76,7 @@ const MLLM_VENDORS: [string, () => BaseMLLM][] = [
     ],
     ["XaiGrok", () => new XaiGrok({ apiKey: "k" })],
     ["SonioxOmnio", () => new SonioxOmnio({ apiKey: "k" })],
+    ["GeminiLiveDuplex", () => new GeminiLiveDuplex({ apiKey: "k" })],
 ];
 
 describe("MLLM is enabled through advanced_features.enable_mllm", () => {

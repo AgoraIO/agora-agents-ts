@@ -35,6 +35,8 @@ export const GeminiLiveModels = {
     Live4: "gemini-4-live",
     /** Gemini Live preview translation model. Set `translateTo` to use it. */
     Live4Translate: "gemini-4-live-translate",
+    /** Gemini Live 1 preview voice model. Accepts `thinkingLevel`. */
+    Live1: "models/gemini-live-1",
 } as const;
 
 /** How the SDK treats one Gemini Live model ID. */
@@ -69,6 +71,7 @@ export const GEMINI_LIVE_MODEL_TABLE: Readonly<Record<string, GeminiLiveModelRow
     [GeminiLiveModels.Live38ExtendedThinking]: { preview: false, extendedThinking: true },
     [GeminiLiveModels.Live4]: { preview: true, extendedThinking: true },
     [GeminiLiveModels.Live4Translate]: { preview: true },
+    [GeminiLiveModels.Live1]: { preview: true, extendedThinking: true },
 };
 
 /**
@@ -724,7 +727,7 @@ export interface GeminiLiveOptions extends BaseMllmOptions {
     apiKey: string;
     /** Model name (e.g., 'gemini-live-2.5-flash') */
     model?: GeminiLiveModel;
-    /** Sent only for models/gemini-3.8-live-extended-thinking and gemini-4-live. */
+    /** Sent only for models/gemini-3.8-live-extended-thinking, gemini-4-live and models/gemini-live-1. */
     thinkingLevel?: GeminiThinkingLevel;
     /** Languages for Gemini 3.8, sent as params.language_codes. */
     languageCodes?: readonly string[];
@@ -791,6 +794,12 @@ export class GeminiLive extends BaseMLLM {
         if (options.thinkingLevel !== undefined && !GeminiThinkingLevels.includes(options.thinkingLevel)) {
             throw new Error("GeminiLive thinkingLevel must be low, medium, or high");
         }
+        const requestedModel = options.model?.trim();
+        if (requestedModel === GeminiLiveDuplexModels.LiveDuplex1 || requestedModel === "gemini-live-duplex-1") {
+            throw new Error(
+                `GeminiLive does not support ${requestedModel}; it only works with the Interactions API. Use GeminiLiveDuplex instead`,
+            );
+        }
         this.options = { ...options, apiKey: options.apiKey.trim() };
     }
 
@@ -854,6 +863,115 @@ export class GeminiLive extends BaseMLLM {
             ...(outputModalities && { output_modalities: outputModalities }),
             ...(this.options.failureMessage && { failure_message: this.options.failureMessage }),
             ...(turnDetection && { turn_detection: turnDetection }),
+            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
+            ...(this.tools !== undefined && { tools: this.tools }),
+        };
+    }
+}
+
+// =============================================================================
+// Google Gemini Live Duplex (MLLM)
+// =============================================================================
+
+/** Wire vendor name for Gemini Live Duplex. */
+const GEMINI_LIVE_DUPLEX_VENDOR = "gemini_duplex";
+
+/** Gemini Live Duplex Interactions API endpoint. The engine requires `mllm.url`. */
+export const GEMINI_LIVE_DUPLEX_URL = "wss://generativelanguage.googleapis.com/v1beta/interactions/live";
+
+/** Gemini Live Duplex model IDs. */
+export const GeminiLiveDuplexModels = {
+    /** Gemini Live Duplex 1 preview full-duplex voice model. The default. */
+    LiveDuplex1: "models/gemini-live-duplex-1",
+} as const;
+
+/** A Gemini Live Duplex model. Known models autocomplete while other model IDs remain accepted. */
+export type GeminiLiveDuplexModel =
+    | (typeof GeminiLiveDuplexModels)[keyof typeof GeminiLiveDuplexModels]
+    | (string & {});
+
+/** Constructor options for Gemini Live Duplex. */
+export interface GeminiLiveDuplexOptions extends BaseMllmOptions {
+    /** Google API key */
+    apiKey: string;
+    /** Model ID. Defaults to `models/gemini-live-duplex-1` (`GeminiLiveDuplexModels.LiveDuplex1`). */
+    model?: GeminiLiveDuplexModel;
+    /** WebSocket URL. Defaults to {@link GEMINI_LIVE_DUPLEX_URL}; always sent. */
+    url?: string;
+    /** Prebuilt voice name. Sent as `params.voice`. Custom voices are not supported. */
+    voice?: string;
+    /** Language code. Sent as `params.language`. The preview model supports English (en-US) only. */
+    language?: string;
+    /** System instructions for the model. Sent as `params.instructions`. */
+    instructions?: string;
+    /** Thinking level (`low`, `medium`, `high`). Sent as `params.thinking_level`; omitted when unset. */
+    thinkingLevel?: GeminiThinkingLevel;
+    /** Enables Google Search grounding. Sent as `params.google_search`; omitted when unset. */
+    googleSearch?: boolean;
+    /** Agent greeting message. Sent as `mllm.greeting_message`. */
+    greetingMessage?: string;
+    /** Message played on failure */
+    failureMessage?: string;
+    /** Additional MLLM parameters passed directly to the model. Typed options win on conflict. */
+    additionalParams?: Record<string, unknown>;
+    /** Turn detection. The model only supports `server_vad`; any other mode throws. It is always sent. */
+    turnDetection?: MllmTurnDetectionConfig;
+}
+
+/**
+ * Google Gemini Live Duplex 1 preview MLLM vendor (full-duplex voice model, Interactions API).
+ *
+ * Sends `mllm.vendor: "gemini_duplex"`. Sessions route to the preview host with
+ * `agora-feature: gemini`. Limits: English (en-US) only, server VAD only, no
+ * conversation history or text input, prebuilt voices only. It does not work through
+ * {@link GeminiLive}.
+ *
+ * @example
+ * ```typescript
+ * const agent = new Agent({ client }).withMllm(new GeminiLiveDuplex({
+ *   apiKey: process.env.GOOGLE_API_KEY!,
+ *   instructions: 'You are a helpful voice assistant.',
+ *   googleSearch: true,
+ * }));
+ * ```
+ */
+export class GeminiLiveDuplex extends BaseMLLM {
+    private readonly options: GeminiLiveDuplexOptions;
+
+    constructor(options: GeminiLiveDuplexOptions) {
+        super(options);
+        if (typeof options?.apiKey !== "string" || !options.apiKey.trim()) {
+            throw new Error("GeminiLiveDuplex requires apiKey");
+        }
+        if (options.thinkingLevel !== undefined && !GeminiThinkingLevels.includes(options.thinkingLevel)) {
+            throw new Error("GeminiLiveDuplex thinkingLevel must be low, medium, or high");
+        }
+        const mode = options.turnDetection?.mode;
+        if (options.turnDetection !== undefined && mode !== "server_vad") {
+            throw new Error(`GeminiLiveDuplex only supports turnDetection mode server_vad, got ${String(mode)}`);
+        }
+        this.options = { ...options, apiKey: options.apiKey.trim() };
+    }
+
+    toConfig(): MllmConfig {
+        const o = this.options;
+        const params: Record<string, unknown> = {
+            ...o.additionalParams,
+            model: o.model?.trim() || GeminiLiveDuplexModels.LiveDuplex1,
+            ...(o.instructions && { instructions: o.instructions }),
+            ...(o.voice && { voice: o.voice }),
+            ...(o.language && { language: o.language }),
+            ...(o.thinkingLevel !== undefined && { thinking_level: o.thinkingLevel }),
+            ...(o.googleSearch !== undefined && { google_search: o.googleSearch }),
+        };
+        return {
+            vendor: GEMINI_LIVE_DUPLEX_VENDOR,
+            url: o.url?.trim() || GEMINI_LIVE_DUPLEX_URL,
+            api_key: o.apiKey,
+            params,
+            turn_detection: { ...o.turnDetection, mode: "server_vad" },
+            ...(o.greetingMessage && { greeting_message: o.greetingMessage }),
+            ...(o.failureMessage && { failure_message: o.failureMessage }),
             ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
             ...(this.tools !== undefined && { tools: this.tools }),
         };

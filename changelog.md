@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [v2.20.0] — 2026-12-16
+
+### Added
+
+- **Gemini Live 1 preview model** — `GeminiLive` now supports `models/gemini-live-1` (`GeminiLiveModels.Live1`, Gemini Live 1). It is a preview model: it routes to the preview endpoint with `agora-feature: gemini` and accepts `thinkingLevel` (`low`, `medium`, `high`), sent as `mllm.params.thinking_level` and omitted when unset.
+- **Gemini Live Duplex 1 preview model** — New `GeminiLiveDuplex` MLLM vendor for the Gemini Live Duplex 1 full-duplex voice model, which only works through the Gemini Interactions API and so does not run on `GeminiLive`. It sends `mllm.vendor: "gemini_duplex"`, `mllm.url` (default `wss://generativelanguage.googleapis.com/v1beta/interactions/live`), and `mllm.params.model` (default `models/gemini-live-duplex-1`, `GeminiLiveDuplexModels.LiveDuplex1`). Options: `apiKey`, `model`, `url`, `voice`, `language`, `instructions`, `thinkingLevel`, `googleSearch` (sent as `params.google_search`, omitted when unset), `greetingMessage`, `failureMessage`, `additionalParams`, `turnDetection`, `mcpServers`, `tools`. `mllm.turn_detection` is always `{ mode: "server_vad" }`, and any other `turnDetection` mode throws. Limits: English (en-US) only, server VAD only, no conversation history or text input, prebuilt voices only. Sessions route to the preview endpoint with `agora-feature: gemini` for every call. `new GeminiLive({ model: "models/gemini-live-duplex-1" })` throws and points to `GeminiLiveDuplex`.
+- **New public identifiers** — `GeminiLiveDuplex`, `GeminiLiveDuplexOptions`, `GeminiLiveDuplexModel`, `GeminiLiveDuplexModels`, `GEMINI_LIVE_DUPLEX_URL`. `MllmVendor` now includes `gemini_duplex`.
+
 ## [v2.19.0] — 2026-12-16
 
 ### Added

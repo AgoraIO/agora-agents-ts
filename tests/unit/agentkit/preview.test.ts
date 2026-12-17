@@ -20,7 +20,10 @@ import {
     FISH_AUDIO_REALTIME_URL,
     FishAudioRealtime,
     FishAudioRealtimeModels,
+    GEMINI_LIVE_DUPLEX_URL,
     GeminiLive,
+    GeminiLiveDuplex,
+    GeminiLiveDuplexModels,
     OpenAIRealtime,
     SONIOX_OMNIO_URL,
     SonioxOmnio,
@@ -800,6 +803,141 @@ describe("Soniox Omnio preview", () => {
         };
         expect(redacted.properties.mllm.api_key).toBe(REDACTED);
         expect(JSON.stringify(redacted)).not.toContain(apiKey);
+    });
+});
+
+describe("Gemini Live Duplex preview", () => {
+    const apiKey = "google-test-key";
+    const defaultMllm = {
+        vendor: "gemini_duplex",
+        url: "wss://generativelanguage.googleapis.com/v1beta/interactions/live",
+        api_key: apiKey,
+        params: { model: "models/gemini-live-duplex-1" },
+        turn_detection: { mode: "server_vad" },
+    };
+
+    function fetchForSession() {
+        return vi
+            .fn<typeof fetch>()
+            .mockImplementation(
+                async () => new Response(JSON.stringify({ agent_id: "agent-1", data: { list: [] } }), { status: 200 }),
+            );
+    }
+
+    test("exposes the constants", () => {
+        expect(GeminiLiveDuplexModels).toEqual({ LiveDuplex1: "models/gemini-live-duplex-1" });
+        expect(GEMINI_LIVE_DUPLEX_URL).toBe(defaultMllm.url);
+    });
+
+    test("a default instance sends the target body", () => {
+        expect(new GeminiLiveDuplex({ apiKey }).toConfig()).toEqual(defaultMllm);
+    });
+
+    test("maps every option", () => {
+        const config = new GeminiLiveDuplex({
+            apiKey: ` ${apiKey} `,
+            model: "models/other",
+            url: "wss://example.test/live",
+            voice: "Puck",
+            language: "en-US",
+            instructions: "Be brief.",
+            thinkingLevel: "high",
+            googleSearch: true,
+            greetingMessage: "Hello",
+            failureMessage: "Sorry",
+            turnDetection: { mode: "server_vad" },
+        }).toConfig();
+        expect(config).toEqual({
+            vendor: "gemini_duplex",
+            url: "wss://example.test/live",
+            api_key: apiKey,
+            params: {
+                model: "models/other",
+                instructions: "Be brief.",
+                voice: "Puck",
+                language: "en-US",
+                thinking_level: "high",
+                google_search: true,
+            },
+            turn_detection: { mode: "server_vad" },
+            greeting_message: "Hello",
+            failure_message: "Sorry",
+        });
+    });
+
+    test("omits google_search and thinking_level when unset, sends google_search false", () => {
+        const params = new GeminiLiveDuplex({ apiKey }).toConfig().params ?? {};
+        expect(params).not.toHaveProperty("google_search");
+        expect(params).not.toHaveProperty("thinking_level");
+        expect(new GeminiLiveDuplex({ apiKey, googleSearch: false }).toConfig().params?.google_search).toBe(false);
+    });
+
+    test.each(["low", "medium", "high"] as const)("thinkingLevel %s is sent as params.thinking_level", (level) => {
+        expect(new GeminiLiveDuplex({ apiKey, thinkingLevel: level }).toConfig().params?.thinking_level).toBe(level);
+    });
+
+    test("requires apiKey and a valid thinkingLevel", () => {
+        expect(() => new GeminiLiveDuplex({} as never)).toThrow("GeminiLiveDuplex requires apiKey");
+        expect(() => new GeminiLiveDuplex({ apiKey: "  " })).toThrow("GeminiLiveDuplex requires apiKey");
+        expect(() => new GeminiLiveDuplex({ apiKey, thinkingLevel: "max" as never })).toThrow("thinkingLevel");
+    });
+
+    test("turn_detection is always server_vad and other modes are rejected", () => {
+        expect(new GeminiLiveDuplex({ apiKey }).toConfig().turn_detection).toEqual({ mode: "server_vad" });
+        expect(
+            new GeminiLiveDuplex({ apiKey, turnDetection: { mode: "server_vad" } }).toConfig().turn_detection,
+        ).toEqual({
+            mode: "server_vad",
+        });
+        for (const mode of ["agora_vad", "semantic_vad"] as const) {
+            expect(() => new GeminiLiveDuplex({ apiKey, turnDetection: { mode } })).toThrow(
+                `GeminiLiveDuplex only supports turnDetection mode server_vad, got ${mode}`,
+            );
+        }
+        expect(() => new GeminiLiveDuplex({ apiKey, turnDetection: {} })).toThrow("server_vad");
+    });
+
+    test.each(["models/gemini-live-duplex-1", "gemini-live-duplex-1"])(
+        "GeminiLive rejects %s and points to GeminiLiveDuplex",
+        (model) => {
+            expect(() => new GeminiLive({ apiKey, model })).toThrow("GeminiLiveDuplex");
+        },
+    );
+
+    test("sessions use the gemini preview route for every call", async () => {
+        const fetchMock = fetchForSession();
+        const client = createClient(fetchMock);
+        const session = new Agent({ client })
+            .withMllm(new GeminiLiveDuplex({ apiKey }))
+            .withAdvancedFeatures({ enable_rtm: true })
+            .createSession(sessionOptions());
+
+        const agentId = await session.start();
+        await session.say("hello");
+        await session.interrupt();
+        await session.getHistory();
+        await session.raw.get({ appid: client.appId, agentId }, { headers: { "Agora-Feature": "caller-value" } });
+        await session.stop();
+
+        expect(fetchMock).toHaveBeenCalledTimes(6);
+        for (const [requestUrl, init] of fetchMock.mock.calls) {
+            expect(String(requestUrl).startsWith(`${PREVIEW_API_BASE_URL}/`)).toBe(true);
+            expect(new Headers(init?.headers).get("agora-feature")).toBe("gemini");
+        }
+        const [, joinInit] = fetchMock.mock.calls[0] ?? [];
+        const { properties } = JSON.parse(String(joinInit?.body));
+        expect(properties.mllm).toEqual(defaultMllm);
+        expect(properties.advanced_features).toEqual({ enable_rtm: true, enable_mllm: true });
+        expect(properties).not.toHaveProperty("asr");
+        expect(properties).not.toHaveProperty("llm");
+        expect(properties).not.toHaveProperty("tts");
+    });
+
+    test("routes a hand-written gemini_duplex config, whatever the model", () => {
+        const properties = { mllm: { vendor: "gemini_duplex", params: { model: "anything" } } };
+        expect(requiredPreviewFeatures(properties as unknown as Agora.StartAgentsRequest.Properties)).toEqual([
+            PreviewFeatures.Gemini,
+        ]);
     });
 });
 

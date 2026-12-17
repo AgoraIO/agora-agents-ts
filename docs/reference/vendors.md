@@ -625,6 +625,30 @@ new FishAudioRealtime(options: FishAudioRealtimeOptions)
 
 Caller transcripts are on by default. Fish transcribes with its own model, and caller transcripts arrive once per completed turn. Missing or empty `apiKey` or `voice` throws.
 
+### GeminiLiveDuplex
+
+Gemini Live Duplex 1 preview full-duplex voice model (Gemini Interactions API). `toConfig()` returns `mllm.vendor: "gemini_duplex"`. Sessions route to the preview endpoint with `agora-feature: gemini`. `GeminiLive` rejects `models/gemini-live-duplex-1`. Limits: English (en-US) only, server VAD only, no conversation history or text input, prebuilt voices only. See [Gemini Live Duplex](../guides/preview-endpoint.md#gemini-live-duplex).
+
+<!-- snippet: fragment -->
+```typescript
+new GeminiLiveDuplex(options: GeminiLiveDuplexOptions)
+```
+
+| Option | Type | Required | Description |
+|---|---|---|---|
+| `apiKey` | `string` | Yes | Google API key (`mllm.api_key`) |
+| `model` | `string` | No | `params.model`. Defaults to `models/gemini-live-duplex-1` (`GeminiLiveDuplexModels.LiveDuplex1`) |
+| `url` | `string` | No | Defaults to `wss://generativelanguage.googleapis.com/v1beta/interactions/live` (`GEMINI_LIVE_DUPLEX_URL`); always sent |
+| `voice` | `string` | No | Prebuilt voice (`params.voice`) |
+| `language` | `string` | No | `params.language`; en-US only |
+| `instructions` | `string` | No | `params.instructions` |
+| `thinkingLevel` | `string` | No | `low`, `medium`, or `high` (`params.thinking_level`); omitted when unset |
+| `googleSearch` | `boolean` | No | `params.google_search`; omitted when unset |
+| `greetingMessage` | `string` | No | `mllm.greeting_message` |
+| `failureMessage` | `string` | No | `mllm.failure_message` |
+| `additionalParams` | `Record<string, unknown>` | No | Extra `mllm.params`; typed options win |
+| `turnDetection` | `MllmTurnDetectionConfig` | No | Only `server_vad` is accepted; `mllm.turn_detection` is always `{ mode: "server_vad" }` |
+
 ### SonioxOmnio
 
 Soniox Omnio is a speech-to-speech model. `toConfig()` returns `mllm.vendor: "soniox"`. Soniox Omnio is served through Agora's preview endpoint: sessions route there with `agora-feature: avatar-actions`. See [Preview endpoint](../guides/preview-endpoint.md#soniox-omnio) for routing and the request body.
@@ -725,7 +749,7 @@ Global Azure OpenAI Realtime wrapper. It emits `mllm.vendor = 'azure'`; `maxHist
 
 `GeminiLive` supports existing Gemini Live models and both public Gemini 3.8 voice models through the configured regional production endpoint. Existing preview-era imports continue to work without adding an `agora-feature` header.
 
-The Gemini Live preview models (`gemini-4-live`, `gemini-4-live-translate`) are the exception: they route to the preview endpoint with `agora-feature: gemini`. See [Gemini Live preview models](../guides/preview-endpoint.md#gemini-live-preview-models).
+The Gemini Live preview models (`gemini-4-live`, `gemini-4-live-translate`, `models/gemini-live-1`) are the exception: they route to the preview endpoint with `agora-feature: gemini`. See [Gemini Live preview models](../guides/preview-endpoint.md#gemini-live-preview-models).
 
 <!-- snippet: fragment -->
 ```typescript
@@ -736,7 +760,7 @@ new GeminiLive(options: GeminiLiveOptions)
 |---|---|---|---|
 | `apiKey` | `string` | Yes | Google API key |
 | `model` | `string` | No | Model name; defaults to `models/gemini-3.8-live` |
-| `thinkingLevel` | `string` | No | `low`, `medium`, or `high`; sent only for 3.8 Extended Thinking and `gemini-4-live` |
+| `thinkingLevel` | `string` | No | `low`, `medium`, or `high`; sent only for 3.8 Extended Thinking, `gemini-4-live` and `models/gemini-live-1` |
 | `languageCodes` | `string[]` | No | 3.8 language codes in `mllm.params.language_codes` |
 | `translateTo` | `string` | No | Target language code for `gemini-4-live-translate`; sent as `mllm.params.translate_to` |
 | `echoTargetLanguage` | `boolean` | No | Sent as `mllm.params.echo_target_language` |
