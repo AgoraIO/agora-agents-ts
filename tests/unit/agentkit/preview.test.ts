@@ -369,7 +369,7 @@ test("legacy GPT Live integration routes the full session to production without 
             async () => new Response(JSON.stringify({ agent_id: "agent-1", data: { list: [] } }), { status: 200 }),
         );
     const session = new Agent({ client: createClient(fetchMock) })
-        .withMllm(new OpenAIGPTLive({ apiKey: "test", prompt: "Be brief", outputIdleEndMs: 0 }))
+        .withMllm(new OpenAIGPTLive({ apiKey: "test", outputIdleEndMs: 0 }))
         .createSession(sessionOptions());
     await session.start();
     await session.say("hello");
@@ -386,7 +386,7 @@ test("legacy GPT Live integration routes the full session to production without 
         enable: true,
         vendor: "openai_gpt_live",
         url: "wss://api.openai.com/v1/live/sessions",
-        params: { model: "gpt-live-1", prompt: "Be brief", output_idle_end_ms: 0 },
+        params: { model: "gpt-live-1", output_idle_end_ms: 0 },
     });
 });
 

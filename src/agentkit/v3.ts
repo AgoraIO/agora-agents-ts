@@ -69,7 +69,7 @@ function leftovers(value: Map, allowed: string[], path: string, errors: string[]
     for (const [key, val] of Object.entries(value))
         if (val !== undefined && !allowed.includes(key)) errors.push(`${path}.${key}`);
 }
-const moved = ["system_messages", "messages", "template_variables", "turn_detection"];
+const moved = ["messages", "template_variables", "turn_detection"];
 export function toV3Module(config: object, kind: "asr" | "llm" | "tts" | "avatar", errors: string[] = []): Map {
     const c = { ...config } as Map,
         params = { ...c.params };
@@ -368,19 +368,20 @@ export function buildV3Agent(
     }
     const vendor: Map = config.llm ?? {};
     const body: Map = { agent_name: name, pipeline };
-    const messages = vendor.system_messages ?? vendor.messages;
-    if (messages !== undefined) {
-        const system: string[] = [],
-            other: Map[] = [];
-        for (const message of messages) {
-            if (message.role === "system" && typeof message.content === "string") system.push(message.content);
-            else other.push(message);
-        }
-        if (system.length) body.instructions = system.join("\n");
-        if (other.length) body.messages = other;
-    }
-    if (body.instructions === undefined) {
-        if (config.instructions !== undefined) body.instructions = config.instructions;
+    if (config.instructions !== undefined) body.instructions = config.instructions;
+    if (vendor.messages !== undefined) {
+        if (
+            !Array.isArray(vendor.messages) ||
+            vendor.messages.some(
+                (m: Map) =>
+                    !m ||
+                    !["user", "assistant"].includes(m.role) ||
+                    typeof m.content !== "string" ||
+                    Object.keys(m).length !== 2,
+            )
+        )
+            errors.push("llm.messages (use withInstructions() for system instructions)");
+        else if (vendor.messages.length) body.messages = vendor.messages;
     }
     const vars: Map = {};
     if (vendor.template_variables && Object.keys(vendor.template_variables).length)
@@ -390,10 +391,7 @@ export function buildV3Agent(
     if (Object.keys(vars).length) body.variables = vars;
     if (config.greeting !== undefined) {
         body.greeting = clean({
-            mode: config.greetingOptions?.audioUrl ? "audio" : "text",
-            url: config.greetingOptions?.audioUrl,
-            download_timeout_ms: config.greetingOptions?.downloadTimeoutMs,
-            pcm_sample_rate: config.greetingOptions?.pcmSampleRate,
+            mode: "text",
             text: config.greeting,
             on: config.greetingOptions?.on,
             delay_ms: config.greetingOptions?.delayMs,

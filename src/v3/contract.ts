@@ -135,21 +135,7 @@ export const contract: Record<string, any> = {
             greeting: {
                 anyOf: [
                     {
-                        oneOf: [
-                            {
-                                $ref: "#/components/schemas/TextGreeting",
-                            },
-                            {
-                                $ref: "#/components/schemas/AudioGreeting",
-                            },
-                        ],
-                        discriminator: {
-                            propertyName: "mode",
-                            mapping: {
-                                audio: "#/components/schemas/AudioGreeting",
-                                text: "#/components/schemas/TextGreeting",
-                            },
-                        },
+                        $ref: "#/components/schemas/TextGreeting",
                     },
                     {
                         type: "null",
@@ -562,54 +548,6 @@ export const contract: Record<string, any> = {
         additionalProperties: false,
         type: "object",
         title: "AsrInput",
-    },
-    AudioGreeting: {
-        properties: {
-            mode: {
-                type: "string",
-                const: "audio",
-                title: "Mode",
-            },
-            on: {
-                type: "string",
-                enum: ["each_join", "first_join"],
-                title: "On",
-                default: "each_join",
-            },
-            delay_ms: {
-                type: "integer",
-                title: "Delay Ms",
-                default: 0,
-                minimum: 0,
-                maximum: 5000,
-            },
-            url: {
-                type: "string",
-                title: "Url",
-                maxLength: 2048,
-            },
-            text: {
-                type: "string",
-                title: "Text",
-                minLength: 1,
-            },
-            download_timeout_ms: {
-                type: "integer",
-                title: "Download Timeout Ms",
-                default: 1000,
-                minimum: 200,
-                maximum: 10000,
-            },
-            pcm_sample_rate: {
-                type: "integer",
-                title: "Pcm Sample Rate",
-                default: 16000,
-            },
-        },
-        additionalProperties: false,
-        type: "object",
-        required: ["mode", "url", "text"],
-        title: "AudioGreeting",
     },
     AvatarInput: {
         properties: {
@@ -2638,21 +2576,7 @@ export const contract: Record<string, any> = {
             greeting: {
                 anyOf: [
                     {
-                        oneOf: [
-                            {
-                                $ref: "#/components/schemas/TextGreeting",
-                            },
-                            {
-                                $ref: "#/components/schemas/AudioGreeting",
-                            },
-                        ],
-                        discriminator: {
-                            propertyName: "mode",
-                            mapping: {
-                                audio: "#/components/schemas/AudioGreeting",
-                                text: "#/components/schemas/TextGreeting",
-                            },
-                        },
+                        $ref: "#/components/schemas/TextGreeting",
                     },
                     {
                         type: "null",
@@ -5282,21 +5206,7 @@ export const contract: Record<string, any> = {
             greeting: {
                 anyOf: [
                     {
-                        discriminator: {
-                            mapping: {
-                                audio: "#/components/schemas/AgentRequest_AudioGreeting",
-                                text: "#/components/schemas/AgentRequest_TextGreeting",
-                            },
-                            propertyName: "mode",
-                        },
-                        oneOf: [
-                            {
-                                $ref: "#/components/schemas/AgentRequest_TextGreeting",
-                            },
-                            {
-                                $ref: "#/components/schemas/AgentRequest_AudioGreeting",
-                            },
-                        ],
+                        $ref: "#/components/schemas/AgentRequest_TextGreeting",
                     },
                     {
                         type: "null",
@@ -5926,54 +5836,6 @@ export const contract: Record<string, any> = {
             },
         },
         title: "AsrPatch",
-        type: "object",
-    },
-    AgentRequest_AudioGreeting: {
-        additionalProperties: false,
-        properties: {
-            mode: {
-                const: "audio",
-                title: "Mode",
-                type: "string",
-            },
-            on: {
-                default: "each_join",
-                enum: ["each_join", "first_join"],
-                title: "On",
-                type: "string",
-            },
-            delay_ms: {
-                default: 0,
-                title: "Delay Ms",
-                type: "integer",
-                minimum: 0,
-                maximum: 5000,
-            },
-            url: {
-                title: "Url",
-                type: "string",
-                maxLength: 2048,
-            },
-            text: {
-                title: "Text",
-                type: "string",
-                minLength: 1,
-            },
-            download_timeout_ms: {
-                default: 1000,
-                title: "Download Timeout Ms",
-                type: "integer",
-                minimum: 200,
-                maximum: 10000,
-            },
-            pcm_sample_rate: {
-                default: 16000,
-                title: "Pcm Sample Rate",
-                type: "integer",
-            },
-        },
-        required: ["mode", "url", "text"],
-        title: "AudioGreeting",
         type: "object",
     },
     AgentRequest_AvatarInput: {
@@ -6636,7 +6498,7 @@ export const contract: Record<string, any> = {
             mode: {
                 anyOf: [
                     {
-                        enum: ["text", "audio"],
+                        enum: ["text"],
                         type: "string",
                     },
                     {
@@ -6673,19 +6535,6 @@ export const contract: Record<string, any> = {
                 default: null,
                 title: "Delay Ms",
             },
-            url: {
-                anyOf: [
-                    {
-                        type: "string",
-                        maxLength: 2048,
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
-                default: null,
-                title: "Url",
-            },
             text: {
                 anyOf: [
                     {
@@ -6697,32 +6546,6 @@ export const contract: Record<string, any> = {
                 ],
                 default: null,
                 title: "Text",
-            },
-            download_timeout_ms: {
-                anyOf: [
-                    {
-                        type: "integer",
-                        minimum: 200,
-                        maximum: 10000,
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
-                default: null,
-                title: "Download Timeout Ms",
-            },
-            pcm_sample_rate: {
-                anyOf: [
-                    {
-                        type: "integer",
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
-                default: null,
-                title: "Pcm Sample Rate",
             },
         },
         title: "GreetingPatch",

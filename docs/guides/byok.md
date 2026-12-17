@@ -44,12 +44,11 @@ async function main(): Promise<void> {
         language: 'en-US',
       }),
     )
-    .withGreeting('Hello! How can I help you today?').withLlm(
+    .withGreeting('Hello! How can I help you today?').withInstructions('You are a concise support voice assistant.').withLlm(
       new OpenAI({
         apiKey: process.env.OPENAI_API_KEY!,
         url: 'https://api.openai.com/v1/chat/completions',
         model: 'gpt-4o-mini',
-        systemMessages: [{ role: 'system', content: 'You are a concise support voice assistant.' }],
         maxHistory: 10,
       }),
     )

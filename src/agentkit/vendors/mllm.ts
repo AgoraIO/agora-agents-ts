@@ -79,8 +79,6 @@ export interface OpenAIGPTLiveOptions extends BaseMllmOptions {
     apiKey: string;
     /** Full WebSocket URL, used verbatim except OpenAI's legacy /v1/live route. */
     url?: string;
-    /** @deprecated Use prompt. Serialized as prompt; an explicit prompt wins. */
-    instructions?: string;
     failureMessage?: string;
     inputModalities?: string[];
     outputModalities?: string[];
@@ -95,8 +93,6 @@ export interface OpenAIGPTLiveOptions extends BaseMllmOptions {
     model?: string;
     /** Output voice; provider default marin. Custom voice objects require PR #1522; use params after rollout. */
     voice?: string;
-    /** Session instructions. */
-    prompt?: string;
     /** Host when url is omitted; default wss://api.openai.com. */
     baseUrl?: string;
     /** WebSocket path; default /v1/live/sessions. */
@@ -125,7 +121,7 @@ export interface OpenAIGPTLiveOptions extends BaseMllmOptions {
     responsesModel?: string;
     /** Interrupt playback on caller speech; provider default false. */
     interruptOnUserTurn?: boolean;
-    /** Unmodelled v3 session fields. Cannot override model, delegation, audio, instructions or input. */
+    /** Unmodelled v3 session fields. Cannot override model, delegation, audio, instructions, prompt or input. */
     sessionParams?: Record<string, unknown>;
 }
 
@@ -140,10 +136,8 @@ export class OpenAIGPTLive extends BaseMLLM {
         const params: Record<string, unknown> = {
             model: "gpt-live-1",
             ...o.params,
-            ...(o.instructions !== undefined && { prompt: o.instructions }),
             ...(o.model !== undefined && { model: o.model }),
             ...(o.voice !== undefined && { voice: o.voice }),
-            ...(o.prompt !== undefined && { prompt: o.prompt }),
             ...(o.baseUrl !== undefined && { base_url: o.baseUrl }),
             ...(o.path !== undefined && { path: o.path }),
             ...(o.alphaSelector !== undefined && { alpha_selector: o.alphaSelector }),
@@ -185,7 +179,7 @@ export class OpenAIGPTLive extends BaseMLLM {
         if (session === null || typeof session !== "object" || Array.isArray(session)) {
             throw new Error("GPT Live session_params must be an object");
         }
-        for (const key of ["model", "delegation", "audio", "instructions", "input"]) {
+        for (const key of ["model", "delegation", "audio", "instructions", "prompt", "input"]) {
             if (key in session) throw new Error(`GPT Live session_params cannot override ${key}`);
         }
         let url =
@@ -232,8 +226,6 @@ export interface OpenAIRealtimeOptions extends BaseMllmOptions {
     model?: string;
     /** Voice identifier for audio output */
     voice?: string;
-    /** System instructions that define agent behavior */
-    instructions?: string;
     /** Audio transcription settings */
     inputAudioTranscription?: Record<string, unknown>;
     /** WebSocket URL. Defaults to `wss://api.openai.com/v1/realtime` when omitted or empty. */
@@ -277,7 +269,6 @@ export class OpenAIRealtime extends BaseMLLM {
             apiKey,
             model,
             voice,
-            instructions,
             inputAudioTranscription,
             url,
             inputModalities,
@@ -295,15 +286,10 @@ export class OpenAIRealtime extends BaseMLLM {
             ...(model !== undefined && { model }),
             ...params,
             ...(voice !== undefined && { voice }),
-            ...(instructions !== undefined && { instructions }),
             ...(inputAudioTranscription !== undefined && { input_audio_transcription: inputAudioTranscription }),
         };
         const hasParams =
-            model !== undefined ||
-            params !== undefined ||
-            voice !== undefined ||
-            instructions !== undefined ||
-            inputAudioTranscription !== undefined;
+            model !== undefined || params !== undefined || voice !== undefined || inputAudioTranscription !== undefined;
 
         return {
             vendor: "openai",
@@ -323,8 +309,6 @@ export class OpenAIRealtime extends BaseMLLM {
 
 /** Parameters accepted by Azure OpenAI Realtime. */
 export interface AzureOpenAIRealtimeParams {
-    /** System instructions that define agent behavior */
-    instructions?: string;
     /** Model or deployment model identifier */
     model?: string;
     /** Voice identifier for audio output */
@@ -341,8 +325,6 @@ export interface AzureOpenAIRealtimeOptions extends BaseMllmOptions {
     model?: string;
     /** Voice identifier for audio output */
     voice?: string;
-    /** System instructions that define agent behavior */
-    instructions?: string;
     /** Number of conversation history messages cached by the MLLM */
     maxHistory?: number;
     /** Output modalities (e.g., ['text', 'audio']) */
@@ -381,25 +363,13 @@ export class AzureOpenAIRealtime extends BaseMLLM {
     }
 
     toConfig(): MllmConfig {
-        const {
-            apiKey,
-            url,
-            model,
-            voice,
-            instructions,
-            maxHistory,
-            outputModalities,
-            messages,
-            params,
-            turnDetection,
-        } = this.options;
+        const { apiKey, url, model, voice, maxHistory, outputModalities, messages, params, turnDetection } =
+            this.options;
         const mergedParams = {
             ...(params?.model !== undefined && { model: params.model }),
             ...(params?.voice !== undefined && { voice: params.voice }),
-            ...(params?.instructions !== undefined && { instructions: params.instructions }),
             ...(model !== undefined && { model }),
             ...(voice !== undefined && { voice }),
-            ...(instructions !== undefined && { instructions }),
         };
         const hasParams = Object.keys(mergedParams).length > 0;
 
@@ -432,8 +402,6 @@ export interface GeminiLiveOptions extends BaseMllmOptions {
     languageCodes?: readonly string[];
     /** Endpoint override; Gemini 3.8 defaults to the Developer API host. */
     url?: string;
-    /** System instructions for the model */
-    instructions?: string;
     /** Voice name (e.g., 'Aoede', 'Charon') */
     voice?: GeminiLiveVoice;
     affectiveDialog?: boolean;
@@ -489,7 +457,6 @@ export class GeminiLive extends BaseMLLM {
             apiKey,
             model,
             url,
-            instructions,
             voice,
             affectiveDialog,
             proactiveAudio,
@@ -510,7 +477,6 @@ export class GeminiLive extends BaseMLLM {
         const params: Record<string, unknown> = {
             ...additionalParams,
             model: selectedModel,
-            ...(instructions && { instructions }),
             ...((voice || isGemini38) && { voice: voice || "Puck" }),
             ...(isExtendedThinking &&
                 this.options.thinkingLevel !== undefined && {
@@ -558,8 +524,6 @@ export interface VertexAIOptions extends BaseMllmOptions {
     location: string;
     /** Application Default Credentials JSON string */
     adcCredentialsString: string;
-    /** System instructions for the model */
-    instructions?: string;
     /** Voice name (e.g., 'Aoede', 'Charon') */
     voice?: string;
     affectiveDialog?: boolean;
@@ -593,7 +557,6 @@ export interface VertexAIOptions extends BaseMllmOptions {
  *     projectId: process.env.GOOGLE_PROJECT_ID,
  *     location: 'us-central1',
  *     adcCredentialsString: process.env.GOOGLE_ADC_CREDENTIALS,
- *     instructions: 'You are a helpful voice assistant.',
  *     voice: 'Aoede',
  *   }));
  * ```
@@ -613,7 +576,6 @@ export class VertexAI extends BaseMLLM {
             projectId,
             location,
             adcCredentialsString,
-            instructions,
             voice,
             affectiveDialog,
             proactiveAudio,
@@ -637,7 +599,6 @@ export class VertexAI extends BaseMLLM {
                 project_id: projectId,
                 location,
                 adc_credentials_string: adcCredentialsString,
-                ...(instructions && { instructions }),
                 ...(voice && { voice }),
                 ...(affectiveDialog !== undefined && { affective_dialog: affectiveDialog }),
                 ...(proactiveAudio !== undefined && { proactive_audio: proactiveAudio }),
@@ -760,8 +721,6 @@ export interface QwenOmniOptions extends BaseMllmOptions {
     url: string;
     /** Voice identifier for audio output */
     voice?: string;
-    /** System instructions that define agent behavior */
-    instructions?: string;
     /** Message played on failure */
     failureMessage?: string;
     /** Input modalities (e.g., ['audio'], ['audio', 'text']) */
@@ -805,7 +764,6 @@ export class QwenOmni extends BaseCNMLLM {
             model,
             url,
             voice,
-            instructions,
             failureMessage,
             inputModalities,
             outputModalities,
@@ -822,7 +780,6 @@ export class QwenOmni extends BaseCNMLLM {
                 ...params,
                 model,
                 ...(voice !== undefined && { voice }),
-                ...(instructions !== undefined && { instructions }),
             },
             ...(failureMessage && { failure_message: failureMessage }),
             ...(inputModalities && { input_modalities: inputModalities }),

@@ -141,14 +141,14 @@ describe("v3 preview", () => {
                     model: "gpt-4o-mini",
                     url: "https://api.openai.com/v1/chat/completions",
                     apiKey: secretRef("prod", "llm"),
-                    systemMessages: [
-                        { role: "system", content: "Help" },
-                        { role: "user", content: "Hello" },
-                    ],
+                    messages: [{ role: "user", content: "Hello" }],
                 }),
             )
             .withStt(new DeepgramSTT({ apiKey: secretRef("prod", "asr"), model: "nova-3" }));
-        const agent = base.withVariable("outcome", { type: "bool", extract: true, description: "Resolved?" });
+        const agent = base
+            .withInstructions("Old")
+            .withInstructions("Help")
+            .withVariable("outcome", { type: "bool", extract: true, description: "Resolved?" });
         const handle = await agent.save({ name: "Test" });
         expect(handle.id).toBe("agent-1");
         expect(body(fetch)).toMatchObject({
@@ -505,21 +505,24 @@ describe("v3 preview", () => {
         expect(() => base.withGreeting("Hi", { delayMs: 5001 })).toThrow();
         expect(() => base.withGreeting("Hi", { on: "single_first" as never })).toThrow();
     });
-    it("keeps the pending audio extension on the agent", () => {
-        const { client } = setup();
-        const agent = new Agent({ client }).withGreeting("Hi", {
-            audioUrl: "https://example.test/hi.wav",
-            downloadTimeoutMs: 1000,
-            pcmSampleRate: 16000,
+    it("maps manual speech boundaries without RTM flags and keeps instructions on the agent", async () => {
+        const { client, fetch } = setup([response(saved(), 201)]);
+        const agent = new Agent({ client })
+            .withInstructions("Old")
+            .withTurnDetection({
+                mode: "default",
+                config: { start_of_speech: { mode: "manual" }, end_of_speech: { mode: "manual" } },
+            })
+            .withInstructions("");
+        await agent.save({ name: "Manual" });
+        const request = body(fetch);
+        expect(request.instructions).toBe("");
+        expect(request.pipeline?.turn_detection).toEqual({
+            start_of_speech: { type: "manual" },
+            end_of_speech: { type: "manual" },
         });
-        expect(buildV3Agent(agent.config, {}, "A").greeting).toEqual({
-            mode: "audio",
-            url: "https://example.test/hi.wav",
-            text: "Hi",
-            download_timeout_ms: 1000,
-            pcm_sample_rate: 16000,
-        });
-        expect(() => agent.withGreeting("Hi", { pcmSampleRate: 16000 })).toThrow();
+        expect(request).not.toHaveProperty("advanced_features");
+        expect(request).not.toHaveProperty("parameters");
     });
     it("rejects unrepresentable settings before transport", () => {
         const { client } = setup();

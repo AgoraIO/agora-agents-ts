@@ -24,12 +24,11 @@ const client = new AgoraClient({
   appCertificate: 'your-app-certificate',
 });
 
-const agent = new Agent({ client }).withGreeting('Hello! How can I help?').withLlm(
+const agent = new Agent({ client }).withGreeting('Hello! How can I help?').withInstructions('You are a helpful voice assistant.').withLlm(
   new OpenAI({
     apiKey: 'your-openai-key',
     url: 'https://api.openai.com/v1/chat/completions',
     model: 'gpt-4o-mini',
-    systemMessages: [{ role: 'system', content: 'You are a helpful voice assistant.' }],
     maxHistory: 20,
   }),
 );
@@ -39,7 +38,7 @@ const agent = new Agent({ client }).withGreeting('Hello! How can I help?').withL
 |---|---|---|
 | `client` | `AgoraClient<TArea>` | **Required.** Client used for `createSession()` |
 | `pipelineId` | `string` | Published AI Studio pipeline ID used as the base configuration |
-| `instructions` | `string` | Deprecated. Use LLM vendor `systemMessages` instead. |
+| `instructions` | `string` | Set the agent’s behavioral instructions. |
 | `greeting` | `string` | Text spoken when a participant joins. |
 | `failureMessage` | `string` | Deprecated. Use LLM/MLLM vendor `failureMessage` instead. |
 | `maxHistory` | `number` | Deprecated. Use LLM vendor `maxHistory` instead. |
@@ -67,7 +66,7 @@ Each method returns a new `Agent` instance with the updated configuration. Vendo
 | `withAvatar` | `withAvatar<SR>(this: Agent<SR, TArea>, vendor: AvatarVendor<SR>): Agent<SR, TArea>` | Set the avatar vendor (enforces TTS sample rate match). Requires the cascading pipeline; not supported with `withMllm()`. |
 | `withTurnDetection` | `withTurnDetection(config: TurnDetectionConfig): Agent<TTSSampleRate, TArea>` | Configure `turn_detection.language` and cascading-flow SOS/EOS detection |
 | `withInterruption` | `withInterruption(config: InterruptionConfig): Agent<TTSSampleRate, TArea>` | Configure unified interruption behavior |
-| `withInstructions` | `withInstructions(text: string): Agent<TTSSampleRate, TArea>` | Deprecated. Use LLM vendor `systemMessages` instead. |
+| `withInstructions` | `withInstructions(text: string): Agent<TTSSampleRate, TArea>` | Set the agent’s behavioral instructions. |
 | `withGreeting` | `withGreeting(text: string): Agent<TTSSampleRate, TArea>` | Text spoken when a participant joins. |
 | `withSal` | `withSal(config: SalConfig): Agent<TTSSampleRate, TArea>` | Set SAL configuration |
 | `withAdvancedFeatures` | `withAdvancedFeatures(features: AdvancedFeatures): Agent<TTSSampleRate, TArea>` | Set advanced features |
@@ -133,11 +132,10 @@ const client = new AgoraClient({
 });
 
 const base = new Agent({ client })
-  .withLlm(new OpenAI({
+  .withInstructions('You are helpful.').withLlm(new OpenAI({
     apiKey: 'your-openai-key',
     url: 'https://api.openai.com/v1/chat/completions',
     model: 'gpt-4o-mini',
-    systemMessages: [{ role: 'system', content: 'You are helpful.' }],
   }))
   .withTts(new ElevenLabsTTS({ key: 'your-elevenlabs-key', modelId: 'eleven_flash_v2_5', voiceId: 'your-voice-id', baseUrl: 'wss://api.elevenlabs.io/v1', sampleRate: 24000 }))
   .withStt(new DeepgramSTT({ apiKey: 'your-deepgram-key', model: 'nova-2' }));

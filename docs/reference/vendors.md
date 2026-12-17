@@ -109,7 +109,7 @@ new OpenAI(options: OpenAIOptions)
 | `model` | `string` | Yes | Model name (e.g., `'gpt-4o-mini'`, `'gpt-4'`) |
 | `url` | `string` | BYOK only | API endpoint URL. Required when `apiKey` is set. |
 | `maxHistory` | `number` | No | Max conversation history to cache |
-| `systemMessages` | `Record<string, unknown>[]` | No | System messages for context |
+| `messages` | `Record<string, unknown>[]` | No | Initial user and assistant history |
 | `failureMessage` | `string` | No | Message when LLM call fails |
 | `inputModalities` | `string[]` | No | Input modalities (default: `["text"]`) |
 | `outputModalities` | `string[]` | No | Output modalities |
@@ -135,7 +135,7 @@ new AzureOpenAI(options: AzureOpenAIOptions)
 | `deploymentName` | `string` | Yes | Deployment name in Azure |
 | `apiVersion` | `string` | No | Azure API version (default: `'2024-08-01-preview'`) |
 | `maxHistory` | `number` | No | Max conversation history to cache |
-| `systemMessages` | `Record<string, unknown>[]` | No | System messages |
+| `messages` | `Record<string, unknown>[]` | No | Initial user and assistant history |
 | `failureMessage` | `string` | No | Message when LLM call fails |
 | `inputModalities` | `string[]` | No | Input modalities (default: `["text"]`) |
 | `outputModalities` | `string[]` | No | Output modalities |
@@ -158,7 +158,7 @@ new Anthropic(options: AnthropicOptions)
 | `maxHistory` | `number` | No | Max conversation history to cache |
 | `maxTokens` | `number` | Yes | Maximum tokens to generate |
 | `headers` | `Record<string, string>` | Yes | Custom HTTP headers forwarded to the LLM provider, including Anthropic API version |
-| `systemMessages` | `Record<string, unknown>[]` | No | System messages |
+| `messages` | `Record<string, unknown>[]` | No | Initial user and assistant history |
 | `failureMessage` | `string` | No | Message when LLM call fails |
 | `inputModalities` | `string[]` | No | Input modalities (default: `["text"]`) |
 | `outputModalities` | `string[]` | No | Output modalities |
@@ -178,7 +178,7 @@ new Gemini(options: GeminiOptions)
 | `model` | `string` | Yes | Model name (e.g., `'gemini-pro'`) |
 | `url` | `string` | No | Optional full Gemini stream endpoint URL override. By default, AgentKit builds the official Gemini URL from `model` and `apiKey` |
 | `maxHistory` | `number` | No | Max conversation history to cache |
-| `systemMessages` | `Record<string, unknown>[]` | No | System messages |
+| `messages` | `Record<string, unknown>[]` | No | Initial user and assistant history |
 | `failureMessage` | `string` | No | Message when LLM call fails |
 | `inputModalities` | `string[]` | No | Input modalities (default: `["text"]`) |
 | `outputModalities` | `string[]` | No | Output modalities |
@@ -519,7 +519,6 @@ The SDK omits `params.alpha_selector` by default. Set `alphaSelector` only when 
 | `url` | string | `mllm.url`; overrides base/path. Only the legacy `/v1/live` route on OpenAI's host is rewritten to `/v1/live/sessions`. Custom endpoints are preserved. |
 | `model` | `string` | `params.model`. Defaults to gpt-live-1. |
 | `voice` | `string` | `params.voice`. Output voice; provider default marin. Custom voice objects require PR #1522; use params after rollout. |
-| `prompt` | `string` | `params.prompt`. Session instructions. |
 | `baseUrl` | `string` | `params.base_url`. Host when url is omitted; default wss://api.openai.com. |
 | `path` | `string` | `params.path`. WebSocket path; default /v1/live/sessions. |
 | `alphaSelector` | `string` | Optional `params.alpha_selector` for preview contracts; omitted by default. |
@@ -534,8 +533,7 @@ The SDK omits `params.alpha_selector` by default. Set `alphaSelector` only when 
 | `delegation` | `"client" \| "responses"` | `params.delegation`. Tool delegation mode; provider default responses. Fixed for the session. |
 | `responsesModel` | `string` | `params.responses_model`. Tool delegate model; provider default gpt-5.6-sol. |
 | `interruptOnUserTurn` | `boolean` | `params.interrupt_on_user_turn`. Interrupt playback on caller speech; provider default false. |
-| `sessionParams` | `Record<string, unknown>` | `params.session_params`. Unmodelled v3 session fields. Cannot override model, delegation, audio, instructions or input. |
-| `instructions` | string | Compatibility alias for `prompt`; explicit prompt wins. |
+| `sessionParams` | `Record<string, unknown>` | `params.session_params`. Unmodelled v3 session fields. Cannot override model, delegation, audio, instructions, prompt or input. |
 | `messages` | list | `mllm.messages`; prior conversation seeded by Agora. |
 | `mcpServers` | list | `mllm.mcp_servers`; MCP servers exposed to GPT Live. Requires `Agent.withTools()`. |
 | `tools` | `LlmTool[]` | `mllm.tools`; inline synchronous REST tools. Requires `Agent.withTools()`. |
@@ -564,11 +562,10 @@ Global Azure OpenAI Realtime wrapper. It emits `mllm.vendor = 'azure'`; `maxHist
 | `url` | `string` | Yes | Azure OpenAI Realtime WebSocket URL |
 | `model` | `string` | No | Model or deployment model identifier |
 | `voice` | `string` | No | Voice identifier |
-| `instructions` | `string` | No | System instructions |
 | `maxHistory` | `number` | No | Number of cached conversation messages |
 | `outputModalities` | `string[]` | No | Output modalities |
 | `messages` | `Record<string, unknown>[]` | No | Conversation messages |
-| `params` | `AzureOpenAIRealtimeParams` | No | Azure parameters limited to `instructions`, `model`, and `voice` |
+| `params` | `AzureOpenAIRealtimeParams` | No | Azure parameters limited to `model` and `voice` |
 | `turnDetection` | `MllmTurnDetectionConfig` | Yes | MLLM turn detection configuration |
 
 ### GeminiLive
@@ -587,7 +584,6 @@ new GeminiLive(options: GeminiLiveOptions)
 | `thinkingLevel` | `string` | No | `low`, `medium`, or `high`; sent only for 3.8 Extended Thinking |
 | `languageCodes` | `string[]` | No | 3.8 language codes in `mllm.params.language_codes` |
 | `url` | `string` | No | Custom endpoint; 3.8 defaults to the Gemini Developer API host |
-| `instructions` | `string` | No | System instructions for the model |
 | `voice` | `string` | No | Voice name (e.g., `'Aoede'`, `'Charon'`) |
 | `failureMessage` | `string` | No | Message played when the model call fails |
 | `inputModalities` | `string[]` | No | Input modalities |
@@ -610,7 +606,6 @@ new VertexAI(options: VertexAIOptions)
 | `projectId` | `string` | Yes | Google Cloud project ID |
 | `location` | `string` | Yes | Google Cloud location/region |
 | `adcCredentialsString` | `string` | Yes | Application Default Credentials JSON string |
-| `instructions` | `string` | No | System instructions for the model |
 | `voice` | `string` | No | Voice name (e.g., `'Aoede'`, `'Charon'`) |
 | `failureMessage` | `string` | No | Message played when the model call fails |
 | `inputModalities` | `string[]` | No | Input modalities |
@@ -655,7 +650,6 @@ Chinese mainland Alibaba Cloud Qwen Omni Realtime wrapper. It emits `mllm.vendor
 | `model` | `string` | Yes | Qwen Omni model identifier |
 | `url` | `string` | Yes | Qwen Omni Realtime WebSocket URL |
 | `voice` | `string` | No | Voice identifier |
-| `instructions` | `string` | No | System instructions |
 | `failureMessage` | `string` | No | Message played when the model call fails |
 | `inputModalities` | `string[]` | No | Input modalities |
 | `outputModalities` | `string[]` | No | Output modalities |
@@ -803,10 +797,10 @@ All CN LLM helpers share the OpenAI-compatible shape and require `url` + `model`
 
 | Class | Key options |
 |---|---|
-| `AliyunLLM` | `url`, `model`, `apiKey?`, `systemMessages?`, `failureMessage?`, `maxHistory?`, `params?`, `headers?`, `tools?`, `mcpServers?` |
-| `BytedanceLLM` | `url`, `model`, `apiKey?`, `systemMessages?`, `failureMessage?`, `maxHistory?`, `params?`, `headers?` |
-| `DeepSeekLLM` | `url`, `model`, `apiKey?`, `systemMessages?`, `failureMessage?`, `maxHistory?`, `params?`, `headers?` |
-| `TencentLLM` | `url`, `model`, `apiKey?`, `systemMessages?`, `failureMessage?`, `maxHistory?`, `params?`, `headers?` |
+| `AliyunLLM` | `url`, `model`, `apiKey?`, `messages?`, `failureMessage?`, `maxHistory?`, `params?`, `headers?`, `tools?`, `mcpServers?` |
+| `BytedanceLLM` | `url`, `model`, `apiKey?`, `messages?`, `failureMessage?`, `maxHistory?`, `params?`, `headers?` |
+| `DeepSeekLLM` | `url`, `model`, `apiKey?`, `messages?`, `failureMessage?`, `maxHistory?`, `params?`, `headers?` |
+| `TencentLLM` | `url`, `model`, `apiKey?`, `messages?`, `failureMessage?`, `maxHistory?`, `params?`, `headers?` |
 | `CustomLLM` | `apiKey`, `model`, `url` |
 
 `AliyunLLM` is the Alibaba Cloud helper for the cascading text LLM flow. It emits inline REST tools and MCP servers at top-level `llm.tools` and `llm.mcp_servers`, defaulting an omitted MCP transport to `streamable_http`. For realtime multimodal Alibaba Cloud sessions, use `QwenOmni`, which emits the same features at top-level `mllm.tools` and `mllm.mcp_servers`.

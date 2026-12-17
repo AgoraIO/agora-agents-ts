@@ -35,11 +35,10 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withGreeting('Hi there! What can I do for you?').withLlm(new OpenAI({
+  .withGreeting('Hi there! What can I do for you?').withInstructions('You are a friendly voice assistant. Keep answers short and natural.').withLlm(new OpenAI({
     apiKey: 'your-openai-key',
     url: 'https://api.openai.com/v1/chat/completions',
     model: 'gpt-4o-mini',
-    systemMessages: [{ role: 'system', content: 'You are a friendly voice assistant. Keep answers short and natural.' }],
     maxHistory: 20,
   }))
   .withTts(new ElevenLabsTTS({
@@ -133,12 +132,11 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withGreeting('Welcome! How can I assist you?').withLlm(new AzureOpenAI({
+  .withGreeting('Welcome! How can I assist you?').withInstructions('You are a professional support agent.').withLlm(new AzureOpenAI({
     apiKey: 'your-azure-openai-key',
     model: 'gpt-4',
     resourceName: 'my-azure-resource',
     deploymentName: 'gpt-4-deployment',
-    systemMessages: [{ role: 'system', content: 'You are a professional support agent.' }],
     maxHistory: 15,
   }))
   .withTts(new MicrosoftTTS({
@@ -166,7 +164,7 @@ await session.start();
 ## Configuration tips
 
 - **`maxHistory`** on the LLM vendor controls how many conversation turns are sent to the LLM. Higher values give better context but increase token usage and latency.
-- **`systemMessages`** on the LLM vendor provides the model prompt and keeps prompt ownership with the LLM configuration.
+- Use the agent’s withInstructions() method to set the behavioral prompt.
 - **`idleTimeout`** (in `SessionOptions`) auto-stops the agent if no audio activity is detected for the given number of seconds. Set to `0` to disable.
 
 ## Next steps

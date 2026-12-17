@@ -13,8 +13,8 @@ The current preview supports cascaded pipelines only. Saving, ephemeral sessions
 import { Agent, AgoraClient, Area, OpenAI, SavedAgent, secretRef } from 'agora-agents';
 const client = new AgoraClient({ area: Area.US, appId: process.env.AGORA_APP_ID!, appCertificate: process.env.AGORA_APP_CERTIFICATE! });
 await client.secrets.create({ name: 'support', secrets: { openai: process.env.OPENAI_API_KEY! } });
-const config = new Agent({ client }).withLlm(new OpenAI({
-  apiKey: secretRef('support', 'openai'), url: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini', systemMessages: [{ role: 'system', content: 'Help callers briefly.' }],
+const config = new Agent({ client }).withInstructions('Help callers briefly.').withLlm(new OpenAI({
+  apiKey: secretRef('support', 'openai'), url: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini',
 }));
 const session = config.createSession({ channel: 'room', agentUid: '1002', remoteUids: ['1001'] });
 await session.start();
@@ -27,8 +27,8 @@ Use `agent.createSession()` to try the current configuration without saving it. 
 ## Update, load, and assign numbers
 
 ```ts
-const revised = config.withLlm(new OpenAI({
-  apiKey: secretRef('support', 'openai'), url: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini', systemMessages: [{ role: 'system', content: 'Ask one question at a time.' }],
+const revised = config.withInstructions('Ask one question at a time.').withLlm(new OpenAI({
+  apiKey: secretRef('support', 'openai'), url: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini',
 }));
 const updated = await saved.update(revised);
 const loaded = await SavedAgent.get(client, updated.id);
@@ -46,8 +46,8 @@ Use an authorized number/trunk and a complete supported pipeline. Assignment doe
 
 ```ts
 await client.secrets.create({ name: 'support', secrets: { openai: process.env.OPENAI_API_KEY! } });
-const referenced = config.withLlm(new OpenAI({
-  apiKey: secretRef('support', 'openai'), url: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini', systemMessages: [{ role: 'system', content: 'Help {{customer}}.' }],
+const referenced = config.withInstructions('Help {{customer}}.').withLlm(new OpenAI({
+  apiKey: secretRef('support', 'openai'), url: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini',
 })).withVariable('customer', { type: 'str', required: true });
 const ephemeral = referenced.createSession({
   channel: 'ephemeral-room', agentUid: '1002', remoteUids: ['1001'],

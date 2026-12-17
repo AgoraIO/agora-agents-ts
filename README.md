@@ -79,10 +79,9 @@ export async function startConversation(): Promise<string> {
         language: 'en',
       }),
     )
-    .withGreeting(GREETING).withLlm(
+    .withGreeting(GREETING).withInstructions(AGENT_PROMPT).withLlm(
       new OpenAI({
         model: 'gpt-4o-mini',
-        systemMessages: [{ role: 'system', content: AGENT_PROMPT }],
         failureMessage: 'Please wait a moment.',
         maxHistory: 50,
         params: {
@@ -185,12 +184,11 @@ const agent = new Agent({ client, turnDetection: { language: 'en-US' } })
       language: 'en',
     }),
   )
-  .withGreeting(GREETING).withLlm(
+  .withGreeting(GREETING).withInstructions(SUPPORT_PROMPT).withLlm(
     new OpenAI({
       apiKey: process.env.OPENAI_API_KEY!,
       url: 'https://api.openai.com/v1/chat/completions',
       model: 'gpt-4o-mini',
-      systemMessages: [{ role: 'system', content: SUPPORT_PROMPT }],
       maxTokens: 1024,
       temperature: 0.7,
       topP: 0.95,

@@ -10,7 +10,7 @@ export type AgentResponse = {
     agent_name: string;
     instructions?: string | null;
     messages?: Array<Message> | null;
-    greeting?: (TextGreeting | AudioGreeting) | null;
+    greeting?: TextGreeting | null;
     variables?: { [key: string]: VariableDefinition } | null;
     pipeline?: ResolvedCascadedPipeline | null;
     filler_words?: FillerWords | null;
@@ -22,15 +22,6 @@ export type AsrInput = {
     url?: string | null;
     model?: string | null;
     language?: string | null;
-};
-export type AudioGreeting = {
-    mode: "audio";
-    on?: "each_join" | "first_join";
-    delay_ms?: number;
-    url: string;
-    text: string;
-    download_timeout_ms?: number;
-    pcm_sample_rate?: number;
 };
 export type AvatarInput = {
     credential?: (ManagedCredential | PublicByokCredential) | null;
@@ -241,7 +232,7 @@ export type PacingPatch = { max_concurrent?: number | null; max_calls_per_second
 export type PublicAgentInput = {
     instructions?: string | null;
     messages?: Array<Message> | null;
-    greeting?: (TextGreeting | AudioGreeting) | null;
+    greeting?: TextGreeting | null;
     variables?: { [key: string]: VariableDefinition } | null;
     pipeline?: CascadedPipelineInput | null;
     filler_words?: FillerWords | null;
@@ -462,7 +453,7 @@ export type AgentRequest_AgentCreateInput = {
     agent_name: string;
     instructions?: string | null;
     messages?: Array<AgentRequest_Message> | null;
-    greeting?: (AgentRequest_TextGreeting | AgentRequest_AudioGreeting) | null;
+    greeting?: AgentRequest_TextGreeting | null;
     variables?: { [key: string]: AgentRequest_VariableDefinition } | null;
     pipeline?: AgentRequest_CascadedPipelineInput | null;
     filler_words?: AgentRequest_FillerWords | null;
@@ -491,15 +482,6 @@ export type AgentRequest_AsrPatch = {
     url?: string | null;
     model?: string | null;
     language?: string | null;
-};
-export type AgentRequest_AudioGreeting = {
-    mode: "audio";
-    on?: "each_join" | "first_join";
-    delay_ms?: number;
-    url: string;
-    text: string;
-    download_timeout_ms?: number;
-    pcm_sample_rate?: number;
 };
 export type AgentRequest_AvatarInput = {
     credential?: (AgentRequest_ManagedCredential | AgentRequest_PublicByokCredential) | null;
@@ -572,13 +554,10 @@ export type AgentRequest_GeneratedFillerContent = {
     fallback_strategy?: "static" | null;
 };
 export type AgentRequest_GreetingPatch = {
-    mode?: "text" | "audio" | null;
+    mode?: "text" | null;
     on?: "each_join" | "first_join" | null;
     delay_ms?: number | null;
-    url?: string | null;
     text?: string | null;
-    download_timeout_ms?: number | null;
-    pcm_sample_rate?: number | null;
 };
 export type AgentRequest_InterruptionPatch = {
     mode?: "start_of_speech" | "keywords" | "off" | null;
@@ -753,11 +732,11 @@ export type SessionAnalysis = {
 };
 
 export type {
-    EphemeralSessionStartRequest,
     SessionGeofence,
+    SessionTransport,
     SessionStartOptions,
     SessionStartRequest,
-    SessionTransport,
+    EphemeralSessionStartRequest,
 } from "./session-lifecycle.js";
 
 export type AgentCreateRequest = AgentCreateInput;

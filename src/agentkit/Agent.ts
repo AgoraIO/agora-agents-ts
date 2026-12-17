@@ -125,7 +125,6 @@ export interface AgentOptions<TArea extends AgoraArea = AgoraArea> {
     pipelineId?: string;
     /**
      * System instructions for the agent.
-     * @deprecated Configure this on the LLM vendor with `systemMessages` instead.
      */
     instructions?: string;
     /** Turn detection configuration */
@@ -151,7 +150,6 @@ export interface AgentOptions<TArea extends AgoraArea = AgoraArea> {
     failureMessage?: string;
     /**
      * Max conversation history for the standard LLM pipeline. Does not apply to MLLM.
-     * @deprecated Configure this on the LLM vendor with `maxHistory` instead.
      */
     maxHistory?: number;
     /** Regional access restriction configuration */
@@ -396,8 +394,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
 
     /**
      * Returns a new Agent with the specified instructions.
-     *
-     * @deprecated Configure system messages on the LLM vendor instead.
      */
     withInstructions(instructions: string): Agent<TTSSampleRate, TArea> {
         const newAgent = this._clone();
@@ -407,18 +403,14 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
 
     /** Set the greeting for this agent, independent of the model provider. */
     withGreeting(text: string, options: GreetingOptions = {}): Agent<TTSSampleRate, TArea> {
-        const { on, delayMs, audioUrl, downloadTimeoutMs, pcmSampleRate } = options;
-        if (!audioUrl && (downloadTimeoutMs !== undefined || pcmSampleRate !== undefined))
-            throw new Error("Audio greeting options require audioUrl");
-        if (audioUrl !== undefined && (!audioUrl.trim() || !text))
-            throw new Error("Audio greetings require a URL and fallback text");
+        const { on, delayMs } = options;
         if (on !== undefined && on !== "first_join" && on !== "each_join")
             throw new Error("Greeting on must be first_join or each_join");
         if (delayMs !== undefined && (!Number.isInteger(delayMs) || delayMs < 0 || delayMs > 5000))
             throw new Error("Greeting delayMs must be an integer from 0 to 5000");
         const agent = this._clone();
         agent._greeting = text;
-        agent._greetingOptions = Object.freeze({ ...options });
+        agent._greetingOptions = Object.freeze({ on, delayMs });
         return agent;
     }
 
@@ -980,21 +972,20 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             throw new Error("LLM configuration is required. Use withLlm() to set it.");
         }
 
-        const llmConfig: Agora.Llm | undefined = this._llm
-            ? {
-                  ...this._llm,
-                  system_messages:
-                      this._llm.system_messages !== undefined
-                          ? this._llm.system_messages
-                          : this._instructions
-                            ? [{ role: "system", content: this._instructions }]
-                            : undefined,
-                  greeting_message: this._greeting,
-                  failure_message: this._llm.failure_message ?? this._failureMessage,
-                  max_history: this._llm.max_history ?? this._maxHistory,
-              }
-            : undefined;
-
+        let llmConfig: Agora.Llm | undefined;
+        if (this._llm) {
+            const { messages, ...model } = this._llm;
+            llmConfig = {
+                ...model,
+                system_messages:
+                    this._instructions === undefined
+                        ? messages
+                        : [{ role: "system", content: this._instructions }, ...(messages ?? [])],
+                greeting_message: this._greeting,
+                failure_message: model.failure_message ?? this._failureMessage,
+                max_history: model.max_history ?? this._maxHistory,
+            };
+        }
         const turnDetectionConfig = this._resolveTurnDetectionConfig();
         const asrConfig =
             this._stt !== undefined || !allowMissingAsr

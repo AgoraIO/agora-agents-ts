@@ -47,11 +47,10 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withLlm(new OpenAI({
+  .withInstructions('You are a helpful assistant.').withLlm(new OpenAI({
     apiKey: 'your-key',
     url: 'https://api.openai.com/v1/chat/completions',
     model: 'gpt-4o-mini',
-    systemMessages: [{ role: 'system', content: 'You are a helpful assistant.' }],
   }))
   .withTts(new ElevenLabsTTS({ key: 'your-key', modelId: 'eleven_flash_v2_5', voiceId: 'your-voice-id', baseUrl: 'wss://api.elevenlabs.io/v1', sampleRate: 24000 }))
   .withStt(new DeepgramSTT({ apiKey: 'your-key', model: 'nova-2', language: 'en-US' }))
@@ -341,11 +340,10 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withGreeting('Hello! How can I help?').withLlm(new OpenAI({
+  .withGreeting('Hello! How can I help?').withInstructions('You are a helpful voice assistant.').withLlm(new OpenAI({
     apiKey: 'your-key',
     url: 'https://api.openai.com/v1/chat/completions',
     model: 'gpt-4o-mini',
-    systemMessages: [{ role: 'system', content: 'You are a helpful voice assistant.' }],
     failureMessage: 'Sorry, I had trouble processing that.',
     maxHistory: 20,
   }))

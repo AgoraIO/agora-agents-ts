@@ -77,11 +77,10 @@ const client = new AgoraClient({
   appCertificate: 'your-app-certificate',
 });
 
-const agent = new Agent({ client }).withMllm(new AzureOpenAIRealtime({
+const agent = new Agent({ client }).withInstructions('You are a conversational AI agent developed by Agora.').withMllm(new AzureOpenAIRealtime({
   apiKey: 'your-azure-openai-key',
   url: 'wss://example.openai.azure.com/openai/realtime',
   params: {
-    instructions: 'You are a conversational AI agent developed by Agora.',
     model: 'gpt-realtime-2',
     voice: 'alloy',
   },
@@ -105,10 +104,9 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withGreeting('Hello! Gemini is listening.').withMllm(new GeminiLive({
+  .withGreeting('Hello! Gemini is listening.').withInstructions('You are a helpful voice assistant.').withMllm(new GeminiLive({
     apiKey: 'your-google-ai-api-key',
     model: 'gemini-live-2.5-flash',
-    instructions: 'You are a helpful voice assistant.',
     voice: 'Aoede',
   }));
 

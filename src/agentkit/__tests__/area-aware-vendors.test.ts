@@ -69,7 +69,6 @@ type _AzureOptionsExposeOnlySupportedFields = Assert<
         | "url"
         | "model"
         | "voice"
-        | "instructions"
         | "maxHistory"
         | "outputModalities"
         | "messages"
@@ -79,9 +78,7 @@ type _AzureOptionsExposeOnlySupportedFields = Assert<
         | "tools"
     >
 >;
-type _AzureParamsExposeOnlySupportedFields = Assert<
-    IsExact<keyof AzureOpenAIRealtimeParams, "instructions" | "model" | "voice">
->;
+type _AzureParamsExposeOnlySupportedFields = Assert<IsExact<keyof AzureOpenAIRealtimeParams, "model" | "voice">>;
 type _AzureTurnDetectionIsRequired = Assert<IsRequired<AzureOpenAIRealtimeOptions, "turnDetection">>;
 type _QwenUrlIsRequired = Assert<IsRequired<QwenOmniOptions, "url">>;
 type _QwenTurnDetectionIsOptional = Assert<IsExact<IsRequired<QwenOmniOptions, "turnDetection">, false>>;

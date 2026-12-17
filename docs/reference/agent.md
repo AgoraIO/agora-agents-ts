@@ -38,7 +38,7 @@ new Agent<TTSSampleRate extends number = number, TArea extends AgoraArea = Agora
 |---|---|---|---|
 | `client` | `AgoraClient<TArea>` | — | **Required.** Agora client used for `createSession()` and session credentials |
 | `pipelineId` | `string` | `undefined` | Published AI Studio pipeline ID used as the base configuration |
-| `instructions` | `string` | `undefined` | Deprecated. Use LLM vendor `systemMessages` instead. |
+| `instructions` | `string` | `undefined` | Set the agent’s behavioral instructions. |
 | `greeting` | `string` | `undefined` | Text spoken when a participant joins. |
 | `failureMessage` | `string` | `undefined` | Deprecated. Use LLM/MLLM vendor `failureMessage` instead. |
 | `maxHistory` | `number` | `undefined` | Deprecated. Use LLM vendor `maxHistory` instead. |
@@ -95,7 +95,7 @@ Configure unified interruption behavior using the top-level `interruption` objec
 
 ### `withInstructions(instructions: string): Agent<TTSSampleRate, TArea>`
 
-Deprecated. Configure `systemMessages` on the LLM vendor instead.
+Set the agent’s behavioral instructions.
 
 ### `withGreeting(text: string, options?: GreetingOptions): Agent<TTSSampleRate, TArea>`
 

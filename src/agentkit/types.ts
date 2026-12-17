@@ -160,7 +160,7 @@ export type TurnDetectionNestedConfig = StartAgentsRequest.Properties.TurnDetect
 /** Start of Speech (SoS) detection configuration (`turn_detection.config.start_of_speech`) */
 export type StartOfSpeechConfig = StartAgentsRequest.Properties.TurnDetection.Config.StartOfSpeech;
 
-/** Start of speech detection mode: `"vad"` | `"keywords"` | `"disabled"` */
+/** Use vad or manual here. The v3 REST API also supports semantic start detection. */
 export type StartOfSpeechMode = StartAgentsRequest.Properties.TurnDetection.Config.StartOfSpeech.Mode;
 
 /** VAD config for SoS detection (`start_of_speech.vad_config`) */
@@ -181,7 +181,7 @@ export type StartOfSpeechDisabledConfigStrategy =
 /** End of Speech (EoS) detection configuration (`turn_detection.config.end_of_speech`) */
 export type EndOfSpeechConfig = StartAgentsRequest.Properties.TurnDetection.Config.EndOfSpeech;
 
-/** End of speech detection mode: `"vad"` | `"semantic"` */
+/** End of speech detection supports semantic, vad and manual. RTM is enabled automatically in v3. */
 export type EndOfSpeechMode = StartAgentsRequest.Properties.TurnDetection.Config.EndOfSpeech.Mode;
 
 /** VAD config for EoS detection (`end_of_speech.vad_config`) */
@@ -331,10 +331,6 @@ export type Labels = Record<string, string>;
 
 /** Playback options for an agent greeting. */
 export interface GreetingOptions {
-    // TODO(platform-confirm): Remove audio options if engineering confirms text-only greetings.
-    audioUrl?: string;
-    downloadTimeoutMs?: number;
-    pcmSampleRate?: number;
     on?: "each_join" | "first_join";
     delayMs?: number;
 }
@@ -566,8 +562,8 @@ interface BaseLlmConfig {
     url: string;
     /** The LLM API key */
     api_key?: string;
-    /** System messages for context */
-    system_messages?: Record<string, unknown>[];
+    /** Initial user and assistant history */
+    messages?: { role: "user" | "assistant"; content: string }[];
     /** Maximum conversation history to cache */
     max_history?: number;
     /** Input modalities (e.g., ["text"], ["text", "image"]) */
@@ -578,7 +574,7 @@ interface BaseLlmConfig {
     failure_message?: string;
     /** LLM provider (e.g., 'azure', 'custom') */
     vendor?: string;
-    /** Key-value pairs injected into system_messages via `{{variable_name}}` syntax */
+    /** Key-value pairs injected into messages via `{{variable_name}}` syntax */
     template_variables?: Record<string, string>;
     /** MCP server configurations enabling the agent to call tools from external services */
     mcp_servers?: McpServersItem[];

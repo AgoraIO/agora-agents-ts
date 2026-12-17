@@ -27,9 +27,8 @@ async function main(): Promise<void> {
 
   const agent = new Agent({ client })
     .withStt(new DeepgramSTT({ model: 'nova-3', language: 'en-US' }))
-    .withGreeting('Hello! How can I help you today?').withLlm(new OpenAI({
+    .withGreeting('Hello! How can I help you today?').withInstructions('You are a concise support voice assistant.').withLlm(new OpenAI({
       model: 'gpt-4o-mini',
-      systemMessages: [{ role: 'system', content: 'You are a concise support voice assistant.' }],
       maxHistory: 10,
     }))
     .withTts(new MiniMaxTTS({ model: 'speech_2_6_turbo', voiceId: 'English_captivating_female1' }));

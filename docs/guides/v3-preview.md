@@ -28,11 +28,30 @@ RTC sessions support token authentication. For phone calls, numbers and campaign
 
 The provisional contract supports cascaded pipelines. Realtime and MLLM builders and conversation controls remain pending confirmation. They cannot currently run on Platform sessions. Audit preset and pipeline IDs, speech controls, history and turn retrieval before switching.
 
+## Move behavioral instructions to the agent
+
+Use `withInstructions(text)` for both saved and ephemeral agents. Each call returns a new agent and replaces its full prompt. Compose shared rules and model-specific guidance into one string before calling it.
+
+Move system entries from the old vendor `systemMessages` option and any realtime behavioral prompt into that string. Keep user and assistant history in `messages`. The API receives `instructions` first, followed by `messages`. A running session’s message update replaces the entire history, so include the system message first to retain the instructions.
+
+## Control speech boundaries manually
+
+Choose `semantic`, `vad`, or `manual` independently for each boundary. For push-to-talk, use this v3 `pipeline.turn_detection` value.
+
+```json
+{
+  "start_of_speech": {"type": "manual"},
+  "end_of_speech": {"type": "manual"}
+}
+```
+
+AgentKit maps each boundary’s `mode` to the REST field `type`. The platform enables RTM automatically. Omit the v2 fields `advanced_features.enable_rtm` and `parameters.data_channel`. The client still sends `manualSOS` on press and `manualEOS` on release through the client toolkit over RTM. Send only the signal for each boundary configured as manual.
+
 ## Configure the greeting
 
 Use `agent.withGreeting("Hello {{name}}!", { on: "first_join", delayMs: 500 })` on a builder that declares the `name` variable. For fixed text, pass only the message. Omit the greeting to stay silent. This setting belongs to the agent and survives changes to the model provider.
 
-The default is `each_join` with no delay. Choose `first_join` for a single greeting. The delay accepts 0–5000 milliseconds. The December 17 schema specifies text playback only. Prerecorded audio remains an unconfirmed SDK extension.
+The default is `each_join` with no delay. Choose `first_join` for a single greeting. The delay accepts 0–5000 milliseconds. The greeting uses text playback only.
 
 ## Save and retrieve an agent
 
@@ -88,11 +107,10 @@ Saved configuration IDs and running session IDs are distinct. Never send a new s
 
 ```ts
 await client.secrets.create({ name: 'support', secrets: { openai: process.env.OPENAI_API_KEY! } });
-const config = new Agent({ client }).withLlm(new OpenAI({
+const config = new Agent({ client }).withInstructions('Help {{customer}} resolve their issue.').withLlm(new OpenAI({
   apiKey: secretRef('support', 'openai'),
   model: 'gpt-4o-mini',
   url: 'https://api.openai.com/v1/chat/completions',
-  systemMessages: [{ role: 'system', content: 'Help {{customer}} resolve their issue.' }],
 })).withVariable('customer', { type: 'str', required: true });
 const saved = await config.save({ name: 'Support' });
 ```
@@ -129,7 +147,7 @@ Names are not unique. `save()` without an ID creates another agent; persist the 
 | ASR/LLM/TTS vendors | Cascaded pipeline |
 | Provider credentials / secret references | Vendor-specific `credential.fields`; saved writes require references, ephemeral input permits inline values |
 | Provider without a key | Managed credential; omit URLs |
-| Vendor system messages | Joined instructions; other messages retained |
+| Agent instructions and vendor history | Separate top-level `instructions` and `messages` |
 | Greeting, modern turn boundaries, interruption | Structured greeting and turn detection |
 | Static/generated filler | Flattened trigger/content |
 | Supported avatars | Akool, LiveAvatar, Anam, SenseTime, Spatius, Generic |

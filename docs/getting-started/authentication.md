@@ -21,9 +21,8 @@ const client = new AgoraClient({
 
 const agent = new Agent({ client })
   .withStt(new DeepgramSTT({ model: 'nova-3', language: 'en-US' }))
-  .withLlm(new OpenAI({
+  .withInstructions('Be concise.').withLlm(new OpenAI({
     model: 'gpt-4o-mini',
-    systemMessages: [{ role: 'system', content: 'Be concise.' }],
   }))
   .withTts(new MiniMaxTTS({ model: 'speech_2_6_turbo', voiceId: 'English_captivating_female1' }));
 

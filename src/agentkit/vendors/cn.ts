@@ -650,7 +650,6 @@ type CNLlmCommonOptions = BaseLlmOptions & {
     url: string;
     model: string;
     maxHistory?: number;
-    systemMessages?: Record<string, unknown>[];
     failureMessage?: string;
     inputModalities?: string[];
     params?: Record<string, unknown>;
@@ -667,7 +666,7 @@ function cnLlmConfig(options: CNLlmCommonOptions, vendor: string): LlmConfig {
         },
         headers: options.headers,
         max_history: options.maxHistory,
-        system_messages: options.systemMessages,
+        messages: options.messages,
         failure_message: options.failureMessage,
         input_modalities: options.inputModalities ?? ["text"],
         output_modalities: options.outputModalities,

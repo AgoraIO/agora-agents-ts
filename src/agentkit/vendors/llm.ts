@@ -41,8 +41,6 @@ type OpenAICommonOptions = BaseLlmOptions & {
     topP?: number;
     /** Maximum tokens to generate */
     maxTokens?: number;
-    /** System messages for the LLM */
-    systemMessages?: Record<string, unknown>[];
     /** Failure message when LLM call fails */
     failureMessage?: string;
     /** Input modalities (defaults to ["text"]) */
@@ -100,7 +98,7 @@ export class OpenAI extends BaseLLM {
             temperature,
             topP,
             maxTokens,
-            systemMessages,
+            messages,
             failureMessage,
             inputModalities,
             params,
@@ -120,7 +118,7 @@ export class OpenAI extends BaseLLM {
             },
             headers,
             max_history: maxHistory,
-            system_messages: systemMessages,
+            messages,
             failure_message: failureMessage,
             input_modalities: inputModalities ?? ["text"],
             output_modalities: this.outputModalities,
@@ -157,8 +155,6 @@ export interface AzureOpenAIOptions extends BaseLlmOptions {
     topP?: number;
     /** Maximum tokens to generate */
     maxTokens?: number;
-    /** System messages for the LLM */
-    systemMessages?: Record<string, unknown>[];
     /** Failure message when LLM call fails */
     failureMessage?: string;
     /** Input modalities (defaults to ["text"]) */
@@ -208,7 +204,7 @@ export class AzureOpenAI extends BaseLLM {
             temperature,
             topP,
             maxTokens,
-            systemMessages,
+            messages,
             failureMessage,
             inputModalities,
             params,
@@ -233,7 +229,7 @@ export class AzureOpenAI extends BaseLLM {
             },
             headers,
             max_history: maxHistory,
-            system_messages: systemMessages,
+            messages,
             failure_message: failureMessage,
             input_modalities: inputModalities ?? ["text"],
             output_modalities: this.outputModalities,
@@ -263,8 +259,6 @@ export interface AnthropicOptions extends BaseLlmOptions {
     temperature?: number;
     /** Nucleus sampling (0.0–1.0) */
     topP?: number;
-    /** System messages for the LLM */
-    systemMessages?: Record<string, unknown>[];
     /** Failure message when LLM call fails */
     failureMessage?: string;
     /** Input modalities (defaults to ["text"]) */
@@ -311,7 +305,7 @@ export class Anthropic extends BaseLLM {
             maxTokens,
             temperature,
             topP,
-            systemMessages,
+            messages,
             failureMessage,
             inputModalities,
             params,
@@ -331,7 +325,7 @@ export class Anthropic extends BaseLLM {
             },
             headers,
             max_history: maxHistory,
-            system_messages: systemMessages,
+            messages,
             failure_message: failureMessage,
             input_modalities: inputModalities ?? ["text"],
             output_modalities: this.outputModalities,
@@ -363,8 +357,6 @@ export interface GeminiOptions extends BaseLlmOptions {
     topK?: number;
     /** Maximum output tokens to generate */
     maxOutputTokens?: number;
-    /** System messages for the LLM */
-    systemMessages?: Record<string, unknown>[];
     /** Failure message when LLM call fails */
     failureMessage?: string;
     /** Input modalities (defaults to ["text"]) */
@@ -409,7 +401,7 @@ export class Gemini extends BaseLLM {
             topP,
             topK,
             maxOutputTokens,
-            systemMessages,
+            messages,
             failureMessage,
             inputModalities,
             params,
@@ -432,7 +424,7 @@ export class Gemini extends BaseLLM {
             },
             headers,
             max_history: maxHistory,
-            system_messages: systemMessages,
+            messages,
             failure_message: failureMessage,
             input_modalities: inputModalities ?? ["text"],
             output_modalities: this.outputModalities,
@@ -453,7 +445,6 @@ type OpenAIStyleOptions = BaseLlmOptions & {
     temperature?: number;
     topP?: number;
     maxTokens?: number;
-    systemMessages?: Record<string, unknown>[];
     failureMessage?: string;
     inputModalities?: string[];
     params?: Record<string, unknown>;
@@ -473,7 +464,7 @@ function openAIStyleConfig(options: OpenAIStyleOptions, vendor?: string): LlmCon
         },
         headers: options.headers,
         max_history: options.maxHistory,
-        system_messages: options.systemMessages,
+        messages: options.messages,
         failure_message: options.failureMessage,
         input_modalities: options.inputModalities ?? ["text"],
         output_modalities: options.outputModalities,
@@ -572,7 +563,6 @@ export interface VertexAILLMOptions extends BaseLlmOptions {
     topP?: number;
     topK?: number;
     maxOutputTokens?: number;
-    systemMessages?: Record<string, unknown>[];
     failureMessage?: string;
     inputModalities?: string[];
     params?: Record<string, unknown>;
@@ -604,7 +594,7 @@ export class VertexAILLM extends BaseLLM {
             },
             headers: o.headers,
             max_history: o.maxHistory,
-            system_messages: o.systemMessages,
+            messages: o.messages,
             failure_message: o.failureMessage,
             input_modalities: o.inputModalities ?? ["text"],
             output_modalities: this.outputModalities,
@@ -632,7 +622,6 @@ export interface AmazonBedrockOptions extends BaseLlmOptions {
     temperature?: number;
     topP?: number;
     topK?: number;
-    systemMessages?: Record<string, unknown>[];
     failureMessage?: string;
     inputModalities?: string[];
     params?: Record<string, unknown>;
@@ -672,7 +661,7 @@ export class AmazonBedrock extends BaseLLM {
             },
             headers: o.headers,
             max_history: o.maxHistory,
-            system_messages: o.systemMessages,
+            messages: o.messages,
             failure_message: o.failureMessage,
             input_modalities: o.inputModalities ?? ["text"],
             output_modalities: this.outputModalities,
@@ -692,7 +681,6 @@ export interface DifyOptions extends BaseLlmOptions {
     user?: string;
     conversationId?: string;
     maxHistory?: number;
-    systemMessages?: Record<string, unknown>[];
     failureMessage?: string;
     inputModalities?: string[];
     params?: Record<string, unknown>;
@@ -720,7 +708,7 @@ export class Dify extends BaseLLM {
             },
             headers: o.headers,
             max_history: o.maxHistory,
-            system_messages: o.systemMessages,
+            messages: o.messages,
             failure_message: o.failureMessage,
             input_modalities: o.inputModalities ?? ["text"],
             output_modalities: this.outputModalities,

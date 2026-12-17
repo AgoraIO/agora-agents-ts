@@ -759,7 +759,6 @@ describe("Scenario 8 — MLLM mode", () => {
                 apiKey: "gemini-key",
                 model: "gemini-live-2.5-flash",
                 voice: "Aoede",
-                instructions: "Be helpful",
             }),
         );
 
@@ -771,7 +770,6 @@ describe("Scenario 8 — MLLM mode", () => {
         expect((properties.mllm as Record<string, unknown>)?.params).toMatchObject({
             model: "gemini-live-2.5-flash",
             voice: "Aoede",
-            instructions: "Be helpful",
         });
     });
 
@@ -1674,7 +1672,6 @@ describe("MLLM vendor coverage", () => {
                     url: "AZURE_URL",
                     messages: [{ role: "user", content: "can you please count to 3 after greeting。" }],
                     params: {
-                        instructions: "You are a Conversational AI Agent, developed by Agora.",
                         model: "gpt-realtime-2",
                         voice: "alloy",
                     },
@@ -1691,7 +1688,6 @@ describe("MLLM vendor coverage", () => {
             api_key: "APIKEY",
             messages: [{ role: "user", content: "can you please count to 3 after greeting。" }],
             params: {
-                instructions: "You are a Conversational AI Agent, developed by Agora.",
                 model: "gpt-realtime-2",
                 voice: "alloy",
             },
@@ -1703,7 +1699,6 @@ describe("MLLM vendor coverage", () => {
         const paramsWithUnsupportedField = {
             model: "params-model",
             voice: "params-voice",
-            instructions: "params-instructions",
             unsupported: true,
         };
         expect(
@@ -1713,10 +1708,9 @@ describe("MLLM vendor coverage", () => {
                 params: paramsWithUnsupportedField,
                 model: "option-model",
                 voice: "option-voice",
-                instructions: "option-instructions",
                 turnDetection: { mode: "server_vad" },
             }).toConfig().params,
-        ).toEqual({ model: "option-model", voice: "option-voice", instructions: "option-instructions" });
+        ).toEqual({ model: "option-model", voice: "option-voice" });
         expect(
             new AzureOpenAIRealtime({
                 apiKey: "key",
@@ -1950,14 +1944,15 @@ test("GPT Live keeps MCP on mllm and main parameters outside vendor params", () 
     const servers = [{ name: "lookup", endpoint: "https://tools.example/mcp", transport: "streamable_http" }];
     const silence = { timeout_ms: 15000, action: "think" as const, content: "Offer assistance" };
     const properties = new Agent({ client: TEST_AGENT_CLIENT })
-        .withMllm(new OpenAIGPTLive({ apiKey: "test", prompt: "Be brief", toolEnabled: true, mcpServers: servers }))
+        .withInstructions("Be brief")
+        .withMllm(new OpenAIGPTLive({ apiKey: "test", toolEnabled: true, mcpServers: servers }))
         .withTools()
         .withParameters({ silence_config: silence })
         .toProperties({ ...SESSION_OPTS });
     expect(properties.llm).toBeUndefined();
     expect(properties.advanced_features?.enable_tools).toBe(true);
     expect(properties.parameters?.silence_config).toEqual(silence);
-    expect(properties.mllm).toMatchObject({ enable: true, mcp_servers: servers, params: { prompt: "Be brief" } });
+    expect(properties.mllm).toMatchObject({ enable: true, mcp_servers: servers });
     expect(properties.mllm?.params).not.toHaveProperty("mcp_servers");
     expect(properties.mllm?.params).not.toHaveProperty("silence_config");
 });

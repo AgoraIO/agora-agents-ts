@@ -16,13 +16,11 @@ describe("GPT Live v3", () => {
     });
 
     test("preserves zero and false, explicit fields win, params are not mutated", () => {
-        const original = { model: "other", prompt: "other", output_idle_end_ms: 900 };
+        const original = { model: "other", output_idle_end_ms: 900 };
         const config = new OpenAIGPTLive({
             apiKey: "test",
             model: "caller-supplied-model",
             voice: "cedar",
-            instructions: "alias",
-            prompt: "Be brief",
             outputIdleEndMs: 0,
             inputIdleEndMs: 1500,
             outputSilencePeak: 0,
@@ -41,7 +39,6 @@ describe("GPT Live v3", () => {
         expect(config.params).toEqual({
             model: "caller-supplied-model",
             voice: "cedar",
-            prompt: "Be brief",
             alpha_selector: "custom=v4",
             output_idle_end_ms: 0,
             input_idle_end_ms: 1500,
@@ -56,7 +53,7 @@ describe("GPT Live v3", () => {
             headers: '{"X-Test":"yes"}',
             session_params: { context_management: { type: "compaction" } },
         });
-        expect(original).toEqual({ model: "other", prompt: "other", output_idle_end_ms: 900 });
+        expect(original).toEqual({ model: "other", output_idle_end_ms: 900 });
     });
     test.each([
         [{}, "wss://api.openai.com/v1/live/sessions"],
@@ -66,7 +63,7 @@ describe("GPT Live v3", () => {
     ])("resolves endpoints %#", (options, expected) => {
         expect(new OpenAIGPTLive({ apiKey: "test", ...options }).toConfig().url).toBe(expected);
     });
-    test.each(["model", "delegation", "audio", "instructions", "input"])("protects session %s", (key) => {
+    test.each(["model", "delegation", "audio", "instructions", "prompt", "input"])("protects session %s", (key) => {
         expect(() =>
             new OpenAIGPTLive({ apiKey: "test", params: { session_params: { [key]: {} } } }).toConfig(),
         ).toThrow("cannot override");
@@ -82,16 +79,15 @@ describe("GPT Live v3", () => {
             warn.mockRestore();
         }
     });
-    test("supports the instructions alias and opt-in pending fields", () => {
+    test("supports opt-in pending fields", () => {
         const config = new OpenAIGPTLive({
             apiKey: "test",
-            instructions: "Be brief",
             params: {
                 voice: { id: "voice_123" },
                 context_management: { type: "compaction" },
             },
         }).toConfig();
-        expect(config.params).toMatchObject({ prompt: "Be brief", voice: { id: "voice_123" } });
+        expect(config.params).toMatchObject({ voice: { id: "voice_123" } });
         expect(config.params).not.toHaveProperty("instructions");
     });
     test.each([
