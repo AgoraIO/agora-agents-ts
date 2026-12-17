@@ -570,7 +570,7 @@ AgentKit exposes the switches as booleans even though the generated REST schema 
 
 ## MLLM vendors
 
-All global and CN MLLM helpers share these tool options. This includes `OpenAIRealtime`, `FishAudioRealtime`, `SonioxOmnio`, `AzureOpenAIRealtime`, `GeminiLive`, `VertexAI`, `XaiGrok`, `OpenAIGPTLive`, and CN `QwenOmni`.
+All global and CN MLLM helpers share these tool options. This includes `OpenAIRealtime`, `FishAudioRealtime`, `SonioxOmnio`, `RimePrism`, `AzureOpenAIRealtime`, `GeminiLive`, `VertexAI`, `XaiGrok`, `OpenAIGPTLive`, and CN `QwenOmni`.
 
 | Option | Type | Required | Description |
 |---|---|---|---|
@@ -678,6 +678,47 @@ new SonioxOmnio(options: SonioxOmnioOptions)
 Other Soniox Omnio session fields, for example `timezone`, `recognition_context`, `max_duration_ms`, and `voice_isolation_enabled`, can be set through `params`. Soniox ignores fields it doesn't recognise, so check the spelling against the [Soniox Omnio configuration reference](https://docs.soniox.com/omnio/configuration).
 
 Omnio decides the end of each turn itself, so there is no `turnDetection` or `inputAudioTranscription` option, and `params.turn_detection` or `params.input_audio_transcription` throws. A missing, empty, or whitespace-only `apiKey` throws. An empty `messages` list with no `instructions` omits `mllm.messages`.
+
+### RimePrism
+
+Rime Prism is a speech-to-speech model. `toConfig()` returns `mllm.vendor: "rime"`. Rime Prism is served through Agora's preview endpoint: sessions route there with `agora-feature: avatar-actions`. See [Preview endpoint](../guides/preview-endpoint.md#rime-prism) for routing and the request body.
+
+Prism waits for the caller to finish speaking. Backchannels such as "mm-hm" don't cut its reply; an interruption such as "wait, stop" does.
+
+<!-- snippet: fragment -->
+```typescript
+new RimePrism(options: RimePrismOptions)
+```
+
+| Option | Type | Required | Description |
+|---|---|---|---|
+| `apiKey` | `string` | Yes | Rime API key (`mllm.api_key`) |
+| `url` | `string` | No | Defaults to `wss://prism.api.rime.ai/v1/realtime` (`RIME_PRISM_URL`) when omitted, empty, or whitespace-only; always sent |
+| `voice` | `string` | No | Output voice (`params.voice`). Defaults to `aurora` when neither `voice` nor `params.voice` is set; always sent |
+| `instructions` | `string` | No | Optional system prompt, sent as the first `mllm.messages` entry with role `system` |
+| `messages` | `Record<string, unknown>[]` | No | Conversation messages, sent after `instructions` |
+| `greetingMessage` | `string` | No | Agent greeting message |
+| `failureMessage` | `string` | No | Message played when the model call fails |
+| `turnDetection` | `MllmTurnDetectionConfig` | No | `mllm.turn_detection`. Defaults to `{ mode: "server_vad" }`. `mllm_direct_audio` needs `server_vad` |
+| `params` | `Record<string, unknown>` | No | Other Rime Prism session fields, merged into `mllm.params`; typed options win on conflict |
+| `tools` / `mcpServers` | | No | Shared MLLM tool options |
+
+A missing, empty, or whitespace-only `apiKey` throws. An empty `messages` list with no `instructions` omits `mllm.messages`.
+
+To send caller audio straight to Prism, set the session parameter `mllm_direct_audio`. This cuts the time from end of speech to first audio to about 0.35 to 0.5 seconds, against 0.75 to 1.4 seconds without it. It only applies with `turn_detection.mode` set to `server_vad`, mono audio, SAL off, and no SIP. It is fixed when the agent joins; an update cannot change it. The SDK never sets it for you.
+
+<!-- snippet: fragment -->
+```typescript
+const agent = new Agent({ client })
+    .withMllm(
+        new RimePrism({
+            apiKey: process.env.RIME_API_KEY!,
+            instructions: "You are a friendly voice assistant.",
+            greetingMessage: "Hi, I'm Emma. How can I help?",
+        }),
+    )
+    .withParameters({ mllm_direct_audio: true });
+```
 
 ### OpenAIGPTLive
 

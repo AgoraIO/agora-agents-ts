@@ -130,7 +130,7 @@ export type LlmToolServer = LlmToolServerType;
 
 /** MLLM configuration, including production vendors not present in the generated schema yet. */
 export type MllmConfig = Omit<Mllm, "vendor"> & {
-    vendor?: Mllm.Vendor | "openai_gpt_live" | "soniox" | "gemini_duplex";
+    vendor?: Mllm.Vendor | "openai_gpt_live" | "soniox" | "rime" | "gemini_duplex";
 };
 
 /** MLLM wire vendor name, including schema compatibility extensions. */
@@ -265,10 +265,19 @@ export type SpeakConfig = StartAgentsRequest.Properties.Parameters.Speak;
 
 /**
  * AgentKit session parameters input.
- * Allows providing `audio_scenario` through the AgentKit layer.
+ * Allows providing `audio_scenario` and `mllm_direct_audio` through the AgentKit layer.
  */
 export type SessionParamsInput = SessionParams & {
     audio_scenario?: ParametersAudioScenario;
+    /**
+     * Send caller audio straight to the MLLM vendor instead of through Agora's
+     * audio pipeline, which cuts the time from end of speech to first audio.
+     * Rime Prism reaches about 0.35 to 0.5 seconds this way, against 0.75 to
+     * 1.4 seconds without it. It only applies with `turn_detection.mode` set to
+     * `server_vad`, mono audio, SAL off, and no SIP. It is fixed when the agent
+     * joins; an update cannot change it. The SDK never sets it for you.
+     */
+    mllm_direct_audio?: boolean;
 };
 
 /** Silence configuration */

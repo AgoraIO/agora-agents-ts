@@ -25,12 +25,14 @@ import {
     GeminiLiveDuplex,
     GeminiLiveDuplexModels,
     OpenAIRealtime,
+    RIME_PRISM_URL,
+    RimePrism,
     SONIOX_OMNIO_URL,
     SonioxOmnio,
     SonioxOmnioModels,
 } from "../../../src/agentkit/vendors/mllm.js";
 import { DeepgramSTT, FishAudioSTT, GeminiSTTModels } from "../../../src/agentkit/vendors/stt.js";
-import { FishAudioTTS, GoogleTTS, MiniMaxTTS } from "../../../src/agentkit/vendors/tts.js";
+import { FishAudioTTS, GoogleTTS, MiniMaxTTS, RimeTTS } from "../../../src/agentkit/vendors/tts.js";
 import type * as Agora from "../../../src/api/index.js";
 import { Area } from "../../../src/core/domain/index.js";
 
@@ -798,6 +800,231 @@ describe("Soniox Omnio preview", () => {
     });
 
     test("debug redaction hides the Soniox API key", () => {
+        const redacted = redactSecrets({ properties: { mllm: defaultMllm } }) as {
+            properties: { mllm: Record<string, unknown> };
+        };
+        expect(redacted.properties.mllm.api_key).toBe(REDACTED);
+        expect(JSON.stringify(redacted)).not.toContain(apiKey);
+    });
+});
+
+describe("Rime Prism preview", () => {
+    const url = "wss://prism.api.rime.ai/v1/realtime";
+    const apiKey = "rime-test-key";
+    const systemPrompt = "You are a helpful voice assistant.";
+    const greeting = "Hi, I'm Emma. How can I help?";
+    const defaultMllm = {
+        vendor: "rime",
+        url,
+        api_key: apiKey,
+        greeting_message: greeting,
+        messages: [{ role: "system", content: systemPrompt }],
+        params: { voice: "aurora" },
+        turn_detection: { mode: "server_vad" },
+    };
+
+    function fetchForSession() {
+        return vi
+            .fn<typeof fetch>()
+            .mockImplementation(
+                async () => new Response(JSON.stringify({ agent_id: "agent-1", data: { list: [] } }), { status: 200 }),
+            );
+    }
+
+    test("exposes the Rime Prism constants", () => {
+        expect(RIME_PRISM_URL).toBe(url);
+        expect(PreviewFeatures.RimePrism).toBe("avatar-actions");
+    });
+
+    test("RimePrism with only an API key sends the exact default body", () => {
+        expect(new RimePrism({ apiKey }).toConfig()).toEqual({
+            vendor: "rime",
+            url,
+            api_key: apiKey,
+            params: { voice: "aurora" },
+            turn_detection: { mode: "server_vad" },
+        });
+    });
+
+    test("RimePrism defaults produce the reference body", () => {
+        const config = new RimePrism({ apiKey, instructions: systemPrompt, greetingMessage: greeting }).toConfig();
+        expect(config).toEqual(defaultMllm);
+        expect(config).not.toHaveProperty("enable");
+    });
+
+    test("RimePrism maps every option", () => {
+        const tool = {
+            name: "lookup_order",
+            description: "Look up an order",
+            parameters: { type: "object", properties: {} },
+            execution: { type: "http", url: "https://tools.example/lookup" },
+        } as never;
+        const mcpServer = { name: "orders", endpoint: "https://mcp.example/mcp" } as never;
+        const config = new RimePrism({
+            apiKey,
+            url: "wss://custom.example/prism",
+            voice: "luna",
+            instructions: systemPrompt,
+            messages: [{ role: "user", content: "hello" }],
+            greetingMessage: greeting,
+            failureMessage: "Sorry, something went wrong.",
+            turnDetection: { mode: "semantic_vad" },
+            params: { extra: 1, voice: "ignored" },
+            tools: [tool],
+            mcpServers: [mcpServer],
+        }).toConfig();
+        expect(config).toEqual({
+            vendor: "rime",
+            url: "wss://custom.example/prism",
+            api_key: apiKey,
+            greeting_message: greeting,
+            failure_message: "Sorry, something went wrong.",
+            messages: [
+                { role: "system", content: systemPrompt },
+                { role: "user", content: "hello" },
+            ],
+            params: { extra: 1, voice: "luna" },
+            turn_detection: { mode: "semantic_vad" },
+            tools: [tool],
+            mcp_servers: [{ ...(mcpServer as object), transport: "streamable_http" }],
+        });
+    });
+
+    test("RimePrism requires apiKey", () => {
+        expect(() => new RimePrism({} as never)).toThrow("RimePrism requires apiKey");
+        expect(() => new RimePrism({ apiKey: "" })).toThrow("RimePrism requires apiKey");
+        expect(() => new RimePrism({ apiKey: "   " })).toThrow("RimePrism requires apiKey");
+    });
+
+    test.each(["", "   "])("RimePrism uses the defaults for voice and url %j", (value) => {
+        expect(new RimePrism({ apiKey, voice: value, url: value }).toConfig()).toMatchObject({
+            url,
+            params: { voice: "aurora" },
+        });
+    });
+
+    test("RimePrism puts instructions before messages and omits an empty list", () => {
+        const config = new RimePrism({
+            apiKey,
+            instructions: "first",
+            messages: [{ role: "user", content: "second" }],
+        }).toConfig();
+        expect(config.messages).toEqual([
+            { role: "system", content: "first" },
+            { role: "user", content: "second" },
+        ]);
+        expect(new RimePrism({ apiKey, messages: [] }).toConfig()).not.toHaveProperty("messages");
+    });
+
+    test("RimePrism typed voice wins over params.voice, which wins over the default", () => {
+        const config = new RimePrism({ apiKey, voice: "luna", params: { voice: "other", extra: true } }).toConfig();
+        expect(config.params).toEqual({ extra: true, voice: "luna" });
+        expect(new RimePrism({ apiKey, params: { voice: "other" } }).toConfig().params).toEqual({ voice: "other" });
+        expect(new RimePrism({ apiKey, params: { voice: "  " } }).toConfig().params).toEqual({ voice: "aurora" });
+        expect(new RimePrism({ apiKey, voice: "  ", params: { voice: "x" } }).toConfig().params).toEqual({
+            voice: "x",
+        });
+    });
+
+    test("RimePrism sessions use the avatar-actions gate and send enable_mllm, not mllm.enable", async () => {
+        const fetchMock = fetchForSession();
+        const client = createClient(fetchMock);
+        const session = new Agent({ client })
+            .withMllm(new RimePrism({ apiKey, instructions: systemPrompt, greetingMessage: greeting }))
+            .withAdvancedFeatures({ enable_rtm: true })
+            .withParameters({ data_channel: "rtm", mllm_direct_audio: true })
+            .createSession(sessionOptions());
+
+        const agentId = await session.start();
+        await session.say("hello");
+        await session.interrupt();
+        await session.getHistory();
+        await session.raw.get({ appid: client.appId, agentId }, { headers: { "Agora-Feature": "caller-value" } });
+        await session.stop();
+
+        expect(fetchMock).toHaveBeenCalledTimes(6);
+        for (const [requestUrl, init] of fetchMock.mock.calls) {
+            expect(String(requestUrl).startsWith(`${PREVIEW_API_BASE_URL}/`)).toBe(true);
+            expect(new Headers(init?.headers).get("agora-feature")).toBe("avatar-actions");
+        }
+        const [joinUrl, joinInit] = fetchMock.mock.calls[0] ?? [];
+        expect(String(joinUrl)).toBe(`${PREVIEW_API_BASE_URL}/v2/projects/${client.appId}/join`);
+        const { properties } = JSON.parse(String(joinInit?.body));
+        expect(properties.mllm).toEqual(defaultMllm);
+        expect(properties.mllm).not.toHaveProperty("enable");
+        expect(properties.advanced_features).toEqual({ enable_rtm: true, enable_mllm: true });
+        expect(properties.parameters.mllm_direct_audio).toBe(true);
+        expect(properties.parameters.data_channel).toBe("rtm");
+    });
+
+    test("mllm_direct_audio is sent only when set", async () => {
+        const fetchMock = fetchForSession();
+        await new Agent({ client: createClient(fetchMock) })
+            .withMllm(new RimePrism({ apiKey }))
+            .createSession(sessionOptions())
+            .start();
+        const { properties } = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+        expect(properties.parameters ?? {}).not.toHaveProperty("mllm_direct_audio");
+    });
+
+    test("the parameters constructor option reaches the start body", async () => {
+        const fetchMock = fetchForSession();
+        await new Agent({ client: createClient(fetchMock), parameters: { mllm_direct_audio: true } })
+            .withMllm(new RimePrism({ apiKey }))
+            .createSession(sessionOptions())
+            .start();
+        const { properties } = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+        expect(properties.parameters.mllm_direct_audio).toBe(true);
+    });
+
+    test("routes a hand-written Rime MLLM config", async () => {
+        const raw = defaultMllm as unknown as MllmConfig;
+        class RawMllm extends BaseMLLM {
+            toConfig(): MllmConfig {
+                return raw;
+            }
+        }
+
+        const fetchMock = fetchForSession();
+        const client = createClient(fetchMock);
+        await new Agent({ client }).withMllm(new RawMllm()).createSession(sessionOptions()).start();
+
+        const [requestUrl, init] = fetchMock.mock.calls[0] ?? [];
+        expect(String(requestUrl)).toBe(`${PREVIEW_API_BASE_URL}/v2/projects/${client.appId}/join`);
+        expect(new Headers(init?.headers).get("agora-feature")).toBe("avatar-actions");
+    });
+
+    test.each<unknown>([
+        { vendor: "rime" },
+        { vendor: "rime", params: {} },
+        { vendor: "rime", params: { voice: "x" } },
+    ])("routes raw Rime config %j to preview", (mllm) => {
+        expect(requiredPreviewFeatures({ mllm } as Agora.StartAgentsRequest.Properties)).toEqual([
+            PreviewFeatures.RimePrism,
+        ]);
+    });
+
+    test("a tts.vendor rime config does not route to preview", () => {
+        const tts = { vendor: "rime", params: { api_key: "k", speaker: "s", modelId: "mist" } };
+        expect(requiredPreviewFeatures({ tts } as unknown as Agora.StartAgentsRequest.Properties)).toEqual([]);
+    });
+
+    test("a session with RimeTTS stays on the production endpoint", async () => {
+        const fetchMock = fetchForSession();
+        const client = createClient(fetchMock);
+        await new Agent({ client })
+            .withStt(new DeepgramSTT({ apiKey: "test" }))
+            .withLlm(new OpenAI({ model: "gpt-5-mini" }))
+            .withTts(new RimeTTS({ key: "rime-key", speaker: "speaker", modelId: "mist" }))
+            .createSession(sessionOptions())
+            .start();
+
+        const [requestUrl, init] = fetchMock.mock.calls[0] ?? [];
+        expect(String(requestUrl).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
+        expect(new Headers(init?.headers).get("agora-feature")).toBeNull();
+    });
+
+    test("debug redaction hides the Rime API key", () => {
         const redacted = redactSecrets({ properties: { mllm: defaultMllm } }) as {
             properties: { mllm: Record<string, unknown> };
         };
