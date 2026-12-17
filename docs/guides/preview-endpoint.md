@@ -1,7 +1,7 @@
 ---
 sidebar_position: 10
 title: Preview Endpoint
-description: Preview routing for Rime Prism, Soniox Omnio, Fish Audio Realtime-1 Mini, Gemini Live, and Gemini ASR.
+description: Preview routing for Gradium two-voice TTS, Rime Prism, Soniox Omnio, Fish Audio Realtime-1 Mini, Gemini Live, and Gemini ASR.
 ---
 
 # Preview Endpoint
@@ -11,7 +11,7 @@ The [Gemini Live preview models](#gemini-live-preview-models) are the exception.
 Existing integrations require no routing changes: `AgentSession` sends them through the client's configured
 regional endpoint without a preview feature header.
 
-The preview endpoint also serves [Gemini ASR preview models](#gemini-asr-preview-models), [Fish Audio Realtime-1 Mini](#fish-audio-realtime-1-mini), [Soniox Omnio](#soniox-omnio), and [Rime Prism](#rime-prism).
+The preview endpoint also serves [Gemini ASR preview models](#gemini-asr-preview-models), [Fish Audio Realtime-1 Mini](#fish-audio-realtime-1-mini), [Soniox Omnio](#soniox-omnio), [Rime Prism](#rime-prism), and [Gradium two-voice TTS](#gradium-two-voice-tts).
 
 ```typescript
 import { Agent, GeminiLive, GeminiLiveModels } from "agora-agents";
@@ -392,6 +392,68 @@ The session sends `POST https://us-west-1-preview.ai.agora.io/api/conversational
 ```
 
 Use `session.stop()` to stop the agent through its preview route. If you have only the agent ID, select `PreviewFeatures.RimePrism` in `createPreviewRoute`, as shown for Fish above.
+
+## Gradium two-voice TTS
+
+`GradiumTTS` can speak with two voices in one reply. Pass `speakers`, a list of `{ name, voiceId }`, and tell the LLM to write the speaker name in braces before each speaker's words: `{Harper} Hi! {Nolan} Hello.` A tag sets the voice until the next tag, and each reply starts with the first speaker. The list is sent in order as `tts.params.speakers`.
+
+Speakers must be a non-empty list. Each `name` and `voiceId` must be non-blank, names must be unique (case-sensitive), and names must not contain `{` or `}`. Setting both `voiceId` and `speakers` throws. Typed `speakers` win over `additionalParams.speakers`.
+
+`AgentSession` selects the preview endpoint with `agora-feature: avatar-actions` (`PreviewFeatures.GradiumSpeakers`) whenever the resolved request has `tts.vendor` set to `gradium` and a non-empty `tts.params.speakers` list. This applies to hand-written TTS configurations as well. Single-voice Gradium (no `speakers`) stays on the production endpoint with no feature header.
+
+<!-- snippet: fragment -->
+
+```typescript
+import { Agent, DeepgramSTT, GradiumTTS, OpenAI } from "agora-agents";
+
+const session = new Agent({ client })
+    .withStt(new DeepgramSTT({ apiKey: process.env.DEEPGRAM_API_KEY! }))
+    .withLlm(
+        new OpenAI({
+            apiKey: process.env.OPENAI_API_KEY!,
+            url: "https://api.openai.com/v1/chat/completions",
+            model: "gpt-5-mini",
+            systemMessages: [
+                {
+                    role: "system",
+                    content:
+                        "You are two podcast hosts, Harper and Nolan. Before each host's words, write the host's name in braces, for example: {Harper} Welcome back! {Nolan} Great to be here.",
+                },
+            ],
+        }),
+    )
+    .withTts(
+        new GradiumTTS({
+            apiKey: process.env.GRADIUM_API_KEY!,
+            speakers: [
+                { name: "Harper", voiceId: "<harper-voice-id>" },
+                { name: "Nolan", voiceId: "<nolan-voice-id>" },
+            ],
+        }),
+    )
+    .createSession({ channel: "demo", agentUid: "1", remoteUids: ["100"] });
+
+const agentId = await session.start();
+```
+
+The session sends `POST https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent/v2/projects/{appId}/join` with `agora-feature: avatar-actions` and this `tts`:
+
+```json
+{
+  "tts": {
+    "vendor": "gradium",
+    "params": {
+      "api_key": "<gradium-api-key>",
+      "speakers": [
+        { "name": "Harper", "voice_id": "<harper-voice-id>" },
+        { "name": "Nolan", "voice_id": "<nolan-voice-id>" }
+      ]
+    }
+  }
+}
+```
+
+Use `session.stop()` to stop the agent through its preview route. If you have only the agent ID, select `PreviewFeatures.GradiumSpeakers` in `createPreviewRoute`, as shown for Fish above.
 
 ## Base URL
 

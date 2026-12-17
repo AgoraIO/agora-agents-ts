@@ -61,6 +61,8 @@ const llm = new OpenAI({
 | `SonioxTTS` | Soniox (global) | Configurable; only `apiKey` is required |
 | `SpekoTTS` | Speko (global) | Required output rate in Hz, for example `24000` |
 
+`GradiumTTS` also supports two voices through `speakers`; those sessions use the [preview endpoint](../guides/preview-endpoint.md#gradium-two-voice-tts).
+
 AgentKit exposes generic synthesis through `GenericTTS`. The current implementation accepts HTTP(S) endpoints and emits the generated `generic_http` wire vendor. WebSocket endpoints are not yet supported.
 
 <!-- snippet: executable -->

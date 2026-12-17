@@ -402,7 +402,7 @@ The following vendors share a similar pattern. See `src/agentkit/vendors/tts.ts`
 | `GoogleTTS` | `key`, `voiceName`, `languageCode?`, `sampleRate?` |
 | `AmazonTTS` | `accessKey`, `secretKey`, `region`, `voiceId`, `engine` |
 | `DeepgramTTS` | `apiKey`, `model`, `baseUrl?`, `sampleRate?`, `additionalParams?` |
-| `GradiumTTS` | `apiKey`, `url?`, `modelName?`, `voiceId?`, `sampleRate?`, `additionalParams?` |
+| `GradiumTTS` | `apiKey`, `url?`, `modelName?`, `voiceId?`, `speakers?: GradiumSpeaker[]`, `sampleRate?`, `additionalParams?` |
 | `MistralTTS` | `apiKey`, `model?`, `voice?`, `additionalParams?` |
 | `TypecastTTS` | `apiKey`, `voiceId`, `model`, `additionalParams?`, `skipPatterns?` |
 | `GenericTTS` | `url`, `headers?`, `apiKey?`, `model?`, `voice?`, `speed?`, `sampleRate?`, `responseFormat?`, `instruction?`, `additionalParams?`, `skipPatterns?` |
@@ -413,6 +413,20 @@ The following vendors share a similar pattern. See `src/agentkit/vendors/tts.ts`
 | `XAiTTS` | `apiKey`, `language`, `voiceId?`, `sampleRate?`, `additionalParams?` |
 
 `FishAudioTTS` supports `credentialMode: CredentialMode.Managed` without a key and `CredentialMode.Byok` with a key. Omitting the mode retains BYOK behavior. An explicit mode is serialized as top-level `tts.credential_mode`; an empty or omitted API key is excluded from `tts.params`. `referenceId` and `backend` remain required in both modes.
+
+`GradiumTTS` speaks with two voices when you pass `speakers`, a list of `GradiumSpeaker` (`{ name: string; voiceId: string }`), sent in order as `tts.params.speakers` (`[{ name, voice_id }]`). The LLM writes the speaker name in braces before each speaker's words, such as `{Harper} Hi! {Nolan} Hello.`; a tag sets the voice until the next tag, and each reply starts with the first speaker. Speakers must be non-empty, with non-blank names and voice IDs; names must be unique (case-sensitive) and must not contain `{` or `}`. Combining `voiceId` with `speakers` throws. Sessions with speakers route to the preview endpoint; single-voice Gradium stays on production. See [Preview endpoint](../guides/preview-endpoint.md#gradium-two-voice-tts) for a full example.
+
+<!-- snippet: fragment -->
+```typescript
+const tts = new GradiumTTS({
+    apiKey: process.env.GRADIUM_API_KEY!,
+    speakers: [
+        { name: "Harper", voiceId: "<harper-voice-id>" },
+        { name: "Nolan", voiceId: "<nolan-voice-id>" },
+    ],
+});
+// LLM system prompt: "Write {Harper} or {Nolan} before each speaker's words."
+```
 
 `SarvamTTS.additionalParams` is flattened into `tts.params`; it is not sent as a nested `additional_params` field. Explicit Sarvam options override conflicting keys from `additionalParams`.
 
