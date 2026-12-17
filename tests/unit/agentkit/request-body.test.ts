@@ -189,17 +189,15 @@ describe("Session parameters defaults", () => {
     });
 
     test("withParameters serializes speak.batch=false", () => {
-        const silenceConfig = { timeout_ms: 15_000, action: "think" as const };
         const properties = new Agent({ client: TEST_AGENT_CLIENT })
             .withStt(STUB_STT)
             .withLlm(STUB_LLM)
             .withTts(STUB_TTS)
-            .withParameters({ silence_config: silenceConfig, speak: { batch: false } })
+            .withParameters({ speak: { batch: false } })
             .toProperties({ ...SESSION_OPTS });
 
         expect(properties.parameters).toMatchObject({
             speak: { batch: false },
-            silence_config: silenceConfig,
         });
     });
 });
@@ -1942,16 +1940,13 @@ describe("Preset coverage matrix", () => {
 
 test("GPT Live keeps MCP on mllm and main parameters outside vendor params", () => {
     const servers = [{ name: "lookup", endpoint: "https://tools.example/mcp", transport: "streamable_http" }];
-    const silence = { timeout_ms: 15000, action: "think" as const, content: "Offer assistance" };
     const properties = new Agent({ client: TEST_AGENT_CLIENT })
         .withInstructions("Be brief")
         .withMllm(new OpenAIGPTLive({ apiKey: "test", toolEnabled: true, mcpServers: servers }))
         .withTools()
-        .withParameters({ silence_config: silence })
         .toProperties({ ...SESSION_OPTS });
     expect(properties.llm).toBeUndefined();
     expect(properties.advanced_features?.enable_tools).toBe(true);
-    expect(properties.parameters?.silence_config).toEqual(silence);
     expect(properties.mllm).toMatchObject({ enable: true, mcp_servers: servers });
     expect(properties.mllm?.params).not.toHaveProperty("mcp_servers");
     expect(properties.mllm?.params).not.toHaveProperty("silence_config");

@@ -44,7 +44,7 @@ new Agent<TTSSampleRate extends number = number, TArea extends AgoraArea = Agora
 | `sal` | `SalConfig` | `undefined` | Selective Attention Locking configuration |
 | `avatar` | `AvatarConfig` | `undefined` | Avatar configuration |
 | `advancedFeatures` | `AdvancedFeatures` | `undefined` | Enable MLLM mode, AI-VAD, etc. |
-| `parameters` | `SessionParamsInput` | `undefined` | Session parameters (silence config, farewell config, data channel, etc.) |
+| `parameters` | `SessionParamsInput` | `undefined` | Session parameters (farewell config, data channel, etc.) |
 | `geofence` | `GeofenceConfig` | `undefined` | Regional access restriction |
 | `labels` | `Labels` | `undefined` | Custom key-value labels (returned in callbacks) |
 | `rtc` | `RtcConfig` | `undefined` | RTC media encryption |
@@ -82,6 +82,10 @@ Set the MLLM vendor for multimodal mode. Pass a global vendor (`OpenAIRealtime`,
 
 Set the avatar vendor. The `this` constraint enforces that the Agent's TTS sample rate matches the avatar's required rate at compile time. Accepts `LiveAvatarAvatar`, `HeyGenAvatar`, `AkoolAvatar`, `AnamAvatar`, `GenericAvatar`, `Tavus`, `Protoface`, `LemonSlice`, `SensetimeAvatar`, `SpatiusAvatar`, and other exported avatar classes. Requires the cascading ASR + LLM + TTS pipeline; avatars are not supported with MLLM.
 
+### `withSilence(config: SilenceConfig)`
+
+Return a new agent that prompts the participant after 0–60,000 ms of silence. Use `speak` for fixed text or `think` for an instruction to the model.
+
 ### `withTurnDetection(config: TurnDetectionConfig): Agent<TTSSampleRate, TArea>`
 
 Configure cascading-flow turn detection. Use `language` for the Agora interaction language, `startOfSpeech` and `endOfSpeech` for SOS/EOS detection, the nested `interruption` field for interruption behavior, and MLLM vendor `turnDetection` for MLLM turn detection.
@@ -114,7 +118,7 @@ Enable or disable MCP and inline REST tool invocation by setting `advanced_featu
 
 ### `withParameters(parameters: SessionParamsInput): Agent<TTSSampleRate, TArea>`
 
-Set session parameters (silence config, farewell config, data channel, etc.). The generated `speak.batch` setting is configured directly here; pass `false` to skip sentence segmentation for speak requests.
+Set session parameters (farewell config, data channel, etc.). The generated `speak.batch` setting is configured directly here; pass `false` to skip sentence segmentation for speak requests.
 
 <!-- snippet: fragment -->
 ```typescript

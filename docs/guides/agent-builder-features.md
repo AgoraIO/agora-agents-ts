@@ -18,7 +18,8 @@ Every example assumes an `AgoraClient` is created first and passed to `new Agent
 | `advancedFeatures` | `withAdvancedFeatures(features)` | Enable MLLM, RTM, SAL, tools |
 | `tools` | `withTools(enabled)` | Enable MCP and inline REST tool invocation |
 | `llm.tools` | LLM vendor `tools` option | Define inline synchronous REST function-calling tools |
-| `parameters` | `withParameters(params)` | Silence config, farewell config, data channel |
+| `pipeline.silence_config` | `withSilence` | Prompt the participant after silence |
+| `parameters` | `withParameters(params)` | Farewell config, data channel |
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
 | `maxHistory` | LLM vendor option | Maximum recent messages in context, excluding agent instructions |
 | `geofence` | `withGeofence(config)` | Restrict backend server regions |
@@ -107,12 +108,12 @@ const agent = new Agent({ client })
   .withLlm(/* ... */)
   .withTts(/* ... */)
   .withStt(/* ... */)
+  .withSilence({
+    timeoutMs: 10000,
+    action: 'speak',
+    content: 'I\'m still here. Take your time.',
+  })
   .withParameters({
-    silence_config: {
-      timeout_ms: 10000,
-      action: 'speak',
-      content: 'I\'m still here. Take your time.',
-    },
     farewell_config: {
       graceful_enabled: true,
       graceful_timeout_seconds: 10,
@@ -349,8 +350,8 @@ const agent = new Agent({ client })
   .withTts(new ElevenLabsTTS({ key: 'your-key', modelId: 'eleven_flash_v2_5', voiceId: 'your-voice-id', baseUrl: 'wss://api.elevenlabs.io/v1', sampleRate: 24000 }))
   .withStt(new DeepgramSTT({ apiKey: 'your-key', model: 'nova-2', language: 'en-US' }))
   .withAdvancedFeatures({ enable_rtm: true })
+  .withSilence({ timeoutMs: 8000, action: 'speak', content: 'I\'m listening.' })
   .withParameters({
-    silence_config: { timeout_ms: 8000, action: 'speak', content: 'I\'m listening.' },
     farewell_config: { graceful_enabled: true, graceful_timeout_seconds: 5 },
   })
   .withGeofence({ area: 'NORTH_AMERICA' })

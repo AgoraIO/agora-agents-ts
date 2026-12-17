@@ -26,8 +26,7 @@ export const AudioScenario: typeof StartAgentsRequestNS.Properties.Parameters.Au
     StartAgentsRequestNS.Properties.Parameters.AudioScenario;
 
 /** Silence action when timeout elapses: `"speak"` | `"think"` (avoids shadowing SilenceAction type) */
-export const SilenceActionValues: typeof StartAgentsRequestNS.Properties.Parameters.SilenceConfig.Action =
-    StartAgentsRequestNS.Properties.Parameters.SilenceConfig.Action;
+export const SilenceActionValues = { Speak: "speak", Think: "think" } as const;
 
 /** SAL mode: `"locking"` | `"recognition"` (avoids shadowing SalMode type) */
 export const SalModeValues: typeof StartAgentsRequestNS.Properties.Sal.SalMode =

@@ -184,7 +184,7 @@ export type SalMode = StartAgentsRequest.Properties.Sal.SalMode;
 export type AdvancedFeatures = StartAgentsRequest.Properties.AdvancedFeatures;
 
 /** Session parameters configuration */
-export type SessionParams = StartAgentsRequest.Properties.Parameters;
+export type SessionParams = Omit<StartAgentsRequest.Properties.Parameters, "silence_config">;
 
 /** RTC audio scenario for the session parameters object. */
 export type ParametersAudioScenario = StartAgentsRequest.Properties.Parameters.AudioScenario;
@@ -201,10 +201,14 @@ export type SessionParamsInput = SessionParams & {
 };
 
 /** Silence configuration */
-export type SilenceConfig = StartAgentsRequest.Properties.Parameters.SilenceConfig;
+export interface SilenceConfig {
+    timeoutMs: number;
+    action: SilenceAction;
+    content: string;
+}
 
 /** Silence action */
-export type SilenceAction = StartAgentsRequest.Properties.Parameters.SilenceConfig.Action;
+export type SilenceAction = "speak" | "think";
 
 /** Farewell configuration */
 export type FarewellConfig = StartAgentsRequest.Properties.Parameters.FarewellConfig;

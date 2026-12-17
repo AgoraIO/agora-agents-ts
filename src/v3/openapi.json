@@ -8615,6 +8615,8 @@
                         "title": "Enabled"
                     },
                     "timeout_ms": {
+                        "minimum": 0,
+                        "maximum": 60000,
                         "type": "integer",
                         "title": "Timeout Ms"
                     },
@@ -12092,6 +12094,8 @@
                     },
                     "timeout_ms": {
                         "title": "Timeout Ms",
+                        "minimum": 0,
+                        "maximum": 60000,
                         "type": "integer"
                     },
                     "action": {
@@ -12126,6 +12130,8 @@
                     "timeout_ms": {
                         "anyOf": [
                             {
+                                "minimum": 0,
+                                "maximum": 60000,
                                 "type": "integer"
                             },
                             {

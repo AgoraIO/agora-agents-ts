@@ -59,6 +59,7 @@ type Config = AgentOptions & {
     greetingOptions?: import("./types.js").GreetingOptions;
     llm?: LlmConfig;
     tts?: TtsConfig;
+    silence?: import("./types.js").SilenceConfig;
     stt?: SttConfig;
     mllm?: MllmConfig;
 };
@@ -356,7 +357,7 @@ export function buildV3Agent(
     const errors: string[] = [];
     for (const key of ["sal", "advancedFeatures", "geofence", "labels", "rtc", "pipelineId"] as const)
         if (config[key] !== undefined) errors.push(key);
-    if (config.parameters) leftovers(config.parameters, ["silence_config"], "parameters", errors);
+    if (config.parameters) leftovers(config.parameters, [], "parameters", errors);
     if (config.mllm !== undefined)
         throw new UnsupportedFieldError(["mllm (not available for saved or ephemeral preview sessions)"]);
     const pipeline: Map = { mode: "cascaded" };
@@ -393,8 +394,9 @@ export function buildV3Agent(
     }
     const td = config.turnDetection;
     if (td) pipeline.turn_detection = turns(td, errors);
-    if (config.parameters?.silence_config) {
-        pipeline.silence_config = { enabled: true, ...config.parameters.silence_config };
+    if (config.silence) {
+        const { timeoutMs, action, content } = config.silence;
+        pipeline.silence_config = { enabled: true, timeout_ms: timeoutMs, action, content };
     }
     if (config.fillerWords) {
         const f = config.fillerWords;

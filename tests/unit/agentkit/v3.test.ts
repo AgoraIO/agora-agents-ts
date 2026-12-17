@@ -303,7 +303,7 @@ describe("v3 preview", () => {
                     trigger: { mode: "fixed_time", fixed_time_config: { response_wait_ms: 500 } },
                     content: { mode: "generated", generated_config: { prompt: "Wait" } },
                 },
-                parameters: { silence_config: { action: "speak", content: "There?", timeout_ms: 1000 } },
+                silence: { action: "speak", content: "There?", timeoutMs: 1000 },
             },
             {},
             "Test",
@@ -561,10 +561,23 @@ describe("v3 preview", () => {
         expect(() => base.withGreeting("Hi", { delayMs: 5001 })).toThrow();
         expect(() => base.withGreeting("Hi", { on: "single_first" as never })).toThrow();
     });
+    it("omits silence by default and rejects unsupported timeouts and legacy parameters", () => {
+        const { client } = setup();
+        const base = new Agent({ client });
+        for (const timeoutMs of [-1, 60001, 0.5]) {
+            const agent = base.withSilence({ timeoutMs, action: "speak", content: "Hello?" });
+            expect(() => buildV3Agent(agent.config, {}, "A")).toThrow(/timeout_ms/);
+        }
+        expect(base.config.silence).toBeUndefined();
+        expect(buildV3Agent(base.config, {}, "A").pipeline?.silence_config).toBeUndefined();
+        const parameters = { silence_config: { timeout_ms: 1234 } } as never;
+        expect(() => buildV3Agent({ client, parameters }, {}, "A")).toThrow(/parameters.silence_config/);
+    });
     it("maps manual speech boundaries without RTM flags and keeps instructions on the agent", async () => {
         const { client, fetch } = setup([response(saved(), 201)]);
         const agent = new Agent({ client })
             .withInstructions("Old")
+            .withSilence({ timeoutMs: 0, action: "think", content: "Help" })
             .withTurnDetection({
                 startOfSpeech: { type: "manual" },
                 endOfSpeech: { type: "manual" },
@@ -574,6 +587,12 @@ describe("v3 preview", () => {
         await agent.save({ name: "Manual" });
         const request = body(fetch);
         expect(request.instructions).toBe("");
+        expect(request.pipeline.silence_config).toEqual({
+            enabled: true,
+            timeout_ms: 0,
+            action: "think",
+            content: "Help",
+        });
         expect(request.pipeline?.turn_detection).toEqual({
             start_of_speech: { type: "manual" },
             end_of_speech: { type: "manual" },
@@ -828,6 +847,7 @@ describe("configuration lifecycle", () => {
         ]);
         const config = new Agent({ client })
             .withInstructions("Help")
+            .withSilence({ timeoutMs: 60000, action: "speak", content: "Hello?" })
             .withTurnDetection({ interruption: { mode: "keywords", keywords: ["stop", "wait"] } })
             .withMessages([{ role: "user", content: "Hello" }])
             .withLlm(
@@ -849,6 +869,12 @@ describe("configuration lifecycle", () => {
             interruption: { mode: "keywords", keywords: ["stop", "wait"] },
         });
         expect(body(fetch).agent).not.toHaveProperty("interruption");
+        expect(body(fetch).agent.pipeline.silence_config).toEqual({
+            enabled: true,
+            timeout_ms: 60000,
+            action: "speak",
+            content: "Hello?",
+        });
         expect(body(fetch).agent).not.toHaveProperty("agent_name");
         expect(body(fetch)).not.toHaveProperty("agent_id");
         expect(body(fetch).agent).toMatchObject({

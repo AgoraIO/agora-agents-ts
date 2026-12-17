@@ -48,6 +48,7 @@ import type {
     SessionParamsInput,
     SttConfig,
     TtsConfig,
+    SilenceConfig,
     TurnDetectionConfig,
     TurnDetectionLanguage,
 } from "./types.js";
@@ -203,6 +204,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     private _tts?: TtsConfig;
     private _stt?: SttConfig;
     private _mllm?: MllmConfig;
+    private _silence?: SilenceConfig;
     private _turnDetection?: TurnDetectionConfig;
     private _sal?: SalConfig;
     private _avatar?: AvatarConfig;
@@ -381,6 +383,13 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         return newAgent;
     }
 
+    /** Prompt the participant after 0–60000 ms of silence. */
+    withSilence(config: SilenceConfig): Agent<TTSSampleRate, TArea> {
+        const agent = this._clone();
+        agent._silence = { ...config };
+        return agent;
+    }
+
     /**
      * Returns a new Agent with the specified turn detection configuration.
      */
@@ -455,7 +464,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     /**
      * Returns a new Agent with the specified session parameters.
      *
-     * Use this to configure silence behaviour, graceful hang-up, data channel, and more.
+     * Use this to configure graceful hang-up, data channel, and more.
      */
     withParameters(parameters: SessionParamsInput): Agent<TTSSampleRate, TArea> {
         const newAgent = this._clone();
@@ -639,6 +648,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
      * including all vendor configs set via builder methods.
      */
     get config(): AgentOptions & {
+        silence?: SilenceConfig;
         greetingOptions?: GreetingOptions;
         llm?: LlmConfig;
         tts?: TtsConfig;
@@ -651,6 +661,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             instructions: this._instructions,
             messages: this._messages,
             turnDetection: this._turnDetection,
+            silence: this._silence && { ...this._silence },
             sal: this._sal,
             avatar: this._avatar,
             advancedFeatures: this._advancedFeatures,
@@ -969,6 +980,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         newAgent._tts = this._tts;
         newAgent._stt = this._stt;
         newAgent._mllm = this._mllm;
+        newAgent._silence = this._silence;
         newAgent._turnDetection = this._turnDetection;
         newAgent._sal = this._sal;
         newAgent._avatar = this._avatar;

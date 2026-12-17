@@ -44,7 +44,7 @@ const agent = new Agent({ client }).withGreeting('Hello! How can I help?').withI
 | `sal` | `SalConfig` | Selective Attention Locking configuration |
 | `avatar` | `AvatarConfig` | Avatar configuration (prefer `withAvatar()` for type safety) |
 | `advancedFeatures` | `AdvancedFeatures` | Enable MLLM mode, AI-VAD, etc. |
-| `parameters` | `SessionParamsInput` | Session parameters (silence config, farewell config, data channel, etc.) |
+| `parameters` | `SessionParamsInput` | Session parameters (farewell config, data channel, etc.) |
 | `geofence` | `GeofenceConfig` | Regional access restriction |
 | `labels` | `Labels` | Custom key-value labels (returned in callbacks) |
 | `rtc` | `RtcConfig` | RTC media encryption |

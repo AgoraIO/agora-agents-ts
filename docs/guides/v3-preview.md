@@ -68,6 +68,20 @@ const pushToTalk = agent.withTurnDetection({
 
 The platform enables RTM automatically. Omit the v2 fields `advanced_features.enable_rtm` and `parameters.data_channel`. The client still sends `manualSOS` on press and `manualEOS` on release through the client toolkit over RTM. Send only the signal for each boundary configured as manual.
 
+## Prompt after silence
+
+Move `parameters.silence_config` to `withSilence`. This sets `pipeline.silence_config.enabled` to `true` for both saved and ephemeral agents. Omit the call to inherit the platform default.
+
+```ts
+const support = agent.withSilence({
+  timeoutMs: 5000,
+  action: "speak",
+  content: "Are you still there?",
+})
+```
+
+Choose an integer timeout from 0 to 60,000 milliseconds. Use `speak` to read the text aloud or `think` to give the model an instruction. To end a phone call after silence, set `call_policy.max_silence_duration_ms` separately.
+
 ## Configure interruptions
 
 Move the policy from `withInterruption()` into the same turn detection configuration as the speech boundaries. Each builder call replaces the whole turn detection configuration.

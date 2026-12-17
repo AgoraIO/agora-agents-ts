@@ -4077,6 +4077,8 @@ export const contract: Record<string, any> = {
                 title: "Enabled",
             },
             timeout_ms: {
+                minimum: 0,
+                maximum: 60000,
                 type: "integer",
                 title: "Timeout Ms",
             },
@@ -7553,6 +7555,8 @@ export const contract: Record<string, any> = {
             },
             timeout_ms: {
                 title: "Timeout Ms",
+                minimum: 0,
+                maximum: 60000,
                 type: "integer",
             },
             action: {
@@ -7587,6 +7591,8 @@ export const contract: Record<string, any> = {
             timeout_ms: {
                 anyOf: [
                     {
+                        minimum: 0,
+                        maximum: 60000,
                         type: "integer",
                     },
                     {
