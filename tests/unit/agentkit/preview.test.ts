@@ -13,8 +13,8 @@ import {
     previewRequestHeaders,
     requiredPreviewFeatures,
 } from "../../../src/agentkit/preview/index.js";
-import type { MllmConfig } from "../../../src/agentkit/types.js";
-import { BaseMLLM } from "../../../src/agentkit/vendors/base.js";
+import type { MllmConfig, TtsConfig } from "../../../src/agentkit/types.js";
+import { BaseMLLM, BaseTTS } from "../../../src/agentkit/vendors/base.js";
 import { Gemini, OpenAI } from "../../../src/agentkit/vendors/llm.js";
 import {
     FISH_AUDIO_REALTIME_URL,
@@ -32,7 +32,7 @@ import {
     SonioxOmnioModels,
 } from "../../../src/agentkit/vendors/mllm.js";
 import { DeepgramSTT, FishAudioSTT, GeminiSTTModels } from "../../../src/agentkit/vendors/stt.js";
-import { FishAudioTTS, GoogleTTS, MiniMaxTTS, RimeTTS } from "../../../src/agentkit/vendors/tts.js";
+import { FishAudioTTS, GoogleTTS, GradiumTTS, MiniMaxTTS, RimeTTS } from "../../../src/agentkit/vendors/tts.js";
 import type * as Agora from "../../../src/api/index.js";
 import { Area } from "../../../src/core/domain/index.js";
 
@@ -1030,6 +1030,117 @@ describe("Rime Prism preview", () => {
         };
         expect(redacted.properties.mllm.api_key).toBe(REDACTED);
         expect(JSON.stringify(redacted)).not.toContain(apiKey);
+    });
+});
+
+describe("Gradium two-voice preview", () => {
+    const apiKey = "gradium-test-key";
+    const speakers = [
+        { name: "Harper", voiceId: "voice-harper" },
+        { name: "Nolan", voiceId: "voice-nolan" },
+    ];
+    const twoVoiceTts = {
+        vendor: "gradium",
+        params: {
+            api_key: apiKey,
+            speakers: [
+                { name: "Harper", voice_id: "voice-harper" },
+                { name: "Nolan", voice_id: "voice-nolan" },
+            ],
+        },
+    };
+
+    function fetchForSession() {
+        return vi
+            .fn<typeof fetch>()
+            .mockImplementation(
+                async () => new Response(JSON.stringify({ agent_id: "agent-1", data: { list: [] } }), { status: 200 }),
+            );
+    }
+
+    function cascade(agent: Agent): Agent {
+        return agent.withStt(new DeepgramSTT({ apiKey: "test" })).withLlm(
+            new OpenAI({
+                model: "gpt-5-mini",
+                systemMessages: [
+                    {
+                        role: "system",
+                        content: "Write {Harper} or {Nolan} before each speaker's words.",
+                    },
+                ],
+            }),
+        );
+    }
+
+    test("exposes the Gradium speakers feature", () => {
+        expect(PreviewFeatures.GradiumSpeakers).toBe("avatar-actions");
+    });
+
+    test("GradiumTTS with speakers sessions use the preview endpoint", async () => {
+        const fetchMock = fetchForSession();
+        const client = createClient(fetchMock);
+        const session = cascade(new Agent({ client }))
+            .withTts(new GradiumTTS({ apiKey, speakers }))
+            .createSession(sessionOptions());
+
+        await session.start();
+        await session.stop();
+
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        for (const [requestUrl, init] of fetchMock.mock.calls) {
+            expect(String(requestUrl).startsWith(`${PREVIEW_API_BASE_URL}/`)).toBe(true);
+            expect(new Headers(init?.headers).get("agora-feature")).toBe(PreviewFeatures.GradiumSpeakers);
+        }
+        const [joinUrl, joinInit] = fetchMock.mock.calls[0] ?? [];
+        expect(String(joinUrl)).toBe(`${PREVIEW_API_BASE_URL}/v2/projects/${client.appId}/join`);
+        const { properties } = JSON.parse(String(joinInit?.body));
+        expect(properties.tts).toEqual(twoVoiceTts);
+    });
+
+    test("routes a hand-written two-voice Gradium TTS config", async () => {
+        class RawTts extends BaseTTS {
+            toConfig(): TtsConfig {
+                return twoVoiceTts as unknown as TtsConfig;
+            }
+        }
+
+        const fetchMock = fetchForSession();
+        const client = createClient(fetchMock);
+        await cascade(new Agent({ client })).withTts(new RawTts()).createSession(sessionOptions()).start();
+
+        const [requestUrl, init] = fetchMock.mock.calls[0] ?? [];
+        expect(String(requestUrl)).toBe(`${PREVIEW_API_BASE_URL}/v2/projects/${client.appId}/join`);
+        expect(new Headers(init?.headers).get("agora-feature")).toBe(PreviewFeatures.GradiumSpeakers);
+    });
+
+    test("routes raw two-voice Gradium config to preview", () => {
+        expect(requiredPreviewFeatures({ tts: twoVoiceTts } as unknown as Agora.StartAgentsRequest.Properties)).toEqual(
+            [PreviewFeatures.GradiumSpeakers],
+        );
+    });
+
+    test.each<unknown>([
+        { vendor: "gradium", params: { api_key: apiKey } },
+        { vendor: "gradium", params: { api_key: apiKey, voice_id: "voice" } },
+        { vendor: "gradium", params: { api_key: apiKey, speakers: [] } },
+        { vendor: "gradium", params: { api_key: apiKey, speakers: "Harper" } },
+        { vendor: "gradium" },
+        { vendor: "rime", params: { speakers: [{ name: "Harper", voice_id: "v" }] } },
+    ])("leaves %j on production routing", (tts) => {
+        expect(requiredPreviewFeatures({ tts } as unknown as Agora.StartAgentsRequest.Properties)).toEqual([]);
+    });
+
+    test("a session with single-voice GradiumTTS stays on the production endpoint", async () => {
+        const fetchMock = fetchForSession();
+        const client = createClient(fetchMock);
+        await cascade(new Agent({ client }))
+            .withTts(new GradiumTTS({ apiKey, voiceId: "voice" }))
+            .createSession(sessionOptions())
+            .start();
+
+        const [requestUrl, init] = fetchMock.mock.calls[0] ?? [];
+        expect(String(requestUrl).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
+        expect(new Headers(init?.headers).get("agora-feature")).toBeNull();
     });
 });
 
