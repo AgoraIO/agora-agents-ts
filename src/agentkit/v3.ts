@@ -385,12 +385,9 @@ export function buildV3Agent(
         });
     }
     if (pipeline.llm) {
-        if (pipeline.llm.failure_message === undefined && config.failureMessage !== undefined)
-            pipeline.llm.failure_message = config.failureMessage;
         if (pipeline.llm.max_history === undefined && config.maxHistory !== undefined)
             pipeline.llm.max_history = config.maxHistory;
     } else {
-        if (config.failureMessage !== undefined) errors.push("failureMessage");
         if (config.maxHistory !== undefined) errors.push("maxHistory");
     }
     const td = vendor.turn_detection ?? config.turnDetection;

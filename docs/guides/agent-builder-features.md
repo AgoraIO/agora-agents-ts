@@ -315,7 +315,6 @@ agent.labels;         // { env: 'staging' }
 agent.sal;            // SalConfig | undefined
 agent.advancedFeatures;
 agent.parameters;
-agent.failureMessage;
 agent.rtc;
 agent.fillerWords;
 agent.config;         // Full read-only snapshot

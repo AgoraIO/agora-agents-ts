@@ -40,7 +40,6 @@ const agent = new Agent({ client }).withGreeting('Hello! How can I help?').withI
 | `pipelineId` | `string` | Published AI Studio pipeline ID used as the base configuration |
 | `instructions` | `string` | Set the agent’s behavioral instructions. |
 | `greeting` | `string` | Text spoken when a participant joins. |
-| `failureMessage` | `string` | Deprecated. Use LLM/MLLM vendor `failureMessage` instead. |
 | `maxHistory` | `number` | Deprecated. Use LLM vendor `maxHistory` instead. |
 | `turnDetection` | `TurnDetectionConfig` | Interaction language and voice activity detection settings |
 | `interruption` | `InterruptionConfig` | Unified interruption control settings |
@@ -73,7 +72,6 @@ Each method returns a new `Agent` instance with the updated configuration. Vendo
 | `withTools` | `withTools(enabled?: boolean): Agent<TTSSampleRate, TArea>` | Enable or disable MCP tool invocation |
 | `withParameters` | `withParameters(parameters: SessionParamsInput): Agent<TTSSampleRate, TArea>` | Set session parameters, including `speak.batch` |
 | `withAudioScenario` | `withAudioScenario(audioScenario: ParametersAudioScenario): Agent<TTSSampleRate, TArea>` | Set `parameters.audio_scenario` |
-| `withFailureMessage` | `withFailureMessage(message: string): Agent<TTSSampleRate, TArea>` | Deprecated. Use LLM/MLLM vendor `failureMessage` instead. |
 | `withMaxHistory` | `withMaxHistory(maxHistory: number): Agent<TTSSampleRate, TArea>` | Deprecated. Use LLM vendor `maxHistory` instead. |
 | `withGeofence` | `withGeofence(geofence: GeofenceConfig): Agent<TTSSampleRate, TArea>` | Set geofence configuration |
 | `withLabels` | `withLabels(labels: Labels): Agent<TTSSampleRate, TArea>` | Set custom labels |

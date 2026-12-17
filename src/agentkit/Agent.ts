@@ -166,11 +166,6 @@ export interface AgentOptions<TArea extends AgoraArea = AgoraArea> {
      */
     greeting?: string;
     /**
-     * Failure message.
-     * @deprecated Configure this on the LLM or MLLM vendor with `failureMessage` instead.
-     */
-    failureMessage?: string;
-    /**
      * Max conversation history for the standard LLM pipeline. Does not apply to MLLM.
      */
     maxHistory?: number;
@@ -224,7 +219,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     private _instructions?: string;
     private _messages?: AgentOptions["messages"];
     private _greeting?: string;
-    private _failureMessage?: string;
     private _maxHistory?: number;
     private _geofence?: GeofenceConfig;
     private _labels?: Labels;
@@ -238,7 +232,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         this._instructions = options.instructions;
         if (options.messages !== undefined) this._messages = snapshotMessages(options.messages);
         this._greeting = options.greeting;
-        this._failureMessage = options.failureMessage;
         this._maxHistory = options.maxHistory;
 
         if (options.turnDetection) {
@@ -499,19 +492,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Returns a new Agent with the specified failure message.
-     *
-     * The failure message is played via TTS when the LLM call fails.
-     *
-     * @deprecated Configure the failure message on the LLM or MLLM vendor instead.
-     */
-    withFailureMessage(message: string): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._failureMessage = message;
-        return newAgent;
-    }
-
-    /**
      * Returns a new Agent with the specified maximum conversation history length.
      * Applies to the standard LLM pipeline only. For Azure OpenAI Realtime MLLM,
      * configure `maxHistory` on the MLLM vendor instead.
@@ -637,13 +617,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Get the failure message (played via TTS when the LLM call fails).
-     */
-    get failureMessage(): string | undefined {
-        return this._failureMessage;
-    }
-
-    /**
      * Get the maximum conversation history length.
      */
     get maxHistory(): number | undefined {
@@ -730,7 +703,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             advancedFeatures: this._advancedFeatures,
             parameters: this._parameters,
             greeting: this._greeting,
-            failureMessage: this._failureMessage,
             maxHistory: this._maxHistory,
             geofence: this._geofence,
             labels: this._labels,
@@ -962,16 +934,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             const mllmConfig = toGeneratedMllm(this._mllm ? { ...this._mllm } : undefined);
             if (mllmConfig) {
                 if (this._messages) mllmConfig.messages = [...this._messages];
-                // Vendor config wins: only apply agent-level values when the vendor hasn't already set them.
-                // Consistent with Python (setdefault) and Go (!exists) semantics.
-                //
-                const c = mllmConfig as Record<"greeting_message" | "failure_message", unknown>;
-                if (this._greeting !== undefined && c.greeting_message === undefined) {
-                    c.greeting_message = this._greeting;
-                }
-                if (this._failureMessage !== undefined && c.failure_message === undefined) {
-                    c.failure_message = this._failureMessage;
-                }
+                if (this._greeting !== undefined) mllmConfig.greeting_message ??= this._greeting;
             }
             const isOpenAIGPTLive = isOpenAIGPTLiveConfig(mllmConfig);
             if (isOpenAIGPTLive && this._turnDetection !== undefined) {
@@ -1020,7 +983,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
                         ? messages
                         : [{ role: "system", content: this._instructions }, ...(messages ?? [])],
                 greeting_message: this._greeting,
-                failure_message: model.failure_message ?? this._failureMessage,
                 max_history: model.max_history ?? this._maxHistory,
             };
         }
@@ -1067,7 +1029,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         newAgent._instructions = this._instructions;
         newAgent._messages = this._messages;
         newAgent._greeting = this._greeting;
-        newAgent._failureMessage = this._failureMessage;
         newAgent._maxHistory = this._maxHistory;
         newAgent._geofence = this._geofence;
         newAgent._labels = this._labels;

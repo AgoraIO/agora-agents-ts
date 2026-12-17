@@ -173,6 +173,7 @@ describe("v3 preview", () => {
                     model: "gpt-4o-mini",
                     url: "https://api.openai.com/v1/chat/completions",
                     apiKey: secretRef("prod", "llm"),
+                    failureMessage: "Please try again.",
                 }),
             )
             .withStt(new DeepgramSTT({ apiKey: secretRef("prod", "asr"), model: "nova-3" }));
@@ -182,6 +183,8 @@ describe("v3 preview", () => {
             .withVariable("outcome", { type: "bool", extract: true, description: "Resolved?" });
         const handle = await agent.save({ name: "Test" });
         expect(handle.id).toBe("agent-1");
+        expect(body(fetch).pipeline.llm.failure_message).toBe("Please try again.");
+        expect(body(fetch)).not.toHaveProperty("failure_message");
         expect(body(fetch)).toMatchObject({
             instructions: "Help",
             messages: [{ role: "user", content: "Hello" }],
@@ -804,6 +807,7 @@ describe("configuration lifecycle", () => {
             .withLlm(
                 new OpenAI({
                     apiKey: secretRef("support", "key"),
+                    failureMessage: "Please try again.",
                     url: "https://api.openai.com/v1/chat/completions",
                     model: "gpt-4o-mini",
                 }),
@@ -821,6 +825,8 @@ describe("configuration lifecycle", () => {
             messages: [{ role: "user", content: "Hello" }],
         });
         expect(body(fetch).agent.pipeline.llm).not.toHaveProperty("messages");
+        expect(body(fetch).agent.pipeline.llm.failure_message).toBe("Please try again.");
+        expect(body(fetch).agent).not.toHaveProperty("failure_message");
         expect(body(fetch).agent.variables).toEqual({ resolved: { type: "bool" } });
         expect(body(fetch).agent.pipeline.llm.credential.fields.api_key).toBe("$secrets.support.key");
         expect(config.config).toEqual(before);
