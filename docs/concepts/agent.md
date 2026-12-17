@@ -46,7 +46,6 @@ const agent = new Agent({ client }).withGreeting('Hello! How can I help?').withI
 | `advancedFeatures` | `AdvancedFeatures` | Enable MLLM mode, AI-VAD, etc. |
 | `parameters` | `SessionParamsInput` | Session parameters (farewell config, data channel, etc.) |
 | `geofence` | `GeofenceConfig` | Regional access restriction |
-| `rtc` | `RtcConfig` | RTC media encryption |
 | `fillerWords` | `FillerWordsConfig` | Filler words while waiting for LLM |
 
 ## Builder methods
@@ -68,7 +67,6 @@ Each method returns a new `Agent` instance with the updated configuration. Vendo
 | `withTools` | `withTools(enabled?: boolean): Agent<TTSSampleRate, TArea>` | Enable or disable MCP tool invocation |
 | `withParameters` | `withParameters(parameters: SessionParamsInput): Agent<TTSSampleRate, TArea>` | Set session parameters, including `speak.batch` |
 | `withGeofence` | `withGeofence(geofence: GeofenceConfig): Agent<TTSSampleRate, TArea>` | Set geofence configuration |
-| `withRtc` | `withRtc(rtc: RtcConfig): Agent<TTSSampleRate, TArea>` | Set RTC configuration |
 | `withFillerWords` | `withFillerWords(fillerWords: FillerWordsConfig): Agent<TTSSampleRate, TArea>` | Set filler words configuration |
 
 ## Creating a session

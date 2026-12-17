@@ -1,7 +1,7 @@
 ---
 sidebar_position: 5
 title: Agent Builder Features
-description: Configure SAL, advanced features, parameters, geofence, RTC, filler words, and more.
+description: Configure SAL, advanced features, parameters, geofence, filler words, and more.
 ---
 
 # Agent Builder Features
@@ -23,7 +23,6 @@ Every example assumes an `AgoraClient` is created first and passed to `new Agent
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
 | `maxHistory` | LLM vendor option | Maximum recent messages in context, excluding agent instructions |
 | `geofence` | `withGeofence(config)` | Restrict backend server regions |
-| `rtc` | `withRtc(config)` | RTC media encryption |
 | `fillerWords` | `withFillerWords(config)` | Filler words while waiting for LLM |
 
 ## SAL (Selective Attention Locking)
@@ -178,29 +177,6 @@ const agent2 = new Agent({ client })
 
 Valid `area` values: `'GLOBAL'`, `'NORTH_AMERICA'`, `'EUROPE'`, `'ASIA'`, `'INDIA'`, `'JAPAN'`.
 
-## RTC Encryption
-
-Configure RTC media encryption:
-
-```typescript
-import { AgoraClient, Area, Agent } from 'agora-agents';
-
-const client = new AgoraClient({
-  area: Area.US,
-  appId: 'your-app-id',
-  appCertificate: 'your-app-certificate',
-});
-
-const agent = new Agent({ client })
-  .withRtc({
-    encryption_key: 'your-32-byte-key',
-    encryption_mode: 5, // AES_128_GCM
-  })
-  .withLlm(/* ... */)
-  .withTts(/* ... */)
-  .withStt(/* ... */);
-```
-
 ## Filler words
 
 While the agent waits for the LLM, it can play a short phrase. This example waits 1.5 seconds and shuffles the phrases.
@@ -236,7 +212,6 @@ agent.geofence;       // { area: 'NORTH_AMERICA' }
 agent.sal;            // SalConfig | undefined
 agent.advancedFeatures;
 agent.parameters;
-agent.rtc;
 agent.fillerWords;
 agent.config;         // Full read-only snapshot
 ```

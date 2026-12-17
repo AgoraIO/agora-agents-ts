@@ -68,6 +68,20 @@ const pushToTalk = agent.withTurnDetection({
 
 The platform enables RTM automatically. Omit the v2 fields `advanced_features.enable_rtm` and `parameters.data_channel`. The client still sends `manualSOS` on press and `manualEOS` on release through the client toolkit over RTM. Send only the signal for each boundary configured as manual.
 
+## RTC media encryption
+
+Replace `withRtc()` with the encryption option on each RTC session. Use the same session options for saved and ephemeral agents. The SDK sends these values in `transport.encryption` and rejects them on phone calls.
+
+```ts
+const session = agent.createSession({
+  channel: "room",
+  remoteUids: ["2"],
+  encryption: { mode: "aes_256_gcm2", key: encryptionKey, salt: encryptionSalt },
+});
+```
+
+Use a named mode in place of the v2 numeric code. For example, mode `8` becomes `aes_256_gcm2`. Both GCM2 modes require a Base64-encoded salt that decodes to 32 bytes. Supply the key and salt for the channel each time you start an encrypted session. Retrieving a saved agent never returns them.
+
 ## RTC audio scenario
 
 Move the audio scenario from the agent builder to `audioScenario` when creating a saved or ephemeral RTC session. Omit it to use the platform default (`aiserver`), or select `chorus` for ultra-low latency. The SDK rejects this option on phone calls.

@@ -207,7 +207,6 @@ export type {
     ParametersDataChannel,
     RimeTts,
     RimeTtsParams,
-    RtcConfig,
     RtzrAsr,
     RtzrAsrParams,
     SalConfig,

@@ -39,7 +39,6 @@ import type {
     LlmConfig,
     GreetingOptions,
     MllmConfig,
-    RtcConfig,
     SalConfig,
     SessionOptions,
     SessionParamsInput,
@@ -162,8 +161,6 @@ export interface AgentOptions<TArea extends AgoraArea = AgoraArea> {
     greeting?: string;
     /** Regional access restriction configuration */
     geofence?: GeofenceConfig;
-    /** RTC media encryption configuration */
-    rtc?: RtcConfig;
     /** Filler word configuration (plays filler words while waiting for LLM responses) */
     fillerWords?: FillerWordsConfig;
 }
@@ -209,7 +206,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     private _messages?: AgentOptions["messages"];
     private _greeting?: string;
     private _geofence?: GeofenceConfig;
-    private _rtc?: RtcConfig;
     private _fillerWords?: FillerWordsConfig;
     private _greetingOptions?: GreetingOptions;
 
@@ -244,8 +240,8 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         if ("labels" in options) {
             throw new TypeError("Pass labels to createSession() or call().");
         }
-        if (options.rtc) {
-            this._rtc = options.rtc;
+        if ("rtc" in options) {
+            throw new TypeError("Pass encryption to createSession() instead of setting rtc on the agent.");
         }
         if (options.fillerWords) {
             this._fillerWords = options.fillerWords;
@@ -478,15 +474,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Returns a new Agent with the specified RTC configuration.
-     */
-    withRtc(rtc: RtcConfig): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._rtc = rtc;
-        return newAgent;
-    }
-
-    /**
      * Returns a new Agent with the specified filler words configuration.
      *
      * Filler words are played while the agent waits for the LLM to respond.
@@ -596,13 +583,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Get the RTC configuration.
-     */
-    get rtc(): RtcConfig | undefined {
-        return this._rtc;
-    }
-
-    /**
      * Get the filler words configuration.
      */
     get fillerWords(): FillerWordsConfig | undefined {
@@ -635,7 +615,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             parameters: this._parameters,
             greeting: this._greeting,
             geofence: this._geofence,
-            rtc: this._rtc,
             fillerWords: this._fillerWords,
             greetingOptions: this._greetingOptions,
             llm: this._llm,
@@ -842,7 +821,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             advanced_features: this._advancedFeatures,
             parameters: resolvedParameters,
             geofence: this._geofence,
-            rtc: this._rtc,
         };
 
         if (isMllmMode) {
@@ -943,7 +921,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         newAgent._messages = this._messages;
         newAgent._greeting = this._greeting;
         newAgent._geofence = this._geofence;
-        newAgent._rtc = this._rtc;
         newAgent._fillerWords = this._fillerWords;
         newAgent._greetingOptions = this._greetingOptions;
         return newAgent;

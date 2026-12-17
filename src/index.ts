@@ -175,7 +175,6 @@ export type {
     RimeTts,
     RimeTtsParams,
     RTZRSTTOptions,
-    RtcConfig,
     RtzrAsr,
     RtzrAsrParams,
     SalConfig,

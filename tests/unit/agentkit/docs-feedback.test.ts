@@ -188,6 +188,25 @@ describe("Platform docs feedback", () => {
         expect(() => agent.createSession({ channel: "room", remoteUids: ["2"] })).toThrow("parameters.audio_scenario");
         expect(fetch).not.toHaveBeenCalled();
     });
+    it("accepts encryption only on the current RTC session", async () => {
+        const { client, fetch } = setup(false, true);
+        const legacy = { client, rtc: { encryption_mode: 5, encryption_key: "key" } };
+        expect(() => new Agent(legacy)).toThrow("Pass encryption to createSession()");
+        const saved = await SavedAgent.get(client, "saved");
+        const rtc = { channel: "room", remoteUids: ["2"] };
+        const encryption = { mode: "aes_128_gcm", key: "key" } as const;
+        for (const [index, owner] of [saved, new Agent({ client })].entries()) {
+            await owner.createSession({ ...rtc, encryption }).start();
+            const request = body(fetch, 1 + index * 2);
+            expect(request.transport.encryption).toEqual(encryption);
+            expect(request.agent ?? {}).not.toHaveProperty("rtc");
+            expect(request.agent ?? {}).not.toHaveProperty("encryption");
+            await owner.createSession(rtc).start();
+            expect(body(fetch, 2 + index * 2).transport).not.toHaveProperty("encryption");
+            const mixed = { from: "number", to: "+12025550123", encryption };
+            expect(() => owner.call(mixed)).toThrow("encryption");
+        }
+    });
     it("scopes audio scenario to each RTC transport", async () => {
         const { client, fetch } = setup(false, true);
         const saved = await SavedAgent.get(client, "saved");

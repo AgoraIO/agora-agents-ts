@@ -246,9 +246,6 @@ export type GeofenceArea = StartAgentsRequest.Properties.Geofence.Area;
 /** Geographic region to exclude when `area` is `"GLOBAL"` */
 export type GeofenceExcludeArea = StartAgentsRequest.Properties.Geofence.ExcludeArea;
 
-/** RTC media encryption configuration */
-export type RtcConfig = StartAgentsRequest.Properties.Rtc;
-
 /** Play a short phrase while waiting for the agent's LLM. */
 export interface FillerWordsConfig {
     /** Defaults to true when filler words are configured. */

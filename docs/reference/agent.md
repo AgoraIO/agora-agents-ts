@@ -46,7 +46,6 @@ new Agent<TTSSampleRate extends number = number, TArea extends AgoraArea = Agora
 | `advancedFeatures` | `AdvancedFeatures` | `undefined` | Enable MLLM mode, AI-VAD, etc. |
 | `parameters` | `SessionParamsInput` | `undefined` | Session parameters (farewell config, data channel, etc.) |
 | `geofence` | `GeofenceConfig` | `undefined` | Regional access restriction |
-| `rtc` | `RtcConfig` | `undefined` | RTC media encryption |
 | `fillerWords` | `FillerWordsConfig` | `undefined` | Filler words while waiting for LLM |
 
 
@@ -128,10 +127,6 @@ agent.withParameters({ speak: { batch: false } })
 
 Set geofence configuration (restricts backend server regions).
 
-### `withRtc(rtc: RtcConfig): Agent<TTSSampleRate, TArea>`
-
-Set RTC configuration.
-
 ### `withFillerWords(fillerWords: FillerWordsConfig): Agent<TTSSampleRate, TArea>`
 
 Configure [filler words](../guides/agent-builder-features.md#filler-words) to play while waiting for the LLM. A supplied trigger defaults to `fixed_time`. Generated content uses the agent’s LLM and requires instructions.
@@ -153,7 +148,6 @@ Configure [filler words](../guides/agent-builder-features.md#filler-words) to pl
 | `advancedFeatures` | `AdvancedFeatures \| undefined` | Advanced features |
 | `parameters` | `SessionParamsInput \| undefined` | Session parameters |
 | `geofence` | `GeofenceConfig \| undefined` | Geofence configuration |
-| `rtc` | `RtcConfig \| undefined` | RTC configuration |
 | `fillerWords` | `FillerWordsConfig \| undefined` | Filler words configuration |
 | `config` | `AgentOptions<TArea>` | Full read-only configuration snapshot |
 
