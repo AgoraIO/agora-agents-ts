@@ -1,7 +1,7 @@
 ---
 sidebar_position: 10
 title: Preview Endpoint
-description: Preview routing for Soniox Omnio, Fish Audio Realtime-1 Mini, Gemini Live, and Gemini ASR.
+description: Preview routing for Rime Prism, Soniox Omnio, Fish Audio Realtime-1 Mini, Gemini Live, and Gemini ASR.
 ---
 
 # Preview Endpoint
@@ -11,7 +11,7 @@ The [Gemini Live preview models](#gemini-live-preview-models) are the exception.
 Existing integrations require no routing changes: `AgentSession` sends them through the client's configured
 regional endpoint without a preview feature header.
 
-The preview endpoint also serves [Gemini ASR preview models](#gemini-asr-preview-models), [Fish Audio Realtime-1 Mini](#fish-audio-realtime-1-mini), and [Soniox Omnio](#soniox-omnio).
+The preview endpoint also serves [Gemini ASR preview models](#gemini-asr-preview-models), [Fish Audio Realtime-1 Mini](#fish-audio-realtime-1-mini), [Soniox Omnio](#soniox-omnio), and [Rime Prism](#rime-prism).
 
 ```typescript
 import { Agent, GeminiLive, GeminiLiveModels } from "agora-agents";
@@ -329,6 +329,69 @@ The session sends `POST https://us-west-1-preview.ai.agora.io/api/conversational
 ```
 
 Use `session.stop()` to stop the agent through its preview route. If you have only the agent ID, select `PreviewFeatures.SonioxOmnio` in `createPreviewRoute`, as shown for Fish above.
+
+## Rime Prism
+
+Rime Prism is a speech-to-speech model, served through Agora's preview endpoint. Use `RimePrism` with your Rime API key. It sends `mllm.vendor: "rime"`. Only the MLLM routes to preview: a session that uses `RimeTTS` (`tts.vendor: "rime"`) stays on the production endpoint.
+
+`RimePrism` defaults `url` to `wss://prism.api.rime.ai/v1/realtime` (`RIME_PRISM_URL`), `voice` to `aurora`, and `turnDetection` to `{ mode: "server_vad" }`. `apiKey` is required; a missing, empty, or whitespace-only key throws. Prism waits for the caller to finish speaking. Backchannels such as "mm-hm" don't cut its reply; an interruption such as "wait, stop" does.
+
+| Option | Wire field | Notes |
+| ------ | ---------- | ----- |
+| `apiKey` | `mllm.api_key` | Required. |
+| `url` | `mllm.url` | Defaults to `RIME_PRISM_URL`. Always sent. |
+| `voice` | `mllm.params.voice` | Defaults to `aurora` when neither `voice` nor `params.voice` is set. Always sent. |
+| `instructions` | `mllm.messages` | Optional. Sent as the first message, with role `system`. |
+| `messages` | `mllm.messages` | Sent after `instructions`. |
+| `greetingMessage` | `mllm.greeting_message` | |
+| `failureMessage` | `mllm.failure_message` | |
+| `turnDetection` | `mllm.turn_detection` | Defaults to `{ mode: "server_vad" }`. |
+| `params` | `mllm.params` | Other Rime Prism session fields. Typed options win on conflict. |
+| `tools`, `mcpServers` | `mllm.tools`, `mllm.mcp_servers` | Call `agent.withTools()` to enable invocation. |
+
+`mllm_direct_audio` is a session parameter, not an MLLM option. Set it with `withParameters({ mllm_direct_audio: true })` to send caller audio straight to Prism. The time from end of speech to first audio is then about 0.35 to 0.5 seconds, against 0.75 to 1.4 seconds without it. It only applies with `turn_detection.mode` set to `server_vad`, mono audio, SAL off, and no SIP. It is fixed when the agent joins; an update cannot change it. The SDK never sets it for you.
+
+`AgentSession` selects the preview endpoint with `agora-feature: avatar-actions` (`PreviewFeatures.RimePrism`) whenever the resolved request has `mllm.vendor` set to `rime`. This applies to hand-written MLLM configurations as well. The example enables RTM to receive transcript events.
+
+<!-- snippet: fragment -->
+
+```typescript
+import { Agent, RimePrism } from "agora-agents";
+
+const session = new Agent({ client })
+    .withMllm(
+        new RimePrism({
+            apiKey: process.env.RIME_API_KEY!,
+            instructions: "You are a friendly voice assistant.",
+            greetingMessage: "Hi, I'm Emma. How can I help?",
+        }),
+    )
+    .withAdvancedFeatures({ enable_rtm: true })
+    .withParameters({ data_channel: "rtm", mllm_direct_audio: true })
+    .createSession({ channel: "demo", agentUid: "1", remoteUids: ["100"] });
+
+const agentId = await session.start();
+```
+
+The session sends `POST https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent/v2/projects/{appId}/join` with `agora-feature: avatar-actions` and these `parameters`, `advanced_features`, and `mllm`:
+
+```json
+{
+  "parameters": { "data_channel": "rtm", "mllm_direct_audio": true },
+  "advanced_features": { "enable_rtm": true, "enable_mllm": true },
+  "mllm": {
+    "vendor": "rime",
+    "url": "wss://prism.api.rime.ai/v1/realtime",
+    "api_key": "<rime-api-key>",
+    "greeting_message": "Hi, I'm Emma. How can I help?",
+    "messages": [{ "role": "system", "content": "You are a friendly voice assistant." }],
+    "params": { "voice": "aurora" },
+    "turn_detection": { "mode": "server_vad" }
+  }
+}
+```
+
+Use `session.stop()` to stop the agent through its preview route. If you have only the agent ID, select `PreviewFeatures.RimePrism` in `createPreviewRoute`, as shown for Fish above.
 
 ## Base URL
 

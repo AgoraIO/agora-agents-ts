@@ -23,6 +23,7 @@ const CLIENT = new AgoraClient({
 
 const _gptLiveVendorName: MllmVendor = "openai_gpt_live";
 const _sonioxVendorName: MllmVendor = "soniox";
+const _rimeVendorName: MllmVendor = "rime";
 
 // ============================================
 // ✅ VALID CONFIGURATIONS

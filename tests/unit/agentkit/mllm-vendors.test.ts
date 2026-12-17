@@ -20,6 +20,7 @@ import {
     GeminiLiveModels,
     OpenAIGPTLive,
     OpenAIRealtime,
+    RimePrism,
     SonioxOmnio,
     VertexAI,
     XaiGrok,
@@ -76,6 +77,7 @@ const MLLM_VENDORS: [string, () => BaseMLLM][] = [
     ],
     ["XaiGrok", () => new XaiGrok({ apiKey: "k" })],
     ["SonioxOmnio", () => new SonioxOmnio({ apiKey: "k" })],
+    ["RimePrism", () => new RimePrism({ apiKey: "k" })],
     ["GeminiLiveDuplex", () => new GeminiLiveDuplex({ apiKey: "k" })],
 ];
 
