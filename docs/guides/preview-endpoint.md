@@ -336,6 +336,8 @@ Rime Prism is a speech-to-speech model, served through Agora's preview endpoint.
 
 `RimePrism` defaults `url` to `wss://prism.api.rime.ai/v1/realtime` (`RIME_PRISM_URL`), `voice` to `aurora`, and `turnDetection` to `{ mode: "server_vad" }`. `apiKey` is required; a missing, empty, or whitespace-only key throws. Prism waits for the caller to finish speaking. Backchannels such as "mm-hm" don't cut its reply; an interruption such as "wait, stop" does.
 
+Each Rime API key supports one concurrent Prism session. Stop a session before you start another with the same key, or use a separate key for each concurrent session.
+
 | Option | Wire field | Notes |
 | ------ | ---------- | ----- |
 | `apiKey` | `mllm.api_key` | Required. |

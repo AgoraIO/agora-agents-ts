@@ -208,7 +208,7 @@ If you want to bring your own vendor credentials instead of using Agora-managed 
 
 ## MLLM (Realtime / Multimodal)
 
-Use `withMllm()` for OpenAI Realtime, Gemini Live, Vertex AI, or xAI Grok — no STT, LLM, or TTS vendor needed. MLLM mode is enabled automatically.
+Use `withMllm()` for OpenAI Realtime, Gemini Live, Vertex AI, xAI Grok, or a preview speech-to-speech model such as Rime Prism, Soniox Omnio, Fish Audio Realtime, or Gemini Live Duplex (see [Preview providers](#preview-providers)) — no STT, LLM, or TTS vendor needed. MLLM mode is enabled automatically.
 
 ```typescript
 import { AgoraClient, Agent, Area, OpenAIRealtime } from 'agora-agents';
@@ -232,6 +232,52 @@ See the [MLLM Flow guide](./docs/guides/mllm-flow.md) for full examples with Gem
 
 > Avatars are not supported with MLLM. The avatar publisher requires the cascading ASR + LLM + TTS pipeline; combining `withMllm()` with `withAvatar()` throws at `Agent.toProperties()` and `AgentSession.start()`.
 
+## Preview providers
+
+Some providers are served through Agora's preview endpoint. `AgentSession` detects them from the resolved start request and routes the whole session lifecycle there with the matching `agora-feature` header, so no extra setup is needed. All other vendors use the production endpoint.
+
+| Provider | AgentKit API | Routed to preview when | `agora-feature` |
+|---|---|---|---|
+| Gemini Live preview models | `GeminiLive` with `gemini-4-live`, `gemini-4-live-translate`, or `models/gemini-live-1` | `mllm.params.model` is a preview model | `gemini` |
+| Gemini Live Duplex 1 | `GeminiLiveDuplex` | `mllm.vendor` is `gemini_duplex` | `gemini` |
+| Gemini ASR preview models | `GeminiSTT` with `gemini-transcribe-live-1` or `gemini-transcribe-1` | the ASR model is a preview model | `gemini` |
+| Fish Audio Realtime-1 Mini | `FishAudioRealtime` | `mllm.url` is `wss://api.fish.audio/v1/realtime` and the model is `realtime-1-mini` | `fish-audio` |
+| Soniox Omnio | `SonioxOmnio` | `mllm.vendor` is `soniox` | `avatar-actions` |
+| Rime Prism | `RimePrism` | `mllm.vendor` is `rime` | `avatar-actions` |
+| Gradium two-voice TTS | `GradiumTTS` with `speakers` | `tts.vendor` is `gradium` and `tts.params.speakers` is non-empty | `avatar-actions` |
+
+Rime Prism is a speech-to-speech MLLM. The session parameter `mllm_direct_audio` streams caller audio straight to the model for lower latency. Each Rime API key supports one concurrent session.
+
+```typescript
+import { Agent, RimePrism } from 'agora-agents';
+
+const agent = new Agent({ client })
+  .withMllm(
+    new RimePrism({
+      apiKey: process.env.RIME_API_KEY!,
+      instructions: 'You are a friendly voice assistant.',
+      greetingMessage: 'Hi! How can I help?',
+    }),
+  )
+  .withParameters({ mllm_direct_audio: true });
+```
+
+Gradium two-voice TTS speaks two voices in one reply. Prompt the LLM to write the speaker's name in braces before each speaker's words, such as `{Harper} Hi! {Nolan} Hello.` Single-voice Gradium stays on the production endpoint.
+
+```typescript
+import { GradiumTTS } from 'agora-agents';
+
+const tts = new GradiumTTS({
+  apiKey: process.env.GRADIUM_API_KEY!,
+  speakers: [
+    { name: 'Harper', voiceId: '<harper-voice-id>' },
+    { name: 'Nolan', voiceId: '<nolan-voice-id>' },
+  ],
+});
+```
+
+See the [Preview Endpoint guide](./docs/guides/preview-endpoint.md) for the full request bodies, validation rules, and how to stop a preview agent by ID.
+
 ## Avatars
 
 AgentKit supports LiveAvatar, Generic Avatar (including Tavus, Protoface, and LemonSlice), Anam, Akool, SenseTime (CN), and deprecated HeyGen. Avatar `agoraToken` is optional: when omitted, `session.start()` generates a token using the same ConvoAI token format as the agent token, scoped to the avatar `agoraUid`. Avatars require the cascading ASR + LLM + TTS pipeline (not MLLM).
@@ -245,6 +291,7 @@ See the [Avatar Integration guide](./docs/guides/avatars.md) for sample-rate req
 - [Quick Start](./docs/getting-started/quick-start.md)
 - [BYOK Guide](./docs/guides/byok.md)
 - [MLLM Flow](./docs/guides/mllm-flow.md)
+- [Preview Endpoint](./docs/guides/preview-endpoint.md)
 - [Low-Level API](./docs/guides/low-level-api.md)
 
 ## Reference

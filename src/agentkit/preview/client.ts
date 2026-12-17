@@ -46,10 +46,7 @@ export const PreviewFeatures = {
     SonioxOmnio: "avatar-actions",
     /** Rime Prism speech-to-speech. */
     RimePrism: "avatar-actions",
-    /**
-     * Gradium two-voice TTS (`tts.params.speakers`).
-     * The header value is provisional and needs confirming with Agora.
-     */
+    /** Gradium two-voice TTS (`tts.params.speakers`). */
     GradiumSpeakers: "avatar-actions",
     /** @deprecated Gemini ASR, Live, and TTS now use the production endpoint. */
     GeminiLive: "gemini-live",
