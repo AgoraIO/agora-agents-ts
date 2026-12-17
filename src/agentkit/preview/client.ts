@@ -17,6 +17,7 @@ import type * as Agora from "../../api/index.js";
 import { AgentManagementClient } from "../../api/resources/agentManagement/client/Client.js";
 import { AgentsClient } from "../../api/resources/agents/client/Client.js";
 import type { BaseClientOptions } from "../../BaseClient.js";
+import { GeminiSTTModels } from "../constants.js";
 
 /** Base URL that serves the preview providers. */
 export const PREVIEW_API_BASE_URL = "https://partner.ai.agora.io/preview/api/conversational-ai-agent";
@@ -36,6 +37,7 @@ export const PREVIEW_FEATURE_HEADER = "agora-feature";
  * preview endpoint.
  */
 export const PreviewFeatures = {
+    Gemini: "gemini",
     /** @deprecated Gemini ASR, Live, and TTS now use the production endpoint. */
     GeminiLive: "gemini-live",
     /** @deprecated GPT Live now uses the production endpoint. */
@@ -86,9 +88,12 @@ export function createPreviewRoute(client: AgoraClient, features: readonly Previ
     };
 }
 
-/** Compatibility helper; all formerly registered providers now use production. */
-export function requiredPreviewFeatures(_properties: Agora.StartAgentsRequest.Properties): PreviewFeature[] {
-    return [];
+/** The legacy join route needs a preview gate for these transcription models. */
+export function requiredPreviewFeatures(properties: Agora.StartAgentsRequest.Properties): PreviewFeature[] {
+    const model = properties.asr?.vendor === "gemini" ? properties.asr.params?.model : undefined;
+    return model === GeminiSTTModels.TranscribeLive1 || model === GeminiSTTModels.Transcribe1
+        ? [PreviewFeatures.Gemini]
+        : [];
 }
 
 const PRODUCTION_GEMINI_MLLM_MODELS: ReadonlySet<string> = new Set([

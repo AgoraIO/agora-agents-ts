@@ -25,8 +25,6 @@ import type {
     GoogleTts as GoogleTtsType,
     GradiumTtsParams as GradiumTtsParamsType,
     GradiumTts as GradiumTtsType,
-    HumeAiTtsParams as HumeAiTtsParamsType,
-    HumeAiTts as HumeAiTtsType,
     ListAgentsResponse,
     Llm,
     LlmToolExecution as LlmToolExecutionType,
@@ -86,6 +84,11 @@ export type LlmStyle = Llm.Style;
  */
 export type SttConfig =
     | {
+          vendor: "elevenlabs" | "speko" | "fishaudio" | "qwen" | "stepfun";
+          language?: TurnDetectionLanguage;
+          params: Record<string, unknown>;
+      }
+    | {
           vendor: "fengming";
           language?: TurnDetectionLanguage;
           keywords?: string[];
@@ -116,7 +119,9 @@ export type AsrConfig = SttConfig;
 export type AsrVendorName = string;
 
 /** TTS (Text-to-Speech) configuration - discriminated union */
-export type TtsConfig = Tts;
+export type TtsConfig =
+    | Tts
+    | { vendor: "soniox" | "speko" | "minimax_duplex"; params: Record<string, unknown>; skip_patterns?: number[] };
 
 /** Inline synchronous REST tool exposed to a standard text LLM. */
 export type LlmTool = LlmToolType;
@@ -368,9 +373,9 @@ export interface SessionOptions {
     /** Authentication token for the channel. Omit to auto-generate (requires appCertificate on the session). */
     token?: string;
     /** The agent's RTC UID. Omit for server auto-assignment (legacy inline sessions use 0). */
-    agentUid?: string;
+    agentUid?: string | number;
     /** Remote user UIDs to subscribe to */
-    remoteUids: string[];
+    remoteUids: (string | number)[];
     /** Idle timeout in seconds (0 = no auto-exit) */
     idleTimeout?: number;
     /** Whether to use string UIDs */
@@ -475,6 +480,8 @@ export interface OpenAiLlmParams {
     model: string;
     /** Maximum number of tokens to generate */
     max_tokens?: number;
+    /** Reasoning effort for models that support it, such as Speko. */
+    reasoning_effort?: string;
     /** Temperature for response randomness (0-2) */
     temperature?: number;
     /** Top-p nucleus sampling parameter */
@@ -767,8 +774,6 @@ export type CartesiaTts = CartesiaTtsType;
 export type CartesiaTtsParams = CartesiaTtsParamsType;
 export type OpenAiTts = OpenAiTtsType;
 export type OpenAiTtsParams = OpenAiTtsParamsType;
-export type HumeAiTts = HumeAiTtsType;
-export type HumeAiTtsParams = HumeAiTtsParamsType;
 export type RimeTts = RimeTtsType;
 export type RimeTtsParams = RimeTtsParamsType;
 export type FishAudioTts = FishAudioTtsType;

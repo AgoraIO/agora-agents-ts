@@ -113,11 +113,12 @@ describe("ConvoAI authorization services", () => {
             .start();
         expect(fetch).toHaveBeenCalledTimes(3);
         for (const [, init] of fetch.mock.calls as unknown as [unknown, RequestInit][]) {
-            const token = new Headers(init.headers).get("authorization")!.replace(/^agora token=/, "");
+            const token = new Headers(init.headers).get("authorization")!.match(/^agora token="(.+)"$/)![1]!;
             expect(Object.keys(decode(token).services)).toEqual(["1", "2", "9"]);
         }
         for (const [, init] of fetch.mock.calls.slice(1) as unknown as [unknown, RequestInit][]) {
             const payload = JSON.parse(init.body as string);
+            expect(new Headers(init.headers).get("authorization")).toBe(`agora token="${payload.transport.token}"`);
             expect(Object.keys(decode(payload.transport.token).services)).toEqual(["1", "2", "9"]);
         }
     });
@@ -155,7 +156,7 @@ describe("ConvoAI authorization services", () => {
         );
         await new AgoraClient({ area: Area.US, appId, authToken: "external-token", fetch }).v3.sessions.list();
         const init = (fetch.mock.calls as unknown as [unknown, RequestInit][])[0][1];
-        expect(new Headers(init.headers).get("authorization")).toBe("agora token=external-token");
+        expect(new Headers(init.headers).get("authorization")).toBe('agora token="external-token"');
     });
 });
 

@@ -17,7 +17,7 @@ const reply = (body: unknown, status = 200) =>
     });
 function setup(replies: Response[] = []) {
     const fetch = vi.fn(async () => replies.shift() ?? reply({}));
-    const client = new AgoraClient({ area: Area.US, appId: "app", authToken: "token", fetch });
+    const client = new AgoraClient({ area: Area.US, appId: "app", customerId: "id", customerSecret: "secret", fetch });
     return { client, fetch };
 }
 const req = (fetch: ReturnType<typeof vi.fn>, i = 0) => ({
@@ -351,7 +351,8 @@ describe("conflict reload headers", () => {
         const client = new AgoraClient({
             area: Area.US,
             appId: "app",
-            authToken: "token",
+            customerId: "id",
+            customerSecret: "secret",
             headers: globalHeaders,
             v3: { headers: extraHeaders },
             fetch,
@@ -367,7 +368,7 @@ describe("conflict reload headers", () => {
         try {
             await client.campaigns.create(request as any, {
                 headers: callHeaders,
-                authorization: "agora token=override",
+                authorization: "Basic dGVzdDpvdmVycmlkZQ==",
             });
         } catch (error) {
             conflict = error;
@@ -375,7 +376,7 @@ describe("conflict reload headers", () => {
         expect(await conflict.latest()).toEqual({ campaign_id: "c" });
         const reload = new Headers(req(fetch, 1).init.headers);
         for (const name of ["If-Match", "If-None-Match", "Idempotency-Key"]) expect(reload.has(name)).toBe(false);
-        expect(reload.get("Authorization")).toBe("agora token=override");
+        expect(reload.get("Authorization")).toBe("Basic dGVzdDpvdmVycmlkZQ==");
         expect(reload.get("X-Global")).toBe("global");
         expect(reload.get("X-Extra")).toBe("extra");
         expect(reload.get("X-Call")).toBe("call");

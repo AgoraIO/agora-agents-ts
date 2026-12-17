@@ -99,12 +99,12 @@ export function createStoredSession(
         options.token === undefined &&
         client.appCertificate &&
         options.agentUid !== undefined &&
-        !/^0+$/.test(options.agentUid)
+        !/^0+$/.test(String(options.agentUid))
             ? {
                   appId: client.appId,
                   appCertificate: client.appCertificate,
                   channel: options.channel,
-                  uid: options.agentUid,
+                  uid: String(options.agentUid),
               }
             : undefined;
     let successfullyStarted = false;
@@ -138,9 +138,13 @@ export function createStoredSession(
                     tokenExpire: expiry,
                 });
             }
+            const auth =
+                signing && client.authMode === "app-credentials" && payload.transport.token
+                    ? { authorization: `agora token="${payload.transport.token}"` }
+                    : undefined;
             const { data: result, rawResponse } = await ("agent_id" in payload
-                ? client.v3.sessions.start(payload)
-                : client.v3.sessions.startEphemeral(payload)
+                ? client.v3.sessions.start(payload, auth)
+                : client.v3.sessions.startEphemeral(payload, auth)
             ).withRawResponse();
             if (typeof result.agent_session_id !== "string" || !result.agent_session_id.trim()) {
                 throw new V3Error(rawResponse.status, result, rawResponse, {
@@ -223,6 +227,7 @@ export function createStoredSession(
         appId: client.appId,
         name: options.name ?? "session",
         ...options,
-        agentUid: options.agentUid ?? "0",
+        agentUid: String(options.agentUid ?? "0"),
+        remoteUids: options.remoteUids.map(String),
     });
 }

@@ -13,7 +13,7 @@ function deferred<T>() {
     return { promise, resolve };
 }
 function clientFor(fetch: typeof globalThis.fetch, appId = "project") {
-    return new AgoraClient({ area: Area.US, appId, authToken: "token", fetch });
+    return new AgoraClient({ area: Area.US, appId, customerId: "id", customerSecret: "secret", fetch });
 }
 function inline(client: AgoraClient) {
     return new Agent({ client }).withVariable("customer", { type: "str" });
@@ -303,7 +303,7 @@ describe("preview review regressions", () => {
             ]);
             expect(String(fetch.mock.calls[0][0])).toContain("/projects/first-project/");
             expect(new Headers(fetch.mock.calls[0][1]?.headers).get("Authorization")).toBe(
-                "agora token=signed-for-first-project",
+                'agora token="signed-for-first-project"',
             );
         } finally {
             sign.mockRestore();

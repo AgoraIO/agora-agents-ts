@@ -124,3 +124,10 @@ export const ThinkOnSpeakingActionInterrupt: AgentThinkRequestNS.OnSpeakingActio
 /** Think action when the agent is speaking: ignore the request. */
 export const ThinkOnSpeakingActionIgnore: AgentThinkRequestNS.OnSpeakingAction =
     AgentThinkRequestNS.OnSpeakingAction.Ignore;
+
+/** Gemini transcription models. */
+export const GeminiSTTModels = {
+    Transcribe35Live: "gemini-3.5-transcribe-live",
+    TranscribeLive1: "gemini-transcribe-live-1",
+    Transcribe1: "gemini-transcribe-1",
+} as const;

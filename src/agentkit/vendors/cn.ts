@@ -7,6 +7,28 @@ function requireString(value: unknown, field: string, vendor: string): asserts v
     }
 }
 
+/** Constructor options for mainland China Qwen ASR. */
+export interface QwenSTTOptions {
+    apiKey: string;
+    /** Additional provider parameters. Explicit options take precedence. */
+    additionalParams?: Record<string, unknown>;
+}
+
+/** Qwen ASR for mainland China. */
+export class QwenSTT extends BaseCNSTT {
+    constructor(private readonly options: QwenSTTOptions) {
+        super();
+        requireString(options.apiKey, "apiKey", "QwenSTT");
+    }
+
+    toConfig(): SttConfig {
+        return {
+            vendor: "qwen",
+            params: { ...this.options.additionalParams, api_key: this.options.apiKey },
+        };
+    }
+}
+
 export interface FengmingSTTOptions {
     /** Hotwords that improve recognition accuracy */
     keywords?: string[];
@@ -35,6 +57,26 @@ export class FengmingSTT extends BaseCNSTT {
             vendor: "fengming",
             ...(keywords !== undefined && { keywords }),
             ...(hasParams && { params: { ...additionalParams } }),
+        };
+    }
+}
+
+export interface StepFunSTTOptions {
+    apiKey: string;
+    additionalParams?: Record<string, unknown>;
+}
+
+/** StepFun ASR for mainland China. */
+export class StepFunSTT extends BaseCNSTT {
+    constructor(private readonly options: StepFunSTTOptions) {
+        super();
+        requireString(options.apiKey, "apiKey", "StepFunSTT");
+    }
+
+    toConfig(): SttConfig {
+        return {
+            vendor: "stepfun",
+            params: { ...this.options.additionalParams, api_key: this.options.apiKey },
         };
     }
 }
@@ -203,6 +245,74 @@ export class XfyunDialectSTT extends BaseCNSTT {
                 ...(language && { language }),
             },
         } as unknown as SttConfig;
+    }
+}
+
+export interface MiniMaxDuplexTTSOptions {
+    key: string;
+    model: string;
+    url?: string;
+    voiceSetting: MinimaxDuplexTtsParams.VoiceSetting;
+    audioSetting?: MinimaxDuplexTtsParams.AudioSetting;
+    pronunciationDict?: MinimaxDuplexTtsParams.PronunciationDict;
+    voiceModify?: MinimaxDuplexTtsParams.VoiceModify;
+    languageBoost?: string;
+    textNormalizationMode?: string;
+    subtitleEnable?: boolean;
+    subtitleType?: string;
+    continuousSound?: boolean;
+    sessionId?: string;
+    skipPatterns?: number[];
+    additionalParams?: Record<string, unknown>;
+}
+
+/** MiniMax duplex streaming TTS. Currently available only in mainland China. */
+export class MiniMaxDuplexTTS extends BaseCNTTS {
+    constructor(private readonly options: MiniMaxDuplexTTSOptions) {
+        super();
+        requireString(options.key, "key", "MiniMaxDuplexTTS");
+        requireString(options.model, "model", "MiniMaxDuplexTTS");
+        requireString(options.voiceSetting?.voice_id, "voiceSetting.voice_id", "MiniMaxDuplexTTS");
+    }
+
+    toConfig(): TtsConfig {
+        const {
+            key,
+            model,
+            url,
+            voiceSetting,
+            audioSetting,
+            pronunciationDict,
+            voiceModify,
+            languageBoost,
+            textNormalizationMode,
+            subtitleEnable,
+            subtitleType,
+            continuousSound,
+            sessionId,
+            skipPatterns,
+            additionalParams,
+        } = this.options;
+        return {
+            vendor: "minimax_duplex",
+            params: {
+                ...additionalParams,
+                key,
+                model,
+                voice_setting: voiceSetting,
+                ...(url !== undefined && { url }),
+                ...(audioSetting !== undefined && { audio_setting: audioSetting }),
+                ...(pronunciationDict !== undefined && { pronunciation_dict: pronunciationDict }),
+                ...(voiceModify !== undefined && { voice_modify: voiceModify }),
+                ...(languageBoost !== undefined && { language_boost: languageBoost }),
+                ...(textNormalizationMode !== undefined && { text_normalization_mode: textNormalizationMode }),
+                ...(subtitleEnable !== undefined && { subtitle_enable: subtitleEnable }),
+                ...(subtitleType !== undefined && { subtitle_type: subtitleType }),
+                ...(continuousSound !== undefined && { continuous_sound: continuousSound }),
+                ...(sessionId !== undefined && { session_id: sessionId }),
+            },
+            ...(skipPatterns !== undefined && { skip_patterns: skipPatterns }),
+        };
     }
 }
 
@@ -713,5 +823,64 @@ export class SpatiusAvatar extends BaseCNAvatar<number> {
                 ...(sessionExpireMinutes !== undefined && { session_expire_minutes: sessionExpireMinutes }),
             },
         };
+    }
+}
+
+namespace MinimaxDuplexTtsParams {
+    export interface VoiceSetting {
+        /** Voice identifier (e.g., female-shaonv). */
+        voice_id: string;
+        /** Speech speed multiplier. */
+        speed?: number;
+        /** Voice volume multiplier. */
+        vol?: number;
+        /** Voice pitch adjustment. */
+        pitch?: number;
+        /** Emotion preset. */
+        emotion?: string;
+        /** Whether to read LaTeX expressions. */
+        latex_read?: boolean;
+        /** Accepts any additional properties */
+        [key: string]: unknown;
+    }
+
+    /**
+     * Audio output settings.
+     */
+    export interface AudioSetting {
+        /** Audio sample rate in Hz. */
+        sample_rate?: number;
+        /** Audio output format (e.g., pcm). */
+        format?: string;
+        /** Number of audio channels. */
+        channels?: number;
+        /** Accepts any additional properties */
+        [key: string]: unknown;
+    }
+
+    /**
+     * Custom pronunciation dictionary settings.
+     */
+    export interface PronunciationDict {
+        /** Pronunciation override list. */
+        tone?: string[];
+        /** Accepts any additional properties */
+        [key: string]: unknown;
+    }
+
+    /**
+     * Voice modification settings.
+     */
+    export interface VoiceModify {
+        /** Voice modification pitch adjustment. */
+        pitch?: number;
+        /** Voice intensity adjustment. */
+        intensity?: number;
+        /** Voice timbre adjustment. */
+        timbre?: number;
+        /** Sound effect preset (e.g., spacious_echo). */
+        sound_effects?: string;
+        /** Accepts any additional properties */
+        [key: string]: unknown;
     }
 }

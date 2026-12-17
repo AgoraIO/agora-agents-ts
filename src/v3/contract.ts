@@ -704,16 +704,6 @@ export const contract: Record<string, any> = {
                 ],
                 title: "Max Call Duration Seconds",
             },
-            voicemail: {
-                anyOf: [
-                    {
-                        $ref: "#/components/schemas/VoicemailPolicy",
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
-            },
             max_silence_duration_ms: {
                 anyOf: [
                     {
@@ -730,16 +720,6 @@ export const contract: Record<string, any> = {
                 anyOf: [
                     {
                         $ref: "#/components/schemas/SessionEndCallPolicy",
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
-            },
-            transfer: {
-                anyOf: [
-                    {
-                        $ref: "#/components/schemas/TransferPolicy",
                     },
                     {
                         type: "null",
@@ -801,16 +781,6 @@ export const contract: Record<string, any> = {
                 ],
                 title: "Max Call Duration Seconds",
             },
-            voicemail: {
-                anyOf: [
-                    {
-                        $ref: "#/components/schemas/CampaignVoicemailPolicy",
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
-            },
             max_silence_duration_ms: {
                 anyOf: [
                     {
@@ -828,16 +798,6 @@ export const contract: Record<string, any> = {
                 anyOf: [
                     {
                         $ref: "#/components/schemas/CampaignEndCallPolicy",
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
-            },
-            transfer: {
-                anyOf: [
-                    {
-                        $ref: "#/components/schemas/CampaignTransferPolicy",
                     },
                     {
                         type: "null",
@@ -884,7 +844,6 @@ export const contract: Record<string, any> = {
         },
         additionalProperties: false,
         type: "object",
-        required: ["contacts", "pending", "calling", "completed", "failed", "canceled"],
         title: "CampaignCounts",
     },
     CampaignCreate: {
@@ -961,22 +920,13 @@ export const contract: Record<string, any> = {
         additionalProperties: false,
         type: "object",
         title: "CampaignDeleteResponse",
+        required: ["deleted"],
     },
     CampaignEndCallPolicy: {
         properties: {
-            on_conversation_complete: {
-                type: "boolean",
-                title: "On Conversation Complete",
-                default: false,
-            },
             on_user_request: {
                 type: "boolean",
                 title: "On User Request",
-                default: false,
-            },
-            on_fax: {
-                type: "boolean",
-                title: "On Fax",
                 default: false,
             },
             on_ai_assistant: {
@@ -1030,14 +980,14 @@ export const contract: Record<string, any> = {
         properties: {
             idle_timeout_ms: {
                 type: "integer",
-                maximum: 259200000.0,
+                maximum: 3600000,
                 minimum: 0.0,
                 title: "Idle Timeout Ms",
                 default: 30000,
             },
             max_duration_ms: {
                 type: "integer",
-                maximum: 259200000.0,
+                maximum: 3600000,
                 minimum: 1000.0,
                 title: "Max Duration Ms",
                 default: 259200000,
@@ -1246,20 +1196,6 @@ export const contract: Record<string, any> = {
         },
         additionalProperties: false,
         type: "object",
-        required: [
-            "campaign_id",
-            "name",
-            "status",
-            "agent_id",
-            "transport",
-            "lifecycle",
-            "schedule",
-            "counts",
-            "create_ts",
-            "start_ts",
-            "complete_ts",
-            "failure",
-        ],
         title: "CampaignResponse",
     },
     CampaignTransferPolicy: {
@@ -1365,7 +1301,6 @@ export const contract: Record<string, any> = {
         },
         additionalProperties: false,
         type: "object",
-        required: ["type", "from"],
         title: "CampaignTransportResponse",
     },
     CampaignVoicemailPolicy: {
@@ -1797,17 +1732,6 @@ export const contract: Record<string, any> = {
                 ],
                 description:
                     "Inbound agent end-call controls. Requires an agent; omitted flags default to false. An empty/all-false object disables the owned policy.",
-            },
-            transfer: {
-                anyOf: [
-                    {
-                        $ref: "#/components/schemas/TransferPolicy",
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
-                description: "Reserved for runtime support; requests containing this field are rejected.",
             },
         },
         additionalProperties: false,
@@ -2471,6 +2395,7 @@ export const contract: Record<string, any> = {
         additionalProperties: false,
         type: "object",
         title: "NumberDeleteResponse",
+        required: ["deleted"],
     },
     NumberListData: {
         properties: {
@@ -2621,7 +2546,6 @@ export const contract: Record<string, any> = {
         },
         additionalProperties: false,
         type: "object",
-        required: ["number_id", "number", "create_ts"],
         title: "NumberResponse",
     },
     Pacing: {
@@ -2798,7 +2722,7 @@ export const contract: Record<string, any> = {
         },
         additionalProperties: false,
         type: "object",
-        required: ["fields", "mode"],
+        required: ["mode"],
         title: "PublicByokCredential",
     },
     PublicEphemeralSessionCreate: {
@@ -3408,23 +3332,46 @@ export const contract: Record<string, any> = {
                 title: "Token",
             },
             uid: {
-                type: "string",
-                minLength: 1,
-                maxLength: 255,
-                title: "Uid",
-                description: "UID the agent uses to join the channel. Omit it to let the server assign one.",
+                oneOf: [
+                    {
+                        type: "string",
+                        title: "String",
+                        minLength: 1,
+                        maxLength: 255,
+                    },
+                    {
+                        type: "integer",
+                        title: "Integer",
+                        minimum: 0,
+                        maximum: 4294967295,
+                    },
+                ],
+                default: "0",
+                description:
+                    'The user ID the agent uses in the channel. Pass a string of up to 255 characters, such as `"1002"` or `"agent-bot"`, or an integer from 0 to 4294967295, such as `1002`. Omit it, or pass `0`, to let Agora assign a user ID that differs from `subscribe_uids`.',
             },
             subscribe_uids: {
-                items: {
-                    type: "string",
-                    minLength: 1,
-                    maxLength: 255,
-                },
                 type: "array",
-                maxItems: 1,
                 minItems: 1,
-                title: "Subscribe Uids",
-                uniqueItems: true,
+                maxItems: 1,
+                items: {
+                    oneOf: [
+                        {
+                            type: "string",
+                            title: "String",
+                            minLength: 1,
+                            maxLength: 255,
+                        },
+                        {
+                            type: "integer",
+                            title: "Integer",
+                            minimum: 1,
+                            maximum: 4294967295,
+                        },
+                    ],
+                },
+                description:
+                    "The user ID of the participant the agent talks to, as a string or an integer. Pass exactly one user ID.",
             },
             encryption: {
                 anyOf: [
@@ -4105,7 +4052,6 @@ export const contract: Record<string, any> = {
         },
         additionalProperties: false,
         type: "object",
-        required: ["agent_session_id", "start_ts", "status"],
         title: "SessionResponse",
     },
     SessionStartResponse: {
@@ -4158,7 +4104,6 @@ export const contract: Record<string, any> = {
         },
         additionalProperties: false,
         type: "object",
-        required: ["agent_session_id", "start_ts", "status"],
         title: "SessionSummary",
     },
     SessionTransportPatch: {
@@ -4358,7 +4303,6 @@ export const contract: Record<string, any> = {
         },
         additionalProperties: false,
         type: "object",
-        required: ["hostname", "port", "transport"],
         title: "SipTrunkOutput",
     },
     SkipPattern: {
@@ -9032,19 +8976,9 @@ export const contract: Record<string, any> = {
     },
     SessionEndCallPolicy: {
         properties: {
-            on_conversation_complete: {
-                type: "boolean",
-                title: "On Conversation Complete",
-                default: false,
-            },
             on_user_request: {
                 type: "boolean",
                 title: "On User Request",
-                default: false,
-            },
-            on_fax: {
-                type: "boolean",
-                title: "On Fax",
                 default: false,
             },
             on_ai_assistant: {
@@ -9064,11 +8998,6 @@ export const contract: Record<string, any> = {
     },
     InboundEndCallPolicy: {
         properties: {
-            on_conversation_complete: {
-                type: "boolean",
-                title: "On Conversation Complete",
-                default: false,
-            },
             on_user_request: {
                 type: "boolean",
                 title: "On User Request",
@@ -9082,11 +9011,6 @@ export const contract: Record<string, any> = {
             on_ai_assistant: {
                 type: "boolean",
                 title: "On Ai Assistant",
-                default: false,
-            },
-            on_fax: {
-                type: "boolean",
-                title: "On Fax",
                 default: false,
             },
         },

@@ -8,6 +8,7 @@ import {
     AgoraV3Error,
     asValidation,
     PreconditionFailedError,
+    V3ConfigurationError,
     V3ConnectionError,
     V3Error,
     V3TimeoutError,
@@ -66,6 +67,7 @@ export class V3Transport {
         private readonly baseUrl: () => string,
         private readonly authorization: () => string,
         private readonly extraHeaders: Record<string, string> | undefined,
+        private readonly basicAuth: boolean,
     ) {}
     request<T>(
         method: string,
@@ -94,6 +96,14 @@ export class V3Transport {
             if (body && typeof body === "object" && "idempotencyKey" in body)
                 throw new V3ValidationError("idempotencyKey is not supported by this operation");
             const bodySnapshot = body === undefined ? undefined : JSON.parse(JSON.stringify(body));
+            const pstn =
+                /^\/(numbers|campaigns)(\/|$)/.test(path) ||
+                (method === "POST" &&
+                    ["/sessions", "/sessions/ephemeral"].includes(path) &&
+                    bodySnapshot?.transport?.type === "telephony");
+            const pstnError =
+                "PSTN operations require Basic authentication. Keep appId and configure customerId and customerSecret from Agora Console RESTful API keys. An App Certificate or token alone cannot be used.";
+            if (pstn && !this.basicAuth) throw new V3ConfigurationError(pstnError);
             // Reject removed preview pipelines even for JavaScript/untyped callers.
             for (const pipeline of [
                 bodySnapshot?.pipeline,
@@ -139,6 +149,7 @@ export class V3Transport {
                     resolved[key] = value;
                 }
             }
+            if (pstn && !/^Basic /i.test(resolved.authorization ?? "")) throw new V3ConfigurationError(pstnError);
             // Observe the last attempt so failures keep their cause and late
             // failures after an HTTP response still surface as API errors.
             let attempt: { response?: Response; error?: unknown } = {};

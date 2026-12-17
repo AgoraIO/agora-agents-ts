@@ -65,26 +65,24 @@ export function validateSessionStart(request: SessionStartRequest | EphemeralSes
     if (transport.type === "rtc") {
         if (!transport.channel || [...transport.channel].length > 256)
             throw new V3ValidationError("channel must contain 1–256 characters");
-        if (
-            transport.uid !== undefined &&
-            (typeof transport.uid !== "string" || !transport.uid.trim() || [...transport.uid].length > 255)
-        )
-            throw new V3ValidationError("uid must be nonempty");
+        const validUid = (value: unknown, min: number) =>
+            typeof value === "number"
+                ? Number.isInteger(value) && value >= min && value <= 4294967295
+                : typeof value === "string" && !!value.trim() && [...value].length <= 255;
+        if (transport.uid !== undefined && !validUid(transport.uid, 0)) throw new V3ValidationError("Invalid RTC uid");
         if (
             !Array.isArray(transport.subscribe_uids) ||
             transport.subscribe_uids.length !== 1 ||
-            typeof transport.subscribe_uids[0] !== "string" ||
-            !transport.subscribe_uids[0].trim() ||
-            [...transport.subscribe_uids[0]].length > 255 ||
+            !validUid(transport.subscribe_uids[0], 1) ||
             transport.subscribe_uids[0] === "*" ||
-            /^0+$/.test(transport.subscribe_uids[0])
+            /^0+$/.test(String(transport.subscribe_uids[0]))
         )
             throw new V3ValidationError("Exactly one non-wildcard subscriber UID is required");
-        const numeric = (uid: string) => /^[0-9]+$/.test(uid);
+        const numeric = (uid: string | number) => /^[0-9]+$/.test(String(uid));
         if (
             transport.uid !== undefined &&
-            transport.uid !== "0" &&
-            numeric(transport.uid) !== numeric(transport.subscribe_uids[0])
+            String(transport.uid) !== "0" &&
+            numeric(transport.uid) !== numeric(transport.subscribe_uids[0]!)
         )
             throw new V3ValidationError("Agent and subscriber must use the same UID type");
         if (transport.audio_scenario !== undefined && !["aiserver", "chorus"].includes(transport.audio_scenario))
@@ -114,6 +112,8 @@ export function validateSessionStart(request: SessionStartRequest | EphemeralSes
                 !transport.encryption.key
             )
                 throw new V3ValidationError("Invalid RTC encryption mode/key");
+            if (transport.encryption.mode.endsWith("_gcm2") && !transport.encryption.salt)
+                throw new V3ValidationError("RTC GCM2 requires salt");
             if (transport.encryption.salt != null && !/^[A-Za-z0-9+/]{43}=$/.test(transport.encryption.salt))
                 throw new V3ValidationError("Invalid RTC encryption salt");
         }
@@ -122,9 +122,7 @@ export function validateSessionStart(request: SessionStartRequest | EphemeralSes
             throw new V3ValidationError("telephony.from must be a registered number UUID");
         if (!/^\+[1-9][0-9]{1,14}$/.test(transport.to)) throw new V3ValidationError("telephony.to must be E.164");
     } else throw new V3ValidationError("Unsupported session transport");
-    range(request.lifecycle?.idle_timeout_ms, 0, 3600000, "idle_timeout_ms");
-    range(request.lifecycle?.max_duration_ms, 1000, 3600000, "max_duration_ms");
-    range(request.lifecycle?.graceful_stop?.timeout_ms, 0, 120000, "graceful_stop.timeout_ms");
+    validateLifecycle(request.lifecycle);
     if (request.data_policy?.retention !== undefined && !["none", "30_days"].includes(request.data_policy.retention))
         throw new V3ValidationError("Invalid data_policy.retention");
     for (const [name, value] of Object.entries(request.values ?? {})) {
@@ -201,4 +199,12 @@ export class SessionLifecycleResource {
             options,
         );
     }
+}
+
+export function validateLifecycle(lifecycle?: Schema.Lifecycle | null): void {
+    if ((lifecycle?.idle_timeout_ms ?? 0) > (lifecycle?.max_duration_ms ?? 300000))
+        throw new V3ValidationError("idle_timeout_ms exceeds max_duration_ms");
+    range(lifecycle?.idle_timeout_ms, 0, 3600000, "idle_timeout_ms");
+    range(lifecycle?.max_duration_ms, 1000, 3600000, "max_duration_ms");
+    range(lifecycle?.graceful_stop?.timeout_ms, 0, 120000, "graceful_stop.timeout_ms");
 }

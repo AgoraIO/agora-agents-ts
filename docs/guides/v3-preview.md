@@ -1,4 +1,24 @@
 ---
+
+## Migrating from v2
+
+Calling `createSession` on an inline agent now creates an ephemeral session. The same method on a saved agent starts a session by agent ID. Neither path falls back to v2. Choose one explicit RTC subscriber. Wildcards and multiple subscribers are unsupported.
+
+For low-level clients, replace the join request with one of the following project endpoints.
+
+| Endpoint | Request |
+| --- | --- |
+| POST /sessions/ephemeral | Inline `agent` plus `transport` |
+| POST /sessions | Saved `agent_id` plus `transport` |
+
+Move channel, token, agent UID and remote UIDs into RTC transport as `channel`, `token`, `uid` and `subscribe_uids`. Move provider settings into `agent.pipeline` and use milliseconds for `lifecycle.idle_timeout_ms`. Saved BYOK credentials require secret references. Inline agents can supply provider credentials directly.
+
+Persist the returned `agent_session_id` separately from the saved agent ID. Read status after a restart with `await client.v3.sessions.get({ agentSessionId: sessionId })`. Session updates replace the full messages or LLM parameters supplied. Include the initial system message to retain instructions.
+
+RTC sessions support token authentication. For phone calls, numbers and campaigns configure Basic authentication with `appId, customerId, customerSecret` from the project and Agora Console RESTful API keys. The SDK enforces this policy before HTTP. Use a registered number ID for `from` and an E.164 destination for `to`. Omit RTC settings. Campaigns require a saved agent.
+
+The provisional contract supports cascaded pipelines. Realtime and MLLM builders and conversation controls remain pending confirmation. They cannot currently run on Platform sessions. Audit preset and pipeline IDs, speech controls, history and turn retrieval before switching.
+
 title: Stored-agent API transport
 description: Public routing, token and Basic authentication, supported configuration mappings, and update semantics.
 ---
@@ -25,7 +45,6 @@ Use app credentials for fresh ConvoAI REST tokens, supply `authToken`, or config
 
 ## 2. Session routing
 
-Ordinary inline `Agent.createSession()` retains the established session transport and controls. Secret references, variable definitions, or new session options automatically select ephemeral startup. `SavedAgent.createSession()` starts the saved identity. The application does not select an API version.
 
 Saved configuration IDs and running session IDs are distinct. Never send a new session ID to an old running-agent endpoint. The session adapter handles start, stop, get-info, and runtime updates; unsupported conversation controls fail locally. See [session options](./saved-agents.md#session-options-and-status).
 
@@ -90,5 +109,3 @@ On ephemeral startup, existing `parameters.opt_out` maps to session retention; `
 The [OpenAPI handoff](../../openapi.yaml) and [JSON generation snapshot](../../src/v3/openapi.json) describe the same corrected contract, including cascaded pipelines and 24-hour idempotency. `python3 scripts/generate-v3-preview.py` regenerates wire types, resource methods, and mapping validators from that single JSON snapshot; run the repository formatter afterward. The handwritten session adapter preserves lifecycle normalization and survives regeneration. This remains a custom generator, not Fern; `.fernignore` protects the source and handoff. Schema inclusion does not claim that every rollout-dependent feature is live.
 
 See the [32-operation reference](../reference/v3.md). Tests are mocked and examples are compiled; no live endpoint verification is claimed.
-
-Realtime/MLLM pipelines are excluded from saved-agent and ephemeral-session APIs in this preview. Existing inline MLLM sessions remain supported, but cannot use saving, secret references, or options that require the new session API. Unsupported combinations fail before HTTP.

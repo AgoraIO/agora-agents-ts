@@ -3,6 +3,7 @@ import type { BaseRequestOptions } from "../BaseClient.js";
 import type { HttpResponsePromise } from "../core/fetcher/HttpResponsePromise.js";
 import type * as T from "./campaign-schema.js";
 import { V3Error } from "./errors.js";
+import { validateLifecycle } from "./session-lifecycle.js";
 import { omit, segment, snapshotPagination, type V3Transport } from "./transport.js";
 export class CampaignsResource {
     constructor(private transport: V3Transport) {}
@@ -10,6 +11,7 @@ export class CampaignsResource {
         request: T.CampaignCreate & { appid?: string; idempotencyKey?: string },
         options?: BaseRequestOptions,
     ): HttpResponsePromise<T.CampaignResponse> {
+        validateLifecycle(request.lifecycle);
         return this.transport.request(
             "POST",
             "/campaigns",
@@ -79,6 +81,7 @@ export class CampaignsResource {
         request: T.CampaignPatch & { appid?: string; id: string; ifMatch: string },
         options?: BaseRequestOptions,
     ): HttpResponsePromise<T.CampaignResponse> {
+        validateLifecycle(request.lifecycle);
         return this.transport.request(
             "PATCH",
             `/campaigns/${segment(request.id)}`,

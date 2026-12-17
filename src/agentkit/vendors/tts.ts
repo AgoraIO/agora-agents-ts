@@ -15,6 +15,101 @@ import type { TtsConfig } from "../types.js";
 import type { CartesiaSampleRate, ElevenLabsSampleRate, GoogleTTSSampleRate, MicrosoftSampleRate } from "./base.js";
 import { BaseTTS } from "./base.js";
 
+/** Constructor options for global Speko TTS. */
+export interface SpekoTTSOptions<SR extends number = number> {
+    apiKey: string;
+    /** Output audio sample rate in Hz. Use 24000 for 24 kHz output. */
+    sampleRate: SR;
+    /** Skip patterns for bracketed content. */
+    skipPatterns?: number[];
+    /** Additional provider parameters. Explicit options take precedence. */
+    additionalParams?: Record<string, unknown>;
+}
+
+/** Speko TTS for global deployments. */
+export class SpekoTTS<SR extends number = number> extends BaseTTS<SR> {
+    constructor(private readonly options: SpekoTTSOptions<SR>) {
+        super();
+        requireString(options.apiKey, "apiKey", "SpekoTTS");
+        if (!Number.isFinite(options.sampleRate) || options.sampleRate <= 0) {
+            throw new Error("SpekoTTS requires a positive sampleRate");
+        }
+    }
+
+    toConfig(): TtsConfig {
+        const { apiKey, sampleRate, skipPatterns, additionalParams } = this.options;
+        return {
+            vendor: "speko",
+            params: { ...additionalParams, api_key: apiKey, sample_rate: sampleRate },
+            ...(skipPatterns !== undefined && { skip_patterns: skipPatterns }),
+        };
+    }
+}
+
+export interface SonioxTTSOptions {
+    apiKey: string;
+    baseUrl?: string;
+    model?: string;
+    language?: string;
+    voice?: string;
+    sampleRate?: number;
+    /** Speech rate multiplier, from 0.7 to 1.3 inclusive. */
+    speed?: number;
+    reduceSilence?: boolean;
+    returnTimestamps?: boolean;
+    clientReferenceId?: string;
+    dump?: boolean;
+    skipPatterns?: number[];
+    additionalParams?: Record<string, unknown>;
+}
+
+/** Soniox streaming TTS. Only apiKey is required. */
+export class SonioxTTS extends BaseTTS {
+    constructor(private readonly options: SonioxTTSOptions) {
+        super();
+        requireString(options.apiKey, "apiKey", "SonioxTTS");
+        if (options.speed !== undefined && !(options.speed >= 0.7 && options.speed <= 1.3)) {
+            throw new Error("SonioxTTS speed must be between 0.7 and 1.3");
+        }
+    }
+
+    toConfig(): TtsConfig {
+        const {
+            apiKey,
+            baseUrl,
+            model,
+            language,
+            voice,
+            sampleRate,
+            speed,
+            reduceSilence,
+            returnTimestamps,
+            clientReferenceId,
+            dump,
+            skipPatterns,
+            additionalParams,
+        } = this.options;
+        return {
+            vendor: "soniox",
+            params: {
+                ...additionalParams,
+                api_key: apiKey,
+                ...(baseUrl !== undefined && { base_url: baseUrl }),
+                ...(model !== undefined && { model }),
+                ...(language !== undefined && { language }),
+                ...(voice !== undefined && { voice }),
+                ...(sampleRate !== undefined && { sample_rate: sampleRate }),
+                ...(speed !== undefined && { speed }),
+                ...(reduceSilence !== undefined && { reduce_silence: reduceSilence }),
+                ...(returnTimestamps !== undefined && { return_timestamps: returnTimestamps }),
+                ...(clientReferenceId !== undefined && { client_reference_id: clientReferenceId }),
+                ...(dump !== undefined && { dump }),
+            },
+            ...(skipPatterns !== undefined && { skip_patterns: skipPatterns }),
+        };
+    }
+}
+
 /** Gemini 3.8 Flash TTS model. */
 export const GeminiTTSModels = {
     Flash38: "gemini-3.8-flash-tts",
@@ -705,67 +800,6 @@ export class TypecastTTS extends BaseTTS {
                 api_key: apiKey,
                 voice_id: voiceId,
                 model,
-            },
-            ...(skipPatterns && { skip_patterns: skipPatterns }),
-        };
-    }
-}
-
-/**
- * Constructor options for Hume AI TTS.
- */
-export interface HumeAITTSOptions {
-    /** Hume AI API key */
-    key: string;
-    /** Configuration ID */
-    configId?: string;
-    /** Hume AI voice ID */
-    voiceId: string;
-    /** Base URL for the Hume AI API */
-    baseUrl?: string;
-    /** Voice provider type */
-    provider: "HUME_AI" | "CUSTOM_VOICE";
-    /** Playback speed of the generated speech */
-    speed?: number;
-    /** Duration of silence in seconds to add at the end of each utterance */
-    trailingSilence?: number;
-    /** Skip patterns for bracketed content */
-    skipPatterns?: number[];
-}
-
-/**
- * Hume AI TTS vendor.
- *
- * @example
- * ```typescript
- * const tts = new HumeAITTS({
- *   key: process.env.HUME_API_KEY,
- *   voiceId: 'voice-id',
- *   provider: 'CUSTOM_VOICE',
- * });
- * ```
- */
-export class HumeAITTS extends BaseTTS {
-    private readonly options: HumeAITTSOptions;
-
-    constructor(options: HumeAITTSOptions) {
-        super();
-        this.options = options;
-    }
-
-    toConfig(): TtsConfig {
-        const { key, configId, voiceId, baseUrl, provider, speed, trailingSilence, skipPatterns } = this.options;
-
-        return {
-            vendor: "humeai",
-            params: {
-                key,
-                voice_id: voiceId,
-                ...(baseUrl && { base_url: baseUrl }),
-                provider,
-                ...(speed !== undefined && { speed }),
-                ...(trailingSilence !== undefined && { trailing_silence: trailingSilence }),
-                ...(configId && { config_id: configId }),
             },
             ...(skipPatterns && { skip_patterns: skipPatterns }),
         };

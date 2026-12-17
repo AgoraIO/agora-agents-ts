@@ -21,7 +21,7 @@ import {
 
 const response = (data: unknown) =>
     new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json", ETag: '"1"' } });
-function setup(credentials = false) {
+function setup(credentials = false, basic = false) {
     const fetch = vi.fn(async () =>
         response({
             agent_id: "saved",
@@ -34,7 +34,7 @@ function setup(credentials = false) {
     const client = new AgoraClient({
         area: Area.US,
         appId: credentials ? "a".repeat(32) : "app",
-        authToken: "token",
+        ...(basic ? { customerId: "id", customerSecret: "secret" } : { authToken: "token" }),
         ...(credentials ? { appCertificate: "b".repeat(32) } : {}),
         fetch,
     });
@@ -178,7 +178,7 @@ describe("Platform docs feedback", () => {
         expect(body(fetch, 2).transport.token).toBeUndefined();
     });
     it("creates saved and unsaved outbound calls and accepts full inbound end-call policy", async () => {
-        const { client, fetch } = setup();
+        const { client, fetch } = setup(false, true);
         const saved = await SavedAgent.get(client, "saved");
         const opts = {
             from: "12345678-1234-1234-1234-123456789abc",
@@ -294,4 +294,18 @@ describe("Platform docs feedback", () => {
             }
         expect(fetch).not.toHaveBeenCalled();
     });
+});
+
+it("rejects PSTN operations before HTTP with RTC-only credentials", async () => {
+    const fetch = vi.fn();
+    const client = new AgoraClient({ area: Area.US, appId: "a".repeat(32), appCertificate: "b".repeat(32), fetch });
+    const phone = { from: "12345678-1234-1234-1234-123456789abc", to: "+12025550123" };
+    const hint = /customerId and customerSecret/;
+    await expect(new Agent({ client }).call(phone).start()).rejects.toThrow(hint);
+    await expect(
+        client.v3.sessions.start({ agent_id: "saved", transport: { type: "telephony", ...phone } }),
+    ).rejects.toThrow(hint);
+    await expect(client.numbers.list()).rejects.toThrow(hint);
+    await expect(client.campaigns.list()).rejects.toThrow(hint);
+    expect(fetch).not.toHaveBeenCalled();
 });

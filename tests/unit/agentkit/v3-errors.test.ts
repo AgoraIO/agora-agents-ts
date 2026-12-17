@@ -32,7 +32,8 @@ function setup(fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<
     const client = new AgoraClient({
         area: Area.US,
         appId: "app",
-        authToken: "secret-token",
+        customerId: "id",
+        customerSecret: "secret",
         fetch: mock,
         v3: { baseUrl: "https://staging.test" },
     });

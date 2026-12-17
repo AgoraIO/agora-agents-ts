@@ -251,8 +251,9 @@ export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends BaseAgoraC
                 this._options,
                 this.appId,
                 () => v3Base ?? "https://preview.ai.agora.io",
-                authorization,
+                () => authorization().replace(/^agora token=(.+)$/, 'agora token="$1"'),
                 options.v3?.headers,
+                authMode === "basic",
             ),
         );
     }

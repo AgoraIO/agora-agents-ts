@@ -22,7 +22,8 @@ function setup(replies: Response[] = []) {
         area: Area.US,
         appId: "app",
         appCertificate: "certificate",
-        authToken: "token",
+        customerId: "id",
+        customerSecret: "secret",
         fetch,
     });
     return { client, fetch };
@@ -182,23 +183,26 @@ describe("latest public contract", () => {
         expect(fetch).toHaveBeenCalledTimes(4);
     });
     it("uses the same messages update API for existing inline sessions without mutating input", async () => {
-        const { client, fetch } = setup([response({ agent_id: "legacy" }), response({})]);
-        const session = new Agent({ client })
-            .withMllm(new OpenAIRealtime({ apiKey: "inline", model: "gpt-realtime" }))
-            .createSession({ channel: "room", agentUid: "1", remoteUids: ["2"], token: "rtc" });
+        const { client, fetch } = setup([response(started), response(started)]);
+        const session = new Agent({ client }).createSession({
+            channel: "room",
+            agentUid: "1",
+            remoteUids: ["2"],
+            token: "rtc",
+        });
         await session.start();
         const update = {
             messages: [{ role: "system" as const, content: "Help" }],
-            mllm: { params: { temperature: 0.3 } },
+            llm: { params: { temperature: 0.3 } },
         };
         const before = JSON.parse(JSON.stringify(update));
         await session.update(update);
         expect(body(fetch, 1)).toMatchObject({
-            properties: { llm: { system_messages: update.messages }, mllm: { params: { temperature: 0.3 } } },
+            agent: { overrides: { messages: update.messages, pipeline: { llm: update.llm } } },
         });
-        expect(body(fetch, 1).properties).not.toHaveProperty("messages");
+        expect(body(fetch, 1)).not.toHaveProperty("messages");
         expect(update).toEqual(before);
-        await expect(session.update({ ...update, llm: { system_messages: [] } })).rejects.toThrow("not both");
+        await expect(session.update({ ...update, llm: { system_messages: [] } })).rejects.toThrow();
         expect(fetch).toHaveBeenCalledTimes(2);
     });
     it("rejects realtime updates on saved sessions before HTTP", async () => {

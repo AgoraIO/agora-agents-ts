@@ -1,3 +1,4 @@
+import { GeminiSTTModels } from "../constants.js";
 /**
  * Type-safe STT (Speech-to-Text) vendor classes.
  */
@@ -12,14 +13,77 @@ function _requireString(value: unknown, field: string, vendor: string): asserts 
     }
 }
 
+/** Constructor options for global Speko ASR. */
+export interface SpekoSTTOptions {
+    apiKey: string;
+    /** Additional provider parameters. The explicit API key takes precedence. */
+    additionalParams?: Record<string, unknown>;
+}
+
+/** Speko ASR for global deployments. */
+export class SpekoSTT extends BaseSTT {
+    constructor(private readonly options: SpekoSTTOptions) {
+        super();
+        _requireString(options.apiKey, "apiKey", "SpekoSTT");
+    }
+
+    toConfig(): SttConfig {
+        return {
+            vendor: "speko",
+            params: { ...this.options.additionalParams, api_key: this.options.apiKey },
+        };
+    }
+}
+
+/** Constructor options for global ElevenLabs ASR. */
+export interface ElevenLabsSTTOptions {
+    apiKey: string;
+    /** Additional provider parameters. Explicit options take precedence. */
+    additionalParams?: Record<string, unknown>;
+}
+
+/** ElevenLabs ASR for global deployments. */
+export class ElevenLabsSTT extends BaseSTT {
+    constructor(private readonly options: ElevenLabsSTTOptions) {
+        super();
+        _requireString(options.apiKey, "apiKey", "ElevenLabsSTT");
+    }
+
+    toConfig(): SttConfig {
+        return {
+            vendor: "elevenlabs",
+            params: { ...this.options.additionalParams, api_key: this.options.apiKey },
+        };
+    }
+}
+
+/** Constructor options for global Fish Audio ASR. */
+export interface FishAudioSTTOptions {
+    apiKey: string;
+    /** Additional provider parameters. Explicit options take precedence. */
+    additionalParams?: Record<string, unknown>;
+}
+
+/** Fish Audio ASR for global deployments. */
+export class FishAudioSTT extends BaseSTT {
+    constructor(private readonly options: FishAudioSTTOptions) {
+        super();
+        _requireString(options.apiKey, "apiKey", "FishAudioSTT");
+    }
+
+    toConfig(): SttConfig {
+        return {
+            vendor: "fishaudio",
+            params: { ...this.options.additionalParams, api_key: this.options.apiKey },
+        };
+    }
+}
+
 function isDeepgramManagedModel(model: string | undefined): model is DeepgramPresetModel {
     return model !== undefined && DeepgramPresetModels.includes(model.trim().toLowerCase() as DeepgramPresetModel);
 }
 
-/** Gemini transcription models. */
-export const GeminiSTTModels = {
-    Transcribe35Live: "gemini-3.5-transcribe-live",
-} as const;
+export { GeminiSTTModels };
 
 /** A Gemini transcription model. Known models autocomplete while newer model names remain accepted. */
 export type GeminiSTTModel = (typeof GeminiSTTModels)[keyof typeof GeminiSTTModels] | (string & {});

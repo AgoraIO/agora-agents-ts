@@ -42,27 +42,23 @@ export type AvatarVendor = "akool" | "liveavatar" | "anam" | "sensetime" | "spat
 export type CallPolicy = {
     max_ring_duration_ms?: number | null;
     max_call_duration_seconds?: number | null;
-    voicemail?: VoicemailPolicy | null;
     max_silence_duration_ms?: number | null;
     end_call?: SessionEndCallPolicy | null;
-    transfer?: TransferPolicy | null;
 };
 export type CallingDay = { weekday: "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun"; ranges: Array<TimeRange> };
 export type CampaignCallPolicy = {
     max_ring_duration_ms?: number | null;
     max_call_duration_seconds?: number | null;
-    voicemail?: CampaignVoicemailPolicy | null;
     max_silence_duration_ms?: number | null;
     end_call?: CampaignEndCallPolicy | null;
-    transfer?: CampaignTransferPolicy | null;
 };
 export type CampaignCounts = {
-    contacts: number;
-    pending: number;
-    calling: number;
-    completed: number;
-    failed: number;
-    canceled: number;
+    contacts?: number;
+    pending?: number;
+    calling?: number;
+    completed?: number;
+    failed?: number;
+    canceled?: number;
 };
 export type CampaignCreate = {
     name: string;
@@ -74,14 +70,8 @@ export type CampaignCreate = {
     schedule: ImmediateSchedule | ScheduledSchedule;
     data_policy?: DataPolicy;
 };
-export type CampaignDeleteResponse = { deleted?: true };
-export type CampaignEndCallPolicy = {
-    on_conversation_complete?: boolean;
-    on_user_request?: boolean;
-    on_fax?: boolean;
-    on_ai_assistant?: boolean;
-    on_voicemail?: boolean;
-};
+export type CampaignDeleteResponse = { deleted: true };
+export type CampaignEndCallPolicy = { on_user_request?: boolean; on_ai_assistant?: boolean; on_voicemail?: boolean };
 export type CampaignFailure = { code: string; provider?: string | null; message: string; ts: number };
 export type CampaignLifecycle = { idle_timeout_ms?: number; max_duration_ms?: number; graceful_stop?: GracefulStop };
 export type CampaignListData = { count: number; list: Array<CampaignResponse> };
@@ -93,18 +83,18 @@ export type CampaignPatch = {
     transport?: CampaignTransportPatch | null;
 };
 export type CampaignResponse = {
-    campaign_id: string;
-    name: string;
-    status: "scheduled" | "running" | "paused" | "completed" | "canceled" | "failed";
-    agent_id: string;
-    transport: CampaignTransportResponse;
-    lifecycle: CampaignLifecycle;
-    schedule: ImmediateSchedule | ScheduledSchedule;
-    counts: CampaignCounts;
-    create_ts: number;
-    start_ts: number | null;
-    complete_ts: number | null;
-    failure: CampaignFailure | null;
+    campaign_id?: string;
+    name?: string;
+    status?: "scheduled" | "running" | "paused" | "completed" | "canceled" | "failed";
+    agent_id?: string;
+    transport?: CampaignTransportResponse;
+    lifecycle?: CampaignLifecycle;
+    schedule?: ImmediateSchedule | ScheduledSchedule;
+    counts?: CampaignCounts;
+    create_ts?: number;
+    start_ts?: number | null;
+    complete_ts?: number | null;
+    failure?: CampaignFailure | null;
 };
 export type CampaignTransferPolicy = { phone_number: string; description: string };
 export type CampaignTransport = {
@@ -114,8 +104,8 @@ export type CampaignTransport = {
 };
 export type CampaignTransportPatch = { call_policy?: CampaignCallPolicy | null };
 export type CampaignTransportResponse = {
-    type: "telephony";
-    from: Array<string>;
+    type?: "telephony";
+    from?: Array<string>;
     call_policy?: CampaignCallPolicy | null;
 };
 export type CampaignVoicemailPolicy = { mode: "continue" | "hangup" };
@@ -190,7 +180,6 @@ export type InboundCallPolicy = {
     max_call_duration_seconds?: number | null;
     max_silence_duration_ms?: number | null;
     end_call?: InboundEndCallPolicy | null;
-    transfer?: TransferPolicy | null;
 };
 export type InboundInput = { agent: string | null; call_policy?: InboundCallPolicy | null };
 export type InboundOutput = { agent: string | null; call_policy?: InboundCallPolicy | null };
@@ -230,7 +219,7 @@ export type NumberCreate = {
     sip_trunk: SipTrunkInput;
     inbound?: InboundInput | null;
 };
-export type NumberDeleteResponse = { deleted?: true };
+export type NumberDeleteResponse = { deleted: true };
 export type NumberListData = { count: number; list: Array<NumberResponse> };
 export type NumberListResponse = { data: NumberListData; has_more: boolean; next_cursor: string | null };
 export type NumberPatch = {
@@ -240,12 +229,12 @@ export type NumberPatch = {
     inbound?: InboundInput | null;
 };
 export type NumberResponse = {
-    number_id: string;
-    number: string;
+    number_id?: string;
+    number?: string;
     description?: string | null;
     sip_trunk?: SipTrunkOutput | null;
     inbound?: InboundOutput | null;
-    create_ts: number;
+    create_ts?: number;
 };
 export type Pacing = { max_concurrent?: number; max_calls_per_second?: number | null };
 export type PacingPatch = { max_concurrent?: number | null; max_calls_per_second?: number | null };
@@ -257,7 +246,7 @@ export type PublicAgentInput = {
     pipeline?: CascadedPipelineInput | null;
     filler_words?: FillerWords | null;
 };
-export type PublicByokCredential = { mode: "byok"; fields: { [key: string]: string } };
+export type PublicByokCredential = { mode: "byok"; fields?: { [key: string]: string } };
 export type PublicEphemeralSessionCreate = {
     agent: PublicAgentInput;
     values?: { [key: string]: string | number | number | boolean } | null;
@@ -329,8 +318,8 @@ export type RtcTransport = {
     type: "rtc";
     channel: string;
     token?: string | null;
-    uid?: string;
-    subscribe_uids: Array<string>;
+    uid?: string | number;
+    subscribe_uids: Array<string | number>;
     encryption?: RtcEncryption | null;
     audio_scenario?: "aiserver" | "chorus";
 };
@@ -378,10 +367,10 @@ export type SessionModulePatch = { params?: { [key: string]: JsonValue } };
 export type SessionPatch = { transport?: SessionTransportPatch; agent?: SessionAgentPatch };
 export type SessionPipelinePatch = { llm?: SessionModulePatch };
 export type SessionResponse = {
-    agent_session_id: string;
+    agent_session_id?: string;
     agent_name?: string;
-    start_ts: number;
-    status: "IDLE" | "STARTING" | "RUNNING" | "STOPPING" | "STOPPED" | "FAILED";
+    start_ts?: number;
+    status?: "IDLE" | "STARTING" | "RUNNING" | "STOPPING" | "STOPPED" | "FAILED";
     stop_ts?: number | null;
     message?: string | null;
     analysis?: SessionAnalysis | null;
@@ -389,9 +378,9 @@ export type SessionResponse = {
 export type SessionStartResponse = { agent_session_id: string; create_ts: number; status: "STARTING" | "RUNNING" };
 export type SessionStopResponse = Record<string, unknown>;
 export type SessionSummary = {
-    agent_session_id: string;
-    start_ts: number;
-    status: "IDLE" | "STARTING" | "RUNNING" | "STOPPING" | "STOPPED" | "FAILED";
+    agent_session_id?: string;
+    start_ts?: number;
+    status?: "IDLE" | "STARTING" | "RUNNING" | "STOPPING" | "STOPPED" | "FAILED";
 };
 export type SessionTransportPatch = { token: string };
 export type SessionUpdateResponse = {
@@ -411,9 +400,9 @@ export type SipTrunkInput = {
 };
 export type SipTrunkOutput = {
     name?: string | null;
-    hostname: string;
-    port: number;
-    transport: "udp" | "tcp" | "tls";
+    hostname?: string;
+    port?: number;
+    transport?: "udp" | "tcp" | "tls";
     allowed_ips?: Array<string> | null;
 };
 export type SkipPattern =
@@ -753,20 +742,8 @@ export type AgentRequest_VariableDefinitionPatch = {
 };
 export type AgentCreateInput = AgentRequest_AgentCreateInput;
 export type AgentPatch = AgentRequest_AgentPatch;
-export type SessionEndCallPolicy = {
-    on_conversation_complete?: boolean;
-    on_user_request?: boolean;
-    on_fax?: boolean;
-    on_ai_assistant?: boolean;
-    on_voicemail?: boolean;
-};
-export type InboundEndCallPolicy = {
-    on_conversation_complete?: boolean;
-    on_user_request?: boolean;
-    on_voicemail?: boolean;
-    on_ai_assistant?: boolean;
-    on_fax?: boolean;
-};
+export type SessionEndCallPolicy = { on_user_request?: boolean; on_ai_assistant?: boolean; on_voicemail?: boolean };
+export type InboundEndCallPolicy = { on_user_request?: boolean; on_voicemail?: boolean; on_ai_assistant?: boolean };
 export type SessionAnalysis = {
     status: "pending" | "completed" | "failed" | "skipped";
     skip_reason: "no_user_turns" | "retention_none" | null;

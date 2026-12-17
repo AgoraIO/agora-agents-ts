@@ -30,7 +30,8 @@ function setup(replies: Response[] = []) {
     const client = new AgoraClient({
         area: Area.US,
         appId: "app",
-        authToken: "token",
+        customerId: "id",
+        customerSecret: "secret",
         fetch,
         v3: { baseUrl: "https://staging.test", headers: { "X-Test-Context": "test" } },
     });
@@ -57,7 +58,7 @@ describe("v3 preview", () => {
         expect(result.rawResponse.headers.get("etag")).toBe('"v1"');
         const r = request(fetch);
         expect(r.url).toBe("https://staging.test/conversational-ai/v1/projects/app/agents/a%2Fb");
-        expect(new Headers(r.init.headers).get("authorization")).toBe("agora token=token");
+        expect(new Headers(r.init.headers).get("authorization")).toBe("Basic aWQ6c2VjcmV0");
         expect(new Headers(r.init.headers).get("x-test-context")).toBe("test");
         expect(() => client.v3.agents.get({ id: " " })).toThrow("must not be empty");
     });
@@ -205,7 +206,7 @@ describe("v3 preview", () => {
         });
         expect(body(fetch).pipeline.turn_detection).not.toHaveProperty("language");
         await new Agent({ client }).deploy({ name: "Default" });
-        expect(body(fetch, 1).pipeline).not.toHaveProperty("asr");
+        expect(body(fetch, 1)).not.toHaveProperty("pipeline");
         await new Agent({ client })
             .withStt(new DeepgramSTT({ apiKey: secretRef("prod", "key"), model: "nova-3", language: "fr" }))
             .deploy({ name: "Default interaction language" });
@@ -572,7 +573,7 @@ describe("v3 preview", () => {
 describe("configuration lifecycle", () => {
     it("forks one immutable configuration into a running session or a saved handle", async () => {
         const { client, fetch } = setup([
-            response({ agent_id: "running-1" }),
+            response({ agent_session_id: "running-1", status: "RUNNING", create_ts: 1 }),
             response(saved()),
             response(saved()),
             response(saved({ greeting: { mode: "text", text: "Updated" } })),
@@ -591,9 +592,9 @@ describe("configuration lifecycle", () => {
             )
             .withTts(new OpenAITTS({ voice: "alloy" }));
         const original = config.config;
-        const session = config.createSession({ channel: "room", agentUid: "1", remoteUids: ["*"], token: "rtc-token" });
+        const session = config.createSession({ channel: "room", agentUid: "1", remoteUids: ["2"], token: "rtc-token" });
         expect(await session.start()).toBe("running-1");
-        expect(request(fetch).url).toContain("/join");
+        expect(request(fetch).url).toContain("/sessions/ephemeral");
         const options: SaveOptions = { name: "Support" };
         await expect(config.save(options)).rejects.toThrow();
         const persistedConfig = config.withLlm(

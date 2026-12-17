@@ -7,7 +7,6 @@ import {
     deployAgent,
     type SavedAgent,
     type SaveOptions,
-    SecretRefNotSupportedError,
     type VariableDefinition,
     validateVariable,
 } from "./v3.js";
@@ -22,7 +21,7 @@ import {
 import type { AgoraClient } from "../AgoraPoolClient.js";
 import type * as Agora from "../api/index.js";
 import { Area } from "../core/domain/index.js";
-import { AgentSession } from "./AgentSession.js";
+import type { AgentSession } from "./AgentSession.js";
 import type { AgoraArea } from "./area.js";
 import { AudioScenario } from "./constants.js";
 import type {
@@ -789,37 +788,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     createSession(options: SessionOptions): AgentSession {
-        if ("clientReference" in options || "client_reference" in options)
-            throw new Error("client_reference is being removed; use the returned session ID for correlation");
-        const { client: _client, ...config } = this.config;
-        let requiresStoredSession =
-            Object.keys(this._variables).length > 0 ||
-            options.values !== undefined ||
-            options.idempotencyKey !== undefined ||
-            options.encryption !== undefined ||
-            options.audioScenario !== undefined ||
-            options.geofence !== undefined ||
-            options.gracefulStop !== undefined ||
-            options.dataPolicy !== undefined ||
-            options.labels !== undefined ||
-            options.maxDuration !== undefined;
-        try {
-            assertNoSecretRefs(config);
-        } catch (error) {
-            if (error instanceof SecretRefNotSupportedError) requiresStoredSession = true;
-            else throw error;
-        }
-        if (requiresStoredSession) return this.createEphemeralSession(options);
-        const name = options.name ?? `agent-${Date.now()}`;
-        return new AgentSession({
-            client: this._client,
-            agent: this,
-            appId: this._client.appId,
-            appCertificate: this._client.appCertificate,
-            ...options,
-            agentUid: options.agentUid ?? "0",
-            name,
-        });
+        return this.createEphemeralSession(options);
     }
 
     /** Start an unsaved configuration explicitly through the Platform API. */

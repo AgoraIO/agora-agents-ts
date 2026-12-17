@@ -190,8 +190,6 @@ export type {
     GoogleTtsParams,
     GradiumTts,
     GradiumTtsParams,
-    HumeAiTts,
-    HumeAiTtsParams,
     InterruptionConfig,
     InterruptionMode,
     InterruptMode,
@@ -344,8 +342,11 @@ export type {
     MicrosoftCNSTTOptions,
     MicrosoftCNTTSOptions,
     MiniMaxCNTTSOptions,
+    MiniMaxDuplexTTSOptions,
+    QwenSTTOptions,
     SensetimeAvatarOptions,
     SpatiusAvatarOptions,
+    StepFunSTTOptions,
     StepFunTTSOptions,
     TencentLLMOptions,
     TencentSTTOptions,
@@ -365,8 +366,11 @@ export {
     MicrosoftCNSTT,
     MicrosoftCNTTS,
     MiniMaxCNTTS,
+    MiniMaxDuplexTTS,
+    QwenSTT,
     SensetimeAvatar,
     SpatiusAvatar,
+    StepFunSTT,
     StepFunTTS,
     TencentLLM,
     TencentSTT,
@@ -384,6 +388,7 @@ export type {
     GeminiOptions,
     GroqOptions,
     OpenAIOptions,
+    SpekoLLMOptions,
     VertexAILLMOptions,
 } from "./vendors/llm.js";
 // LLM vendor classes
@@ -396,6 +401,7 @@ export {
     Gemini,
     Groq,
     OpenAI,
+    SpekoLLM,
     VertexAILLM,
 } from "./vendors/llm.js";
 export type {
@@ -432,6 +438,8 @@ export type {
     AresSTTOptions,
     AssemblyAISTTOptions,
     DeepgramSTTOptions,
+    ElevenLabsSTTOptions,
+    FishAudioSTTOptions,
     GeminiSTTModel,
     GeminiSTTOptions,
     GoogleSTTOptions,
@@ -441,6 +449,7 @@ export type {
     SarvamSTTOptions,
     SmallestAISTTOptions,
     SpeechmaticsSTTOptions,
+    SpekoSTTOptions,
     XAiSTTOptions,
 } from "./vendors/stt.js";
 // STT vendor classes
@@ -449,6 +458,8 @@ export {
     AresSTT,
     AssemblyAISTT,
     DeepgramSTT,
+    ElevenLabsSTT,
+    FishAudioSTT,
     GeminiSTT,
     GeminiSTTModels,
     GeminiTranscriptionMode,
@@ -459,6 +470,7 @@ export {
     SarvamSTT,
     SmallestAISTT,
     SpeechmaticsSTT,
+    SpekoSTT,
     XAiSTT,
 } from "./vendors/stt.js";
 export type {
@@ -473,7 +485,6 @@ export type {
     GenericTTSOptions,
     GoogleTTSOptions,
     GradiumTTSOptions,
-    HumeAITTSOptions,
     MicrosoftTTSOptions,
     MiniMaxTTSOptions,
     MistralTTSOptions,
@@ -482,6 +493,8 @@ export type {
     RimeTTSOptions,
     SarvamTTSOptions,
     SmallestAITTSOptions,
+    SonioxTTSOptions,
+    SpekoTTSOptions,
     TypecastTTSOptions,
     XAiTTSOptions,
 } from "./vendors/tts.js";
@@ -497,7 +510,6 @@ export {
     GenericTTS,
     GoogleTTS,
     GradiumTTS,
-    HumeAITTS,
     MicrosoftTTS,
     MiniMaxTTS,
     MistralTTS,
@@ -507,6 +519,8 @@ export {
     SarvamTTS,
     SarvamTTSLanguage,
     SmallestAITTS,
+    SonioxTTS,
+    SpekoTTS,
     TypecastTTS,
     XAiTTS,
 } from "./vendors/tts.js";

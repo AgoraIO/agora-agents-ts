@@ -153,7 +153,8 @@ export function toV3Module(config: object, kind: "asr" | "llm" | "tts" | "avatar
                     : c.vendor === "sarvam" && kind === "tts"
                       ? { api_subscription_key: ["api_subscription_key", "api_key"] }
                       : (kind === "asr" && ["microsoft", "speechmatics"].includes(c.vendor)) ||
-                          (kind === "tts" && ["elevenlabs", "humeai", "microsoft", "minimax"].includes(c.vendor))
+                          (kind === "tts" &&
+                              ["elevenlabs", "microsoft", "minimax", "minimax_duplex"].includes(c.vendor))
                         ? { key: ["key", "api_key"] }
                         : kind === "avatar" && c.vendor === "sensetime"
                           ? { app_key: ["app_key", "api_key"] }
@@ -442,6 +443,7 @@ export function buildV3Agent(
                       })),
         });
     }
+    if (Object.keys(pipeline).length === 1) delete body.pipeline;
     const { agent_name: _agentName, ...inline } = body;
     errors.push(...validateContract(inline, { $ref: "#/components/schemas/PublicAgentInput" }, "agent"));
     if (errors.length) throw new UnsupportedFieldError([...new Set(errors)]);
@@ -460,7 +462,7 @@ function credentialFieldNames(kind: string, vendor?: string): string[] {
     if (kind === "tts" && vendor === "sarvam") return ["api_subscription_key"];
     if (
         (kind === "asr" && ["microsoft", "speechmatics"].includes(vendor ?? "")) ||
-        (kind === "tts" && ["elevenlabs", "humeai", "microsoft", "minimax"].includes(vendor ?? ""))
+        (kind === "tts" && ["elevenlabs", "microsoft", "minimax", "minimax_duplex"].includes(vendor ?? ""))
     )
         return ["key"];
     if (kind === "avatar" && vendor === "sensetime") return ["app_key"];
@@ -610,19 +612,20 @@ export class SavedAgent {
             max_call_duration_seconds: options.maxCallDurationSeconds ?? options.callPolicy?.max_call_duration_seconds,
             max_silence_duration_ms: options.maxSilenceDurationMs ?? options.callPolicy?.max_silence_duration_ms,
         });
-        let id: string;
+        let id: string | undefined;
         if (typeof number === "object") id = number.number_id;
         else if (number.startsWith("+")) {
             const normalize = (v: string) => v.replace(/[\s().-]/g, "");
             let found: V3.NumberResponse | undefined;
             for await (const candidate of this.client.v3.numbers.listAll({ limit: 100 }))
-                if (normalize(candidate.number) === normalize(number)) {
+                if (candidate.number && normalize(candidate.number) === normalize(number)) {
                     found = candidate;
                     break;
                 }
             if (!found) throw new NumberNotFoundError(number, this.client.appId);
             id = found.number_id;
         } else id = number;
+        if (!id) throw new V3ValidationError("Number assignment requires a number_id");
         for (let attempt = 0; ; attempt++) {
             const current = await this.client.v3.numbers.get({ id }).withRawResponse();
             try {
@@ -631,9 +634,7 @@ export class SavedAgent {
                     ifMatch: etag(current),
                     inbound: {
                         agent,
-                        ...(options.callPolicy !== undefined || Object.keys(policy).length
-                            ? { call_policy: policy }
-                            : {}),
+                        ...(agent !== null ? { call_policy: policy } : {}),
                     },
                 });
             } catch (error) {
