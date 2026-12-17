@@ -142,7 +142,8 @@ describe("v3 preview", () => {
         const next = original.withMessages([{ role: "assistant", content: "Second" }]);
         await next.save({ name: "Next" });
         await next.withMessages([]).save({ name: "Cleared" });
-        const switched = original.withLlm(new OpenAI({ model: "gpt-4o-mini" })).withLlm(
+        const first = original.withLlm(new OpenAI({ model: "gpt-4o-mini", maxHistory: 12 }));
+        const switched = first.withLlm(
             new Anthropic({
                 model: "claude-3-5-sonnet-20241022",
                 apiKey: "key",
@@ -151,6 +152,8 @@ describe("v3 preview", () => {
                 maxTokens: 1024,
             }),
         );
+        expect(first.config.llm?.max_history).toBe(12);
+        expect(switched.config.llm?.max_history).toBeUndefined();
         expect(switched.messages).toEqual(original.messages);
         expect(switched.config.llm).not.toHaveProperty("messages");
         expect(original.messages).toEqual([{ role: "user", content: "First" }]);
@@ -174,6 +177,7 @@ describe("v3 preview", () => {
                     url: "https://api.openai.com/v1/chat/completions",
                     apiKey: secretRef("prod", "llm"),
                     failureMessage: "Please try again.",
+                    maxHistory: 12,
                 }),
             )
             .withStt(new DeepgramSTT({ apiKey: secretRef("prod", "asr"), model: "nova-3" }));
@@ -185,6 +189,8 @@ describe("v3 preview", () => {
         expect(handle.id).toBe("agent-1");
         expect(body(fetch).pipeline.llm.failure_message).toBe("Please try again.");
         expect(body(fetch)).not.toHaveProperty("failure_message");
+        expect(body(fetch).pipeline.llm.max_history).toBe(12);
+        expect(body(fetch)).not.toHaveProperty("max_history");
         expect(body(fetch)).toMatchObject({
             instructions: "Help",
             messages: [{ role: "user", content: "Hello" }],
@@ -808,6 +814,7 @@ describe("configuration lifecycle", () => {
                 new OpenAI({
                     apiKey: secretRef("support", "key"),
                     failureMessage: "Please try again.",
+                    maxHistory: 12,
                     url: "https://api.openai.com/v1/chat/completions",
                     model: "gpt-4o-mini",
                 }),
@@ -827,6 +834,8 @@ describe("configuration lifecycle", () => {
         expect(body(fetch).agent.pipeline.llm).not.toHaveProperty("messages");
         expect(body(fetch).agent.pipeline.llm.failure_message).toBe("Please try again.");
         expect(body(fetch).agent).not.toHaveProperty("failure_message");
+        expect(body(fetch).agent.pipeline.llm.max_history).toBe(12);
+        expect(body(fetch).agent).not.toHaveProperty("max_history");
         expect(body(fetch).agent.variables).toEqual({ resolved: { type: "bool" } });
         expect(body(fetch).agent.pipeline.llm.credential.fields.api_key).toBe("$secrets.support.key");
         expect(config.config).toEqual(before);

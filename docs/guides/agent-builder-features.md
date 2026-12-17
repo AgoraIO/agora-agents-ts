@@ -20,7 +20,7 @@ Every example assumes an `AgoraClient` is created first and passed to `new Agent
 | `llm.tools` | LLM vendor `tools` option | Define inline synchronous REST function-calling tools |
 | `parameters` | `withParameters(params)` | Silence config, farewell config, data channel |
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
-| `maxHistory` | LLM vendor option | Max conversation turns in LLM context |
+| `maxHistory` | LLM vendor option | Maximum recent messages in context, excluding agent instructions |
 | `geofence` | `withGeofence(config)` | Restrict backend server regions |
 | `labels` | `withLabels(labels)` | Custom key-value labels (returned in callbacks) |
 | `rtc` | `withRtc(config)` | RTC media encryption |

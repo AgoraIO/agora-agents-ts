@@ -165,10 +165,6 @@ export interface AgentOptions<TArea extends AgoraArea = AgoraArea> {
      * Greeting message.
      */
     greeting?: string;
-    /**
-     * Max conversation history for the standard LLM pipeline. Does not apply to MLLM.
-     */
-    maxHistory?: number;
     /** Regional access restriction configuration */
     geofence?: GeofenceConfig;
     /** Custom key-value labels attached to the agent (returned in notification callbacks) */
@@ -219,7 +215,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     private _instructions?: string;
     private _messages?: AgentOptions["messages"];
     private _greeting?: string;
-    private _maxHistory?: number;
     private _geofence?: GeofenceConfig;
     private _labels?: Labels;
     private _rtc?: RtcConfig;
@@ -232,7 +227,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         this._instructions = options.instructions;
         if (options.messages !== undefined) this._messages = snapshotMessages(options.messages);
         this._greeting = options.greeting;
-        this._maxHistory = options.maxHistory;
 
         if (options.turnDetection) {
             this._turnDetection = options.turnDetection;
@@ -492,19 +486,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Returns a new Agent with the specified maximum conversation history length.
-     * Applies to the standard LLM pipeline only. For Azure OpenAI Realtime MLLM,
-     * configure `maxHistory` on the MLLM vendor instead.
-     *
-     * @deprecated Configure max history on the LLM vendor instead.
-     */
-    withMaxHistory(maxHistory: number): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._maxHistory = maxHistory;
-        return newAgent;
-    }
-
-    /**
      * Returns a new Agent with the specified geofence configuration.
      *
      * Restricts which geographic regions the agent's backend servers may run in.
@@ -617,13 +598,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Get the maximum conversation history length.
-     */
-    get maxHistory(): number | undefined {
-        return this._maxHistory;
-    }
-
-    /**
      * Get the avatar configuration.
      */
     get avatar(): AvatarConfig | undefined {
@@ -703,7 +677,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             advancedFeatures: this._advancedFeatures,
             parameters: this._parameters,
             greeting: this._greeting,
-            maxHistory: this._maxHistory,
             geofence: this._geofence,
             labels: this._labels,
             rtc: this._rtc,
@@ -974,16 +947,14 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
 
         let llmConfig: Agora.Llm | undefined;
         if (this._llm) {
-            const model = this._llm;
             const messages = this._messages?.slice();
             llmConfig = {
-                ...model,
+                ...this._llm,
                 system_messages:
                     this._instructions === undefined
                         ? messages
                         : [{ role: "system", content: this._instructions }, ...(messages ?? [])],
                 greeting_message: this._greeting,
-                max_history: model.max_history ?? this._maxHistory,
             };
         }
         const turnDetectionConfig = this._resolveTurnDetectionConfig();
@@ -1029,7 +1000,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         newAgent._instructions = this._instructions;
         newAgent._messages = this._messages;
         newAgent._greeting = this._greeting;
-        newAgent._maxHistory = this._maxHistory;
         newAgent._geofence = this._geofence;
         newAgent._labels = this._labels;
         newAgent._rtc = this._rtc;

@@ -384,12 +384,6 @@ export function buildV3Agent(
             delay_ms: config.greetingOptions?.delayMs,
         });
     }
-    if (pipeline.llm) {
-        if (pipeline.llm.max_history === undefined && config.maxHistory !== undefined)
-            pipeline.llm.max_history = config.maxHistory;
-    } else {
-        if (config.maxHistory !== undefined) errors.push("maxHistory");
-    }
     const td = vendor.turn_detection ?? config.turnDetection;
     if (td) pipeline.turn_detection = turns(td, errors);
     if (config.interruption) {

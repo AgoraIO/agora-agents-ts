@@ -40,7 +40,6 @@ new Agent<TTSSampleRate extends number = number, TArea extends AgoraArea = Agora
 | `pipelineId` | `string` | `undefined` | Published AI Studio pipeline ID used as the base configuration |
 | `instructions` | `string` | `undefined` | Set the agent’s behavioral instructions. |
 | `greeting` | `string` | `undefined` | Text spoken when a participant joins. |
-| `maxHistory` | `number` | `undefined` | Deprecated. Use LLM vendor `maxHistory` instead. |
 | `turnDetection` | `TurnDetectionConfig` | `undefined` | Interaction language and voice activity detection settings |
 | `interruption` | `InterruptionConfig` | `undefined` | Unified interruption control settings |
 | `sal` | `SalConfig` | `undefined` | Selective Attention Locking configuration |
@@ -136,10 +135,6 @@ Set `parameters.audio_scenario`. Use the exported `AudioScenario` constants for 
 agent.withAudioScenario(AudioScenario.Aiserver)
 ```
 
-### `withMaxHistory(maxHistory: number): Agent<TTSSampleRate, TArea>`
-
-Deprecated. Configure `maxHistory` on the LLM vendor instead.
-
 ### `withGeofence(geofence: GeofenceConfig): Agent<TTSSampleRate, TArea>`
 
 Set geofence configuration (restricts backend server regions).
@@ -176,7 +171,6 @@ the service applies its configured fallback behavior.
 | `interruption` | `InterruptionConfig \| undefined` | Interruption config |
 | `instructions` | `string \| undefined` | System prompt |
 | `greeting` | `string \| undefined` | Greeting message |
-| `maxHistory` | `number \| undefined` | Max conversation history length for the standard LLM pipeline |
 | `sal` | `SalConfig \| undefined` | SAL configuration |
 | `advancedFeatures` | `AdvancedFeatures \| undefined` | Advanced features |
 | `parameters` | `SessionParamsInput \| undefined` | Session parameters |

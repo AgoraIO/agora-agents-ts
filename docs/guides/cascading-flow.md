@@ -163,7 +163,7 @@ await session.start();
 
 ## Configuration tips
 
-- **`maxHistory`** on the LLM vendor controls how many conversation turns are sent to the LLM. Higher values give better context but increase token usage and latency.
+- **`maxHistory`** on the LLM vendor controls how many recent messages the LLM keeps in context. Higher values give better context but increase token usage and latency.
 - Use the agent’s withInstructions() method to set the behavioral prompt.
 - **`idleTimeout`** (in `SessionOptions`) auto-stops the agent if no audio activity is detected for the given number of seconds. Set to `0` to disable.
 

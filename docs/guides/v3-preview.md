@@ -36,6 +36,12 @@ Move system entries from the old vendor `systemMessages` option and any realtime
 
 For example, `agent.withMessages([{ role: "user", content: "I need help." }])` returns a new agent. Saving it makes that history available to every new session using the saved agent. Keep private caller history on an ephemeral agent.
 
+## Set the context limit on the LLM
+
+Move `maxHistory` from the agent to the LLM vendor options. AgentKit sends it as `pipeline.llm.max_history`. The API accepts 1–1,024 recent messages and defaults to 32. Each user or assistant message counts separately. Agent instructions do not count.
+
+Switching models keeps the initial messages set by `withMessages()`. The new model uses its own history limit or the API default.
+
 ## Configure the fallback on the LLM
 
 Move the failure message from the agent to the LLM vendor’s `failureMessage` option. AgentKit sends it as `pipeline.llm.failure_message`. If the model fails to respond, the TTS stage speaks that text. When switching providers, set the fallback on the new vendor to keep it.
