@@ -214,8 +214,7 @@ describe("v3 preview", () => {
             .withStt(new DeepgramSTT({ apiKey: secretRef("prod", "asr"), model: "nova-3", language: "fr" }))
             .withTurnDetection({
                 language: "de-DE",
-                mode: "default",
-                config: { start_of_speech: { mode: "vad", vad_config: { interrupt_duration_ms: 160 } } },
+                startOfSpeech: { type: "vad", interruptDurationMs: 160 },
             });
         await agent.save({ name: "German" });
         expect(body(fetch).pipeline.asr).toMatchObject({
@@ -295,11 +294,8 @@ describe("v3 preview", () => {
                 client,
                 greeting: "Hi",
                 turnDetection: {
-                    mode: "default",
-                    config: {
-                        start_of_speech: { mode: "vad", vad_config: { interrupt_duration_ms: 160 } },
-                        end_of_speech: { mode: "semantic", semantic_config: { max_wait_ms: 1000 } },
-                    },
+                    startOfSpeech: { type: "vad", interruptDurationMs: 160 },
+                    endOfSpeech: { type: "semantic", maxWaitMs: 1000 },
                 },
                 interruption: { enable: false, disabled_config: { strategy: "append" } },
                 fillerWords: {
@@ -333,7 +329,7 @@ describe("v3 preview", () => {
                 {
                     client,
                     turnDetection: {
-                        config: { end_of_speech: { mode: "semantic", semantic_config: { max_wait_ms } } },
+                        endOfSpeech: { type: "semantic", maxWaitMs: max_wait_ms },
                     },
                 },
                 {},
@@ -343,25 +339,39 @@ describe("v3 preview", () => {
         expect(build(500).pipeline).toMatchObject({ turn_detection: { end_of_speech: { max_wait_ms: 500 } } });
         expect(() => build(499)).toThrow(/end_of_speech\.max_wait_ms/);
     });
-    it("maps VAD start-of-speech interrupt duration and prefix padding", () => {
+    it("rejects the nested v2 configuration", () => {
+        const { client } = setup();
+        const turnDetection = { language: "en-US" as const, config: { start_of_speech: { mode: "manual" } } };
+        expect(() => buildV3Agent({ client, turnDetection }, {}, "A")).toThrow(/turnDetection.config/);
+    });
+    it("preserves semantic timing, false and zero values and the interruption policy", () => {
         const { client } = setup();
         const agent = buildV3Agent(
             {
                 client,
                 turnDetection: {
-                    config: {
-                        start_of_speech: {
-                            mode: "vad",
-                            vad_config: { interrupt_duration_ms: 240, prefix_padding_ms: 500 },
-                        },
+                    startOfSpeech: {
+                        type: "semantic",
+                        interruptDurationMs: 240,
+                        prefixPaddingMs: 0,
+                        speakingInterruptDurationMs: 160,
                     },
+                    endOfSpeech: { type: "semantic", pauseStateEnabled: false },
+                    interruption: { mode: "off", whenOff: "ignore" },
                 },
             },
             {},
             "Test",
         );
         expect(agent.pipeline?.turn_detection).toEqual({
-            start_of_speech: { type: "vad", interrupt_duration_ms: 240, prefix_padding_ms: 500 },
+            start_of_speech: {
+                type: "semantic",
+                interrupt_duration_ms: 240,
+                prefix_padding_ms: 0,
+                speaking_interrupt_duration_ms: 160,
+            },
+            end_of_speech: { type: "semantic", pause_state_enabled: false },
+            interruption: { mode: "off", when_off: "ignore" },
         });
     });
     it("saves semantic start-of-speech interrupt duration and prefix padding", async () => {
@@ -385,6 +395,7 @@ describe("v3 preview", () => {
         expect(read.type).toBe("semantic");
     });
     it.each([
+        ["semantic", { speaking_interrupt_duration_ms: 119 }, "speaking_interrupt_duration_ms"],
         ["semantic", { interrupt_duration_ms: 119 }, "interrupt_duration_ms"],
         ["semantic", { interrupt_duration_ms: 1201 }, "interrupt_duration_ms"],
         ["semantic", { interrupt_duration_ms: 160.5 }, "interrupt_duration_ms"],
@@ -550,8 +561,8 @@ describe("v3 preview", () => {
         const agent = new Agent({ client })
             .withInstructions("Old")
             .withTurnDetection({
-                mode: "default",
-                config: { start_of_speech: { mode: "manual" }, end_of_speech: { mode: "manual" } },
+                startOfSpeech: { type: "manual" },
+                endOfSpeech: { type: "manual" },
             })
             .withInstructions("");
         await agent.save({ name: "Manual" });
@@ -572,9 +583,10 @@ describe("v3 preview", () => {
         expect(() => buildV3Agent({ client, llm: { template_variables: { name: "Ana" } } }, {}, "A")).toThrow(
             UnsupportedFieldError,
         );
-        expect(() => buildV3Agent({ client, turnDetection: { config: { speech_threshold: 1.1 } } }, {}, "A")).toThrow(
-            UnsupportedFieldError,
-        );
+        for (const speechThreshold of [0, 1, 1.1])
+            expect(() => buildV3Agent({ client, turnDetection: { speechThreshold } }, {}, "A")).toThrow(
+                UnsupportedFieldError,
+            );
     });
     it("retains per-call auth and headers when loading latest without write conditions", async () => {
         const { client, fetch } = setup([response({ reason: "PreconditionFailed" }, 412), response(saved())]);

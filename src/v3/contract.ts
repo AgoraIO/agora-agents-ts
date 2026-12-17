@@ -3679,6 +3679,8 @@ export const contract: Record<string, any> = {
                 anyOf: [
                     {
                         type: "integer",
+                        minimum: 120,
+                        maximum: 1200,
                     },
                     {
                         type: "null",
@@ -4898,13 +4900,13 @@ export const contract: Record<string, any> = {
                 anyOf: [
                     {
                         type: "number",
-                        minimum: 0,
-                        maximum: 1,
+                        exclusiveMinimum: 0,
+                        exclusiveMaximum: 1,
                     },
                     {
                         type: "integer",
-                        minimum: 0,
-                        maximum: 1,
+                        exclusiveMinimum: 0,
+                        exclusiveMaximum: 1,
                     },
                     {
                         type: "null",
@@ -6133,13 +6135,13 @@ export const contract: Record<string, any> = {
                 anyOf: [
                     {
                         type: "number",
-                        minimum: 0,
-                        maximum: 1,
+                        exclusiveMinimum: 0,
+                        exclusiveMaximum: 1,
                     },
                     {
                         type: "integer",
-                        minimum: 0,
-                        maximum: 1,
+                        exclusiveMinimum: 0,
+                        exclusiveMaximum: 1,
                     },
                     {
                         type: "null",
@@ -7513,6 +7515,8 @@ export const contract: Record<string, any> = {
                 anyOf: [
                     {
                         type: "integer",
+                        minimum: 120,
+                        maximum: 1200,
                     },
                     {
                         type: "null",
@@ -8445,13 +8449,13 @@ export const contract: Record<string, any> = {
                 anyOf: [
                     {
                         type: "number",
-                        minimum: 0,
-                        maximum: 1,
+                        exclusiveMinimum: 0,
+                        exclusiveMaximum: 1,
                     },
                     {
                         type: "integer",
-                        minimum: 0,
-                        maximum: 1,
+                        exclusiveMinimum: 0,
+                        exclusiveMaximum: 1,
                     },
                     {
                         type: "null",

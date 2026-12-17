@@ -40,15 +40,6 @@ export const Geofence: typeof StartAgentsRequestNS.Properties.Geofence = StartAg
 export const FillerWordsSelectionRule: typeof StartAgentsRequestNS.Properties.FillerWords.Content.StaticConfig.SelectionRule =
     StartAgentsRequestNS.Properties.FillerWords.Content.StaticConfig.SelectionRule;
 
-/**
- * Turn detection type (deprecated; use `TurnDetectionNestedConfig.EndOfSpeech` instead).
- * - `AgoraVad`: Agora VAD
- * - `ServerVad`: Server-side VAD (MLLM only)
- * - `SemanticVad`: Semantic VAD (MLLM only)
- */
-export const TurnDetectionTypeValues: typeof StartAgentsRequestNS.Properties.TurnDetection.Type =
-    StartAgentsRequestNS.Properties.TurnDetection.Type;
-
 /** Interruption trigger mode: `"start_of_speech"` | `"keywords"` */
 export const InterruptionModeValues: typeof StartAgentsRequestNS.Properties.Interruption.Mode =
     StartAgentsRequestNS.Properties.Interruption.Mode;

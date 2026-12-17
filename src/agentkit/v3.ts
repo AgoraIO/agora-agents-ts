@@ -236,23 +236,40 @@ function interruption(c: Map): Map {
     return { mode: "start_of_speech" };
 }
 function turns(c: Map, errors: string[]): Map {
-    leftovers(c, ["mode", "config", "language"], "turnDetection", errors);
-    const config = c.config ?? {},
-        result: Map = clean({ speech_threshold: config.speech_threshold });
-    leftovers(config, ["speech_threshold", "start_of_speech", "end_of_speech"], "turnDetection.config", errors);
-    for (const key of ["start_of_speech", "end_of_speech"]) {
-        const boundary = config[key];
-        if (!boundary) continue;
-        if (["keywords", "disabled"].includes(boundary.mode)) {
-            result.interruption = interruption(boundary);
+    leftovers(
+        c,
+        ["language", "speechThreshold", "startOfSpeech", "endOfSpeech", "interruption"],
+        "turnDetection",
+        errors,
+    );
+    const result = clean({ speech_threshold: c.speechThreshold }) as Map;
+    for (const [name, key, fields] of [
+        [
+            "startOfSpeech",
+            "start_of_speech",
+            ["type", "interruptDurationMs", "speakingInterruptDurationMs", "prefixPaddingMs"],
+        ],
+        ["endOfSpeech", "end_of_speech", ["type", "silenceDurationMs", "maxWaitMs", "pauseStateEnabled"]],
+        ["interruption", "interruption", ["mode", "keywords", "whenOff"]],
+    ] as const) {
+        const settings = c[name];
+        if (settings === undefined) continue;
+        if (!object(settings)) {
+            errors.push("turnDetection." + name);
             continue;
         }
-        const settings = boundary[`${boundary.mode}_config`] ?? {};
-        // -1 means wait with no timeout; otherwise the API floor is 500 ms.
-        if (typeof settings.max_wait_ms === "number" && settings.max_wait_ms !== -1 && settings.max_wait_ms < 500)
-            errors.push(`turnDetection.config.${key}.max_wait_ms`);
-        result[key] = { type: boundary.mode ?? "semantic", ...settings };
+        leftovers(settings, [...fields], "turnDetection." + name, errors);
+        result[key] = clean(
+            Object.fromEntries(
+                fields.map((field) => [
+                    field.replace(/[A-Z]/g, (letter) => "_" + letter.toLowerCase()),
+                    settings[field],
+                ]),
+            ),
+        );
     }
+    const wait = c.endOfSpeech?.maxWaitMs;
+    if (wait !== undefined && wait !== -1 && wait < 500) errors.push("turnDetection.end_of_speech.max_wait_ms");
     return result;
 }
 function validateContract(value: any, schema: any, path: string): string[] {
@@ -384,9 +401,10 @@ export function buildV3Agent(
             delay_ms: config.greetingOptions?.delayMs,
         });
     }
-    const td = vendor.turn_detection ?? config.turnDetection;
+    const td = config.turnDetection;
     if (td) pipeline.turn_detection = turns(td, errors);
     if (config.interruption) {
+        if (td?.interruption) errors.push("turnDetection.interruption (already configured)");
         pipeline.turn_detection = { ...pipeline.turn_detection, interruption: interruption(config.interruption) };
     }
     if (config.parameters?.silence_config) {

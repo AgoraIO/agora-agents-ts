@@ -85,7 +85,7 @@ Set the avatar vendor. The `this` constraint enforces that the Agent's TTS sampl
 
 ### `withTurnDetection(config: TurnDetectionConfig): Agent<TTSSampleRate, TArea>`
 
-Configure cascading-flow turn detection. Use `language` for the Agora interaction language, `config.start_of_speech` and `config.end_of_speech` for SOS/EOS detection, `withInterruption()` for interruption behavior, and MLLM vendor `turnDetection` for MLLM turn detection.
+Configure cascading-flow turn detection. Use `language` for the Agora interaction language, `startOfSpeech` and `endOfSpeech` for SOS/EOS detection, `withInterruption()` for interruption behavior, and MLLM vendor `turnDetection` for MLLM turn detection.
 
 ### `withInterruption(config: InterruptionConfig): Agent<TTSSampleRate, TArea>`
 

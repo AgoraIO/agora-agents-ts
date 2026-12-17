@@ -147,68 +147,32 @@ export type AvatarWireVendor = StartAgentsRequest.Properties.Avatar.Vendor;
 /** BCP-47 language tag used by `turn_detection.language`. */
 export type TurnDetectionLanguage = AsrLanguage;
 
-/** Turn detection configuration */
-export type TurnDetectionConfig = Omit<StartAgentsRequest.Properties.TurnDetection, "language"> & {
+export type StartOfSpeechConfig =
+    | { type: "manual" }
+    | {
+          type: "semantic" | "vad";
+          interruptDurationMs?: number;
+          speakingInterruptDurationMs?: number;
+          prefixPaddingMs?: number;
+      };
+export type EndOfSpeechConfig =
+    | { type: "manual" }
+    | { type: "vad"; silenceDurationMs?: number }
+    | { type: "semantic"; silenceDurationMs?: number; maxWaitMs?: number; pauseStateEnabled?: boolean };
+export type StartOfSpeechMode = StartOfSpeechConfig["type"];
+export type EndOfSpeechMode = EndOfSpeechConfig["type"];
+
+export interface TurnDetectionConfig {
+    /** Sets pipeline.asr.language. */
     language?: TurnDetectionLanguage;
-};
-
-// --- New SOS/EOS turn detection types (preferred) ---
-
-/** Detailed nested config for turn detection (`turn_detection.config`) */
-export type TurnDetectionNestedConfig = StartAgentsRequest.Properties.TurnDetection.Config;
-
-/** Start of Speech (SoS) detection configuration (`turn_detection.config.start_of_speech`) */
-export type StartOfSpeechConfig = StartAgentsRequest.Properties.TurnDetection.Config.StartOfSpeech;
-
-/** Use vad or manual here. The v3 REST API also supports semantic start detection. */
-export type StartOfSpeechMode = StartAgentsRequest.Properties.TurnDetection.Config.StartOfSpeech.Mode;
-
-/** VAD config for SoS detection (`start_of_speech.vad_config`) */
-export type StartOfSpeechVadConfig = StartAgentsRequest.Properties.TurnDetection.Config.StartOfSpeech.VadConfig;
-
-/** Keyword trigger config for SoS detection (`start_of_speech.keywords_config`) */
-export type StartOfSpeechKeywordsConfig =
-    StartAgentsRequest.Properties.TurnDetection.Config.StartOfSpeech.KeywordsConfig;
-
-/** Disabled mode config for SoS detection (`start_of_speech.disabled_config`) */
-export type StartOfSpeechDisabledConfig =
-    StartAgentsRequest.Properties.TurnDetection.Config.StartOfSpeech.DisabledConfig;
-
-/** Voice processing strategy when SoS is disabled: `"append"` | `"ignored"` */
-export type StartOfSpeechDisabledConfigStrategy =
-    StartAgentsRequest.Properties.TurnDetection.Config.StartOfSpeech.DisabledConfig.Strategy;
-
-/** End of Speech (EoS) detection configuration (`turn_detection.config.end_of_speech`) */
-export type EndOfSpeechConfig = StartAgentsRequest.Properties.TurnDetection.Config.EndOfSpeech;
-
-/** End of speech detection supports semantic, vad and manual. RTM is enabled automatically in v3. */
-export type EndOfSpeechMode = StartAgentsRequest.Properties.TurnDetection.Config.EndOfSpeech.Mode;
-
-/** VAD config for EoS detection (`end_of_speech.vad_config`) */
-export type EndOfSpeechVadConfig = StartAgentsRequest.Properties.TurnDetection.Config.EndOfSpeech.VadConfig;
-
-/** Semantic config for EoS detection (`end_of_speech.semantic_config`) */
-export type EndOfSpeechSemanticConfig = StartAgentsRequest.Properties.TurnDetection.Config.EndOfSpeech.SemanticConfig;
-
-// --- Deprecated turn detection types ---
-
-/**
- * @deprecated Use `TurnDetectionConfig` with `config.start_of_speech` and `config.end_of_speech` instead.
- * The `type` field and `agora_vad` / `server_vad` / `semantic_vad` values are being removed in a future release.
- */
-export type TurnDetectionType = StartAgentsRequest.Properties.TurnDetection.Type;
-
-/**
- * @deprecated Use `StartOfSpeechConfig` with `mode: "vad" | "keywords" | "disabled"` and the corresponding
- * `vad_config`, `keywords_config`, or `disabled_config` instead.
- */
-export type InterruptMode = StartAgentsRequest.Properties.TurnDetection.InterruptMode;
-
-/**
- * @deprecated Only applies to `server_vad` / `semantic_vad` modes with OpenAI Realtime API (MLLM).
- * Has no equivalent in the standard ASR + LLM + TTS pipeline.
- */
-export type Eagerness = StartAgentsRequest.Properties.TurnDetection.Eagerness;
+    speechThreshold?: number;
+    startOfSpeech?: StartOfSpeechConfig;
+    endOfSpeech?: EndOfSpeechConfig;
+    interruption?:
+        | { mode: "start_of_speech" }
+        | { mode: "keywords"; keywords: string[] }
+        | { mode: "off"; whenOff?: "append" | "ignore" };
+}
 
 /** SAL (Selective Attention Locking) configuration */
 export type SalConfig = StartAgentsRequest.Properties.Sal;

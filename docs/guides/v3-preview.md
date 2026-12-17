@@ -57,7 +57,16 @@ Choose `semantic`, `vad`, or `manual` independently for each boundary. For push-
 }
 ```
 
-AgentKit maps each boundary’s `mode` to the REST field `type`. The platform enables RTM automatically. Omit the v2 fields `advanced_features.enable_rtm` and `parameters.data_channel`. The client still sends `manualSOS` on press and `manualEOS` on release through the client toolkit over RTM. Send only the signal for each boundary configured as manual.
+In AgentKit, remove the v2 `mode` and `config` wrapper. Give each boundary a `type` and put timing settings directly alongside it. Omit either boundary to use semantic detection for that boundary.
+
+```ts
+const pushToTalk = agent.withTurnDetection({
+  startOfSpeech: { type: "manual" },
+  endOfSpeech: { type: "manual" },
+})
+```
+
+The platform enables RTM automatically. Omit the v2 fields `advanced_features.enable_rtm` and `parameters.data_channel`. The client still sends `manualSOS` on press and `manualEOS` on release through the client toolkit over RTM. Send only the signal for each boundary configured as manual.
 
 ## Configure the greeting
 
@@ -166,7 +175,7 @@ Names are not unique. `save()` without an ID creates another agent; persist the 
 
 ASR interaction language follows existing builder precedence and remains separate from provider `params.language`. AssemblyAI, Google, Microsoft, Sarvam, and Speechmatics retain their vendor language in `params.language` as required by the Platform, including when turn detection overrides the block-level language. Sarvam TTS sends `model: "bulbul:v3"` by default; `model` or `additionalParams.model` can override it. Unknown or unrepresentable settings produce `UnsupportedFieldError.fields` before transport; the SDK never silently drops them.
 
-Builder start-of-speech settings map to `type: "vad"`, with `interrupt_duration_ms` (120–1200 ms, default 160) and `prefix_padding_ms` (0–5000 ms, default 800) carried over from `vad_config`. Semantic start-of-speech (`type: "semantic"`) accepts the same two fields: speech shorter than `interrupt_duration_ms` is ignored, and `prefix_padding_ms` of audio from before the detected start is kept so speech is not clipped. Semantic start-of-speech is not representable in the builder's turn-detection config; set it with `client.agents.create`/`update` using `V3.AgentRequest_SemanticTurnStart`. `Agent.save()` validates these ranges before transport; the low-level resource methods send the body as given and leave validation to the server.
+For semantic and VAD starts, use `interruptDurationMs` and `speakingInterruptDurationMs` (120–1200 ms) and `prefixPaddingMs` (0–5000 ms). Semantic ends accept `maxWaitMs` (500–10000 ms or -1 to wait indefinitely) and `pauseStateEnabled`.
 
 On ephemeral startup, existing `parameters.opt_out` maps to session retention; `farewell_config` maps to graceful-stop settings; `audio_scenario` maps to RTC audio scenario; builder labels map to session labels. Explicit session options take precedence. These session-only settings are not saved as agent fields. SAL/voiceprint is deferred. RTM/data-channel and metrics/error-message switches are unsupported. Optional RTC `geofence` accepts `area` (`global`, `north_america`, `europe`, `asia`, `india`, `japan`) and `exclude_area` only with `global`; the excluded area cannot be `global`. This corrected field depends on backend rollout. Existing builder geofence maps into transport during ephemeral startup and is not saved. RTC accepts matching numeric/string UID types and omitted UID or UID `0` for auto-selection, with exactly one nonzero, non-wildcard subscriber; servers awaiting rollout may reject string UIDs.
 
