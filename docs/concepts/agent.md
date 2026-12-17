@@ -67,7 +67,6 @@ Each method returns a new `Agent` instance with the updated configuration. Vendo
 | `withAdvancedFeatures` | `withAdvancedFeatures(features: AdvancedFeatures): Agent<TTSSampleRate, TArea>` | Set advanced features |
 | `withTools` | `withTools(enabled?: boolean): Agent<TTSSampleRate, TArea>` | Enable or disable MCP tool invocation |
 | `withParameters` | `withParameters(parameters: SessionParamsInput): Agent<TTSSampleRate, TArea>` | Set session parameters, including `speak.batch` |
-| `withAudioScenario` | `withAudioScenario(audioScenario: ParametersAudioScenario): Agent<TTSSampleRate, TArea>` | Set `parameters.audio_scenario` |
 | `withGeofence` | `withGeofence(geofence: GeofenceConfig): Agent<TTSSampleRate, TArea>` | Set geofence configuration |
 | `withRtc` | `withRtc(rtc: RtcConfig): Agent<TTSSampleRate, TArea>` | Set RTC configuration |
 | `withFillerWords` | `withFillerWords(fillerWords: FillerWordsConfig): Agent<TTSSampleRate, TArea>` | Set filler words configuration |

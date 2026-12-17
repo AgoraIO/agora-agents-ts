@@ -21,7 +21,6 @@ import type * as Agora from "../api/index.js";
 import { Area } from "../core/domain/index.js";
 import type { AgentSession } from "./AgentSession.js";
 import type { AgoraArea } from "./area.js";
-import { AudioScenario } from "./constants.js";
 import type {
     AvatarVendor,
     CNMllmVendor,
@@ -40,7 +39,6 @@ import type {
     LlmConfig,
     GreetingOptions,
     MllmConfig,
-    ParametersAudioScenario,
     RtcConfig,
     SalConfig,
     SessionOptions,
@@ -469,15 +467,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Returns a new Agent with the specified RTC audio scenario.
-     */
-    withAudioScenario(audioScenario: ParametersAudioScenario): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._parameters = { ...newAgent._parameters, audio_scenario: audioScenario };
-        return newAgent;
-    }
-
-    /**
      * Returns a new Agent with the specified geofence configuration.
      *
      * Restricts which geographic regions the agent's backend servers may run in.
@@ -754,10 +743,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             };
             delete params.farewell_config;
         }
-        if (params.audio_scenario !== undefined) {
-            sessionOptions.audioScenario ??= params.audio_scenario === "default" ? "aiserver" : params.audio_scenario;
-            delete params.audio_scenario;
-        }
         normalized.parameters = Object.keys(params).length ? params : undefined;
         if (
             normalized.mllm === undefined &&
@@ -842,9 +827,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         let resolvedParameters = this._parameters;
         if (this._advancedFeatures?.enable_rtm && !resolvedParameters?.data_channel) {
             resolvedParameters = { ...resolvedParameters, data_channel: "rtm" as const };
-        }
-        if (resolvedParameters?.audio_scenario === undefined) {
-            resolvedParameters = { ...resolvedParameters, audio_scenario: AudioScenario.Default };
         }
 
         const base = {

@@ -184,21 +184,12 @@ export type SalMode = StartAgentsRequest.Properties.Sal.SalMode;
 export type AdvancedFeatures = StartAgentsRequest.Properties.AdvancedFeatures;
 
 /** Session parameters configuration */
-export type SessionParams = Omit<StartAgentsRequest.Properties.Parameters, "silence_config">;
-
-/** RTC audio scenario for the session parameters object. */
-export type ParametersAudioScenario = StartAgentsRequest.Properties.Parameters.AudioScenario;
+export type SessionParams = Omit<StartAgentsRequest.Properties.Parameters, "silence_config" | "audio_scenario">;
 
 /** Speak request sentence-segmentation behavior. */
 export type SpeakConfig = StartAgentsRequest.Properties.Parameters.Speak;
 
-/**
- * AgentKit session parameters input.
- * Allows providing `audio_scenario` through the AgentKit layer.
- */
-export type SessionParamsInput = SessionParams & {
-    audio_scenario?: ParametersAudioScenario;
-};
+export type SessionParamsInput = SessionParams;
 
 /** Silence configuration */
 export interface SilenceConfig {
@@ -326,7 +317,7 @@ export interface SessionOptions {
     labels?: Labels;
     maxDuration?: number;
     encryption?: import("../v3/session-schema.js").RtcEncryption;
-    audioScenario?: "aiserver" | "chorus";
+    audioScenario?: import("../v3/types.js").RtcTransport["audio_scenario"];
     geofence?: import("../v3/session-lifecycle.js").SessionGeofence;
     gracefulStop?: import("../v3/session-schema.js").GracefulStop;
     dataPolicy?: import("../v3/session-schema.js").DataPolicy;

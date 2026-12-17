@@ -163,7 +163,6 @@ export type {
     OpenAITTSOptions,
     OpenAiTts,
     OpenAiTtsParams,
-    ParametersAudioScenario,
     ParametersDataChannel,
     PresetCategory,
     PresetInput,

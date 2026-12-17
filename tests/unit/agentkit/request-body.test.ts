@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { AgoraClient } from "../../../src/AgoraPoolClient.js";
 import { Agent } from "../../../src/agentkit/Agent.js";
-import { AudioScenario, CredentialMode } from "../../../src/agentkit/constants.js";
+import { CredentialMode } from "../../../src/agentkit/constants.js";
 import type { SttConfig } from "../../../src/agentkit/types.js";
 import { AnamAvatar, LemonSlice, Protoface, Tavus } from "../../../src/agentkit/vendors/avatar.js";
 import { BaseSTT } from "../../../src/agentkit/vendors/base.js";
@@ -167,25 +167,14 @@ describe("Scenario 1 — BYOK pipeline properties shape", () => {
 });
 
 describe("Session parameters defaults", () => {
-    test("toProperties defaults audio_scenario to default when omitted", () => {
+    test("toProperties omits the session audio scenario", () => {
         const properties = new Agent({ client: TEST_AGENT_CLIENT })
             .withStt(STUB_STT)
             .withLlm(STUB_LLM)
             .withTts(STUB_TTS)
             .toProperties({ ...SESSION_OPTS });
 
-        expect(properties.parameters?.audio_scenario).toBe(AudioScenario.Default);
-    });
-
-    test("toProperties preserves explicit audio_scenario", () => {
-        const properties = new Agent({ client: TEST_AGENT_CLIENT })
-            .withStt(STUB_STT)
-            .withLlm(STUB_LLM)
-            .withTts(STUB_TTS)
-            .withAudioScenario(AudioScenario.Aiserver)
-            .toProperties({ ...SESSION_OPTS });
-
-        expect(properties.parameters?.audio_scenario).toBe(AudioScenario.Aiserver);
+        expect(properties.parameters?.audio_scenario).toBeUndefined();
     });
 
     test("withParameters serializes speak.batch=false", () => {

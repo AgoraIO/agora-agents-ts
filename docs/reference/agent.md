@@ -124,15 +124,6 @@ Set session parameters (farewell config, data channel, etc.). The generated `spe
 agent.withParameters({ speak: { batch: false } })
 ```
 
-### `withAudioScenario(audioScenario: ParametersAudioScenario): Agent<TTSSampleRate, TArea>`
-
-Set `parameters.audio_scenario`. Use the exported `AudioScenario` constants for discoverability:
-
-<!-- snippet: fragment -->
-```typescript
-agent.withAudioScenario(AudioScenario.Aiserver)
-```
-
 ### `withGeofence(geofence: GeofenceConfig): Agent<TTSSampleRate, TArea>`
 
 Set geofence configuration (restricts backend server regions).

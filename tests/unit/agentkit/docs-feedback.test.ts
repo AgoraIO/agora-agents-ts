@@ -181,6 +181,26 @@ describe("Platform docs feedback", () => {
         await agent.createSession({ channel: "room", remoteUids: ["2"] }).start();
         expect(body(fetch, 2).transport.token).toBeUndefined();
     });
+    it("rejects the legacy audio scenario parameter before sending", () => {
+        const { client, fetch } = setup();
+        // @ts-expect-error JavaScript callers may still pass the old parameter.
+        const agent = new Agent({ client }).withParameters({ audio_scenario: "chorus" });
+        expect(() => agent.createSession({ channel: "room", remoteUids: ["2"] })).toThrow("parameters.audio_scenario");
+        expect(fetch).not.toHaveBeenCalled();
+    });
+    it("scopes audio scenario to each RTC transport", async () => {
+        const { client, fetch } = setup(false, true);
+        const saved = await SavedAgent.get(client, "saved");
+        const rtc = { channel: "room", remoteUids: ["2"] };
+        for (const [index, owner] of [saved, new Agent({ client })].entries()) {
+            await owner.createSession({ ...rtc, audioScenario: "chorus" }).start();
+            expect(body(fetch, 1 + index * 2).transport.audio_scenario).toBe("chorus");
+            await owner.createSession(rtc).start();
+            expect(body(fetch, 2 + index * 2).transport).not.toHaveProperty("audio_scenario");
+            const mixed = { from: "number", to: "+12025550123", audioScenario: "chorus" };
+            expect(() => owner.call(mixed)).toThrow("audioScenario");
+        }
+    });
     it("creates saved and unsaved outbound calls and accepts full inbound end-call policy", async () => {
         const { client, fetch } = setup(false, true);
         const saved = await SavedAgent.get(client, "saved");

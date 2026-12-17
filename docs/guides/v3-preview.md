@@ -68,6 +68,14 @@ const pushToTalk = agent.withTurnDetection({
 
 The platform enables RTM automatically. Omit the v2 fields `advanced_features.enable_rtm` and `parameters.data_channel`. The client still sends `manualSOS` on press and `manualEOS` on release through the client toolkit over RTM. Send only the signal for each boundary configured as manual.
 
+## RTC audio scenario
+
+Move the audio scenario from the agent builder to `audioScenario` when creating a saved or ephemeral RTC session. Omit it to use the platform default (`aiserver`), or select `chorus` for ultra-low latency. The SDK rejects this option on phone calls.
+
+```ts
+const session = agent.createSession({ channel: "room", remoteUids: ["2"], audioScenario: "chorus" });
+```
+
 ## Session labels
 
 Move labels from the agent builder to each RTC session or outbound phone call. Saved and ephemeral agents accept the same string pairs. Reuse a map to apply the same labels across sessions.
@@ -233,7 +241,7 @@ ASR interaction language follows existing builder precedence and remains separat
 
 For semantic and VAD starts, use `interruptDurationMs` and `speakingInterruptDurationMs` (120–1200 ms) and `prefixPaddingMs` (0–5000 ms). Semantic ends accept `maxWaitMs` (500–10000 ms or -1 to wait indefinitely) and `pauseStateEnabled`.
 
-On ephemeral startup, existing `parameters.opt_out` maps to session retention; `farewell_config` maps to graceful-stop settings; `audio_scenario` maps to RTC audio scenario. Explicit session options take precedence. These session-only settings are not saved as agent fields. SAL/voiceprint is deferred. RTM/data-channel and metrics/error-message switches are unsupported. Optional RTC `geofence` accepts `area` (`global`, `north_america`, `europe`, `asia`, `india`, `japan`) and `exclude_area` only with `global`; the excluded area cannot be `global`. This corrected field depends on backend rollout. Existing builder geofence maps into transport during ephemeral startup and is not saved. RTC accepts matching numeric/string UID types and omitted UID or UID `0` for auto-selection, with exactly one nonzero, non-wildcard subscriber; servers awaiting rollout may reject string UIDs.
+On ephemeral startup, existing `parameters.opt_out` maps to session retention; `farewell_config` maps to graceful-stop settings. Explicit session options take precedence. These session-only settings are not saved as agent fields. SAL/voiceprint is deferred. RTM/data-channel and metrics/error-message switches are unsupported. Optional RTC `geofence` accepts `area` (`global`, `north_america`, `europe`, `asia`, `india`, `japan`) and `exclude_area` only with `global`; the excluded area cannot be `global`. This corrected field depends on backend rollout. Existing builder geofence maps into transport during ephemeral startup and is not saved. RTC accepts matching numeric/string UID types and omitted UID or UID `0` for auto-selection, with exactly one nonzero, non-wildcard subscriber; servers awaiting rollout may reject string UIDs.
 
 ## Source contract and maintenance
 

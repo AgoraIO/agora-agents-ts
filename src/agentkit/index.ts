@@ -204,7 +204,6 @@ export type {
     MurfTtsParams,
     OpenAiTts,
     OpenAiTtsParams,
-    ParametersAudioScenario,
     ParametersDataChannel,
     RimeTts,
     RimeTtsParams,
