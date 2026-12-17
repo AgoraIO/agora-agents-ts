@@ -40,30 +40,6 @@ export const Geofence: typeof StartAgentsRequestNS.Properties.Geofence = StartAg
 export const FillerWordsSelectionRule: typeof StartAgentsRequestNS.Properties.FillerWords.Content.StaticConfig.SelectionRule =
     StartAgentsRequestNS.Properties.FillerWords.Content.StaticConfig.SelectionRule;
 
-/** Interruption trigger mode: `"start_of_speech"` | `"keywords"` */
-export const InterruptionModeValues: typeof StartAgentsRequestNS.Properties.Interruption.Mode =
-    StartAgentsRequestNS.Properties.Interruption.Mode;
-
-/** Interruption trigger mode: `"start_of_speech"` */
-export const InterruptionModeStartOfSpeech: StartAgentsRequestNS.Properties.Interruption.Mode =
-    StartAgentsRequestNS.Properties.Interruption.Mode.StartOfSpeech;
-
-/** Interruption trigger mode: `"keywords"` */
-export const InterruptionModeKeywords: StartAgentsRequestNS.Properties.Interruption.Mode =
-    StartAgentsRequestNS.Properties.Interruption.Mode.Keywords;
-
-/** Strategy when interruption is disabled: `"append"` | `"ignore"` */
-export const InterruptionDisabledStrategy: typeof StartAgentsRequestNS.Properties.Interruption.DisabledConfig.Strategy =
-    StartAgentsRequestNS.Properties.Interruption.DisabledConfig.Strategy;
-
-/** Strategy when interruption is disabled: append speech to the next turn. */
-export const InterruptionDisabledStrategyAppend: StartAgentsRequestNS.Properties.Interruption.DisabledConfig.Strategy =
-    StartAgentsRequestNS.Properties.Interruption.DisabledConfig.Strategy.Append;
-
-/** Strategy when interruption is disabled: ignore speech while busy. */
-export const InterruptionDisabledStrategyIgnore: StartAgentsRequestNS.Properties.Interruption.DisabledConfig.Strategy =
-    StartAgentsRequestNS.Properties.Interruption.DisabledConfig.Strategy.Ignore;
-
 /** Speak priority: `"INTERRUPT"` | `"APPEND"` | `"IGNORE"` */
 export const SpeakPriorityValues: typeof SpeakAgentsRequestNS.Priority = SpeakAgentsRequestNS.Priority;
 

@@ -68,6 +68,19 @@ const pushToTalk = agent.withTurnDetection({
 
 The platform enables RTM automatically. Omit the v2 fields `advanced_features.enable_rtm` and `parameters.data_channel`. The client still sends `manualSOS` on press and `manualEOS` on release through the client toolkit over RTM. Send only the signal for each boundary configured as manual.
 
+## Configure interruptions
+
+Move the policy from `withInterruption()` into the same turn detection configuration as the speech boundaries. Each builder call replaces the whole turn detection configuration.
+
+```ts
+const support = agent.withTurnDetection({
+  startOfSpeech: { type: "vad" },
+  interruption: { mode: "keywords", keywords: ["stop", "wait"] },
+})
+```
+
+The default mode, `start_of_speech`, allows any speech to interrupt. Use `keywords` for specific phrases or `off` to prevent interruptions. In `off` mode, set `whenOff` to `append` (the default) to process speech after the reply or `ignore` to discard it. Saved and ephemeral agents send this policy under `pipeline.turn_detection.interruption`.
+
 ## Configure the greeting
 
 Use `agent.withGreeting("Hello {{name}}!", { on: "first_join", delayMs: 500 })` on a builder that declares the `name` variable. For fixed text, pass only the message. Omit the greeting to stay silent. This setting belongs to the agent and survives changes to the model provider.

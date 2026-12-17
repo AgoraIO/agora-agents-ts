@@ -41,7 +41,6 @@ const agent = new Agent({ client }).withGreeting('Hello! How can I help?').withI
 | `instructions` | `string` | Set the agent’s behavioral instructions. |
 | `greeting` | `string` | Text spoken when a participant joins. |
 | `turnDetection` | `TurnDetectionConfig` | Interaction language and voice activity detection settings |
-| `interruption` | `InterruptionConfig` | Unified interruption control settings |
 | `sal` | `SalConfig` | Selective Attention Locking configuration |
 | `avatar` | `AvatarConfig` | Avatar configuration (prefer `withAvatar()` for type safety) |
 | `advancedFeatures` | `AdvancedFeatures` | Enable MLLM mode, AI-VAD, etc. |
@@ -63,7 +62,6 @@ Each method returns a new `Agent` instance with the updated configuration. Vendo
 | `withMllm` | `withMllm(vendor: GlobalMllmVendor \| CNMllmVendor): Agent<TTSSampleRate, TArea>` | Set the global or Chinese mainland MLLM vendor. Not compatible with `withAvatar()`. |
 | `withAvatar` | `withAvatar<SR>(this: Agent<SR, TArea>, vendor: AvatarVendor<SR>): Agent<SR, TArea>` | Set the avatar vendor (enforces TTS sample rate match). Requires the cascading pipeline; not supported with `withMllm()`. |
 | `withTurnDetection` | `withTurnDetection(config: TurnDetectionConfig): Agent<TTSSampleRate, TArea>` | Configure `turn_detection.language` and cascading-flow SOS/EOS detection |
-| `withInterruption` | `withInterruption(config: InterruptionConfig): Agent<TTSSampleRate, TArea>` | Configure unified interruption behavior |
 | `withInstructions` | `withInstructions(text: string): Agent<TTSSampleRate, TArea>` | Set the agent’s behavioral instructions. |
 | `withGreeting` | `withGreeting(text: string): Agent<TTSSampleRate, TArea>` | Text spoken when a participant joins. |
 | `withSal` | `withSal(config: SalConfig): Agent<TTSSampleRate, TArea>` | Set SAL configuration |

@@ -41,7 +41,6 @@ new Agent<TTSSampleRate extends number = number, TArea extends AgoraArea = Agora
 | `instructions` | `string` | `undefined` | Set the agent’s behavioral instructions. |
 | `greeting` | `string` | `undefined` | Text spoken when a participant joins. |
 | `turnDetection` | `TurnDetectionConfig` | `undefined` | Interaction language and voice activity detection settings |
-| `interruption` | `InterruptionConfig` | `undefined` | Unified interruption control settings |
 | `sal` | `SalConfig` | `undefined` | Selective Attention Locking configuration |
 | `avatar` | `AvatarConfig` | `undefined` | Avatar configuration |
 | `advancedFeatures` | `AdvancedFeatures` | `undefined` | Enable MLLM mode, AI-VAD, etc. |
@@ -85,11 +84,7 @@ Set the avatar vendor. The `this` constraint enforces that the Agent's TTS sampl
 
 ### `withTurnDetection(config: TurnDetectionConfig): Agent<TTSSampleRate, TArea>`
 
-Configure cascading-flow turn detection. Use `language` for the Agora interaction language, `startOfSpeech` and `endOfSpeech` for SOS/EOS detection, `withInterruption()` for interruption behavior, and MLLM vendor `turnDetection` for MLLM turn detection.
-
-### `withInterruption(config: InterruptionConfig): Agent<TTSSampleRate, TArea>`
-
-Configure unified interruption behavior using the top-level `interruption` object. Use this for `start_of_speech` and `keywords` interruption modes.
+Configure cascading-flow turn detection. Use `language` for the Agora interaction language, `startOfSpeech` and `endOfSpeech` for SOS/EOS detection, the nested `interruption` field for interruption behavior, and MLLM vendor `turnDetection` for MLLM turn detection.
 
 ### `withInstructions(instructions: string): Agent<TTSSampleRate, TArea>`
 
@@ -168,7 +163,6 @@ the service applies its configured fallback behavior.
 | `mllm` | `MllmConfig \| undefined` | MLLM config (set via `withMllm`) |
 | `avatar` | `AvatarConfig \| undefined` | Avatar config (set via `withAvatar`) |
 | `turnDetection` | `TurnDetectionConfig \| undefined` | Interaction language and turn detection config |
-| `interruption` | `InterruptionConfig \| undefined` | Interruption config |
 | `instructions` | `string \| undefined` | System prompt |
 | `greeting` | `string \| undefined` | Greeting message |
 | `sal` | `SalConfig \| undefined` | SAL configuration |

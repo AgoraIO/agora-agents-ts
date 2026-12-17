@@ -212,12 +212,6 @@ export type FarewellConfig = StartAgentsRequest.Properties.Parameters.FarewellCo
 /** Agent data transmission channel (`"rtm"` | `"datastream"`) */
 export type ParametersDataChannel = StartAgentsRequest.Properties.Parameters.DataChannel;
 
-/** Interruption behavior configuration (`interruption`) */
-export type InterruptionConfig = StartAgentsRequest.Properties.Interruption;
-
-/** Interruption trigger mode: `"start_of_speech"` | `"keywords"` */
-export type InterruptionMode = StartAgentsRequest.Properties.Interruption.Mode;
-
 /** MLLM turn-detection configuration (`mllm.turn_detection`) */
 export type MllmTurnDetectionConfig = MllmTurnDetection;
 

@@ -296,8 +296,8 @@ describe("v3 preview", () => {
                 turnDetection: {
                     startOfSpeech: { type: "vad", interruptDurationMs: 160 },
                     endOfSpeech: { type: "semantic", maxWaitMs: 1000 },
+                    interruption: { mode: "off", whenOff: "append" },
                 },
-                interruption: { enable: false, disabled_config: { strategy: "append" } },
                 fillerWords: {
                     enable: true,
                     trigger: { mode: "fixed_time", fixed_time_config: { response_wait_ms: 500 } },
@@ -338,6 +338,11 @@ describe("v3 preview", () => {
         expect(build(-1).pipeline).toMatchObject({ turn_detection: { end_of_speech: { max_wait_ms: -1 } } });
         expect(build(500).pipeline).toMatchObject({ turn_detection: { end_of_speech: { max_wait_ms: 500 } } });
         expect(() => build(499)).toThrow(/end_of_speech\.max_wait_ms/);
+    });
+    it("rejects standalone interruption options from JavaScript callers", () => {
+        const { client } = setup();
+        const options = { client, interruption: { enable: false } };
+        expect(() => new Agent(options)).toThrow("turnDetection.interruption");
     });
     it("rejects the nested v2 configuration", () => {
         const { client } = setup();
@@ -563,6 +568,7 @@ describe("v3 preview", () => {
             .withTurnDetection({
                 startOfSpeech: { type: "manual" },
                 endOfSpeech: { type: "manual" },
+                interruption: { mode: "start_of_speech" },
             })
             .withInstructions("");
         await agent.save({ name: "Manual" });
@@ -571,6 +577,7 @@ describe("v3 preview", () => {
         expect(request.pipeline?.turn_detection).toEqual({
             start_of_speech: { type: "manual" },
             end_of_speech: { type: "manual" },
+            interruption: { mode: "start_of_speech" },
         });
         expect(request).not.toHaveProperty("advanced_features");
         expect(request).not.toHaveProperty("parameters");
@@ -821,6 +828,7 @@ describe("configuration lifecycle", () => {
         ]);
         const config = new Agent({ client })
             .withInstructions("Help")
+            .withTurnDetection({ interruption: { mode: "keywords", keywords: ["stop", "wait"] } })
             .withMessages([{ role: "user", content: "Hello" }])
             .withLlm(
                 new OpenAI({
@@ -837,6 +845,10 @@ describe("configuration lifecycle", () => {
         expect(fetch).not.toHaveBeenCalled();
         expect(await session.start()).toBe("ephemeral");
         expect(request(fetch).url).toMatch(/\/sessions\/ephemeral$/);
+        expect(body(fetch).agent.pipeline.turn_detection).toEqual({
+            interruption: { mode: "keywords", keywords: ["stop", "wait"] },
+        });
+        expect(body(fetch).agent).not.toHaveProperty("interruption");
         expect(body(fetch).agent).not.toHaveProperty("agent_name");
         expect(body(fetch)).not.toHaveProperty("agent_id");
         expect(body(fetch).agent).toMatchObject({

@@ -37,7 +37,6 @@ import type {
     CallOptions,
     FillerWordsConfig,
     GeofenceConfig,
-    InterruptionConfig,
     Labels,
     LlmConfig,
     GreetingOptions,
@@ -151,8 +150,6 @@ export interface AgentOptions<TArea extends AgoraArea = AgoraArea> {
     messages?: readonly AgentMessage[];
     /** Turn detection configuration */
     turnDetection?: TurnDetectionConfig;
-    /** Unified interruption control configuration */
-    interruption?: InterruptionConfig;
     /** SAL configuration */
     sal?: SalConfig;
     /** Avatar configuration */
@@ -207,7 +204,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     private _stt?: SttConfig;
     private _mllm?: MllmConfig;
     private _turnDetection?: TurnDetectionConfig;
-    private _interruption?: InterruptionConfig;
     private _sal?: SalConfig;
     private _avatar?: AvatarConfig;
     private _advancedFeatures?: AdvancedFeatures;
@@ -231,8 +227,8 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         if (options.turnDetection) {
             this._turnDetection = options.turnDetection;
         }
-        if (options.interruption) {
-            this._interruption = options.interruption;
+        if ("interruption" in options) {
+            throw new TypeError("Set turnDetection.interruption on the agent.");
         }
         if (options.sal) {
             this._sal = options.sal;
@@ -391,15 +387,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     withTurnDetection(config: TurnDetectionConfig): Agent<TTSSampleRate, TArea> {
         const newAgent = this._clone();
         newAgent._turnDetection = config;
-        return newAgent;
-    }
-
-    /**
-     * Returns a new Agent with unified interruption control configured.
-     */
-    withInterruption(config: InterruptionConfig): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._interruption = config;
         return newAgent;
     }
 
@@ -570,13 +557,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Get the interruption configuration.
-     */
-    get interruption(): InterruptionConfig | undefined {
-        return this._interruption;
-    }
-
-    /**
      * Get the instructions.
      */
     get instructions(): string | undefined {
@@ -671,7 +651,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             instructions: this._instructions,
             messages: this._messages,
             turnDetection: this._turnDetection,
-            interruption: this._interruption,
             sal: this._sal,
             avatar: this._avatar,
             advancedFeatures: this._advancedFeatures,
@@ -892,7 +871,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             idle_timeout: opts.idleTimeout,
             enable_string_uid: opts.enableStringUid,
             mllm: toGeneratedMllm(this._mllm),
-            interruption: this._interruption,
             sal: this._sal,
             avatar: this._avatar,
             advanced_features: this._advancedFeatures,
@@ -992,7 +970,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         newAgent._stt = this._stt;
         newAgent._mllm = this._mllm;
         newAgent._turnDetection = this._turnDetection;
-        newAgent._interruption = this._interruption;
         newAgent._sal = this._sal;
         newAgent._avatar = this._avatar;
         newAgent._advancedFeatures = this._advancedFeatures;

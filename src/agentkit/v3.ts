@@ -225,16 +225,6 @@ export function toV3Module(config: object, kind: "asr" | "llm" | "tts" | "avatar
     if (Object.keys(params).length) result.params = params;
     return result;
 }
-function interruption(c: Map): Map {
-    if (c.enable === false || c.mode === "disabled")
-        return clean({ mode: "off", when_off: c.disabled_config?.strategy });
-    if (c.mode === "keywords")
-        return {
-            mode: "keywords",
-            keywords: c.keywords_config?.trigger_keywords ?? c.keywords_config?.triggered_keywords ?? [],
-        };
-    return { mode: "start_of_speech" };
-}
 function turns(c: Map, errors: string[]): Map {
     leftovers(
         c,
@@ -403,10 +393,6 @@ export function buildV3Agent(
     }
     const td = config.turnDetection;
     if (td) pipeline.turn_detection = turns(td, errors);
-    if (config.interruption) {
-        if (td?.interruption) errors.push("turnDetection.interruption (already configured)");
-        pipeline.turn_detection = { ...pipeline.turn_detection, interruption: interruption(config.interruption) };
-    }
     if (config.parameters?.silence_config) {
         pipeline.silence_config = { enabled: true, ...config.parameters.silence_config };
     }
