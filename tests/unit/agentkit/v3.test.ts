@@ -468,12 +468,15 @@ describe("v3 preview", () => {
         );
         expect(body(fetch).pipeline.turn_detection.start_of_speech).toEqual({ type: "semantic", ...fields });
     });
+    it("rejects agent-level labels from JavaScript callers", () => {
+        const options = { client: setup().client, labels: { team: "support" } };
+        expect(() => new Agent(options)).toThrow("Pass labels to createSession() or call()");
+    });
     it("collects unsupported fields before any network call", () => {
         const { client, fetch } = setup();
         const agent = new Agent({
             client,
             pipelineId: "old",
-            labels: { a: "b" },
             parameters: { enable_metrics: true },
         });
         expect(() => agent.save()).toThrow(UnsupportedFieldError);
@@ -482,7 +485,7 @@ describe("v3 preview", () => {
             agent.save();
         } catch (e) {
             expect((e as UnsupportedFieldError).fields).toEqual(
-                expect.arrayContaining(["pipelineId", "labels", "parameters.enable_metrics"]),
+                expect.arrayContaining(["pipelineId", "parameters.enable_metrics"]),
             );
         }
     });

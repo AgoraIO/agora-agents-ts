@@ -37,7 +37,6 @@ import type {
     CallOptions,
     FillerWordsConfig,
     GeofenceConfig,
-    Labels,
     LlmConfig,
     GreetingOptions,
     MllmConfig,
@@ -165,8 +164,6 @@ export interface AgentOptions<TArea extends AgoraArea = AgoraArea> {
     greeting?: string;
     /** Regional access restriction configuration */
     geofence?: GeofenceConfig;
-    /** Custom key-value labels attached to the agent (returned in notification callbacks) */
-    labels?: Labels;
     /** RTC media encryption configuration */
     rtc?: RtcConfig;
     /** Filler word configuration (plays filler words while waiting for LLM responses) */
@@ -214,7 +211,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     private _messages?: AgentOptions["messages"];
     private _greeting?: string;
     private _geofence?: GeofenceConfig;
-    private _labels?: Labels;
     private _rtc?: RtcConfig;
     private _fillerWords?: FillerWordsConfig;
     private _greetingOptions?: GreetingOptions;
@@ -247,8 +243,8 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         if (options.geofence) {
             this._geofence = options.geofence;
         }
-        if (options.labels) {
-            this._labels = options.labels;
+        if ("labels" in options) {
+            throw new TypeError("Pass labels to createSession() or call().");
         }
         if (options.rtc) {
             this._rtc = options.rtc;
@@ -493,17 +489,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Returns a new Agent with the specified custom labels.
-     *
-     * Labels are key-value pairs attached to the agent and returned in notification callbacks.
-     */
-    withLabels(labels: Labels): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._labels = labels;
-        return newAgent;
-    }
-
-    /**
      * Returns a new Agent with the specified RTC configuration.
      */
     withRtc(rtc: RtcConfig): Agent<TTSSampleRate, TArea> {
@@ -622,13 +607,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Get the custom labels.
-     */
-    get labels(): Labels | undefined {
-        return this._labels;
-    }
-
-    /**
      * Get the RTC configuration.
      */
     get rtc(): RtcConfig | undefined {
@@ -668,7 +646,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             parameters: this._parameters,
             greeting: this._greeting,
             geofence: this._geofence,
-            labels: this._labels,
             rtc: this._rtc,
             fillerWords: this._fillerWords,
             greetingOptions: this._greetingOptions,
@@ -782,10 +759,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             delete params.audio_scenario;
         }
         normalized.parameters = Object.keys(params).length ? params : undefined;
-        if (normalized.labels !== undefined) {
-            sessionOptions.labels ??= normalized.labels;
-            normalized.labels = undefined;
-        }
         if (
             normalized.mllm === undefined &&
             (normalized.stt !== undefined || normalized.turnDetection?.language !== undefined)
@@ -887,7 +860,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             advanced_features: this._advancedFeatures,
             parameters: resolvedParameters,
             geofence: this._geofence,
-            labels: this._labels,
             rtc: this._rtc,
         };
 
@@ -989,7 +961,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         newAgent._messages = this._messages;
         newAgent._greeting = this._greeting;
         newAgent._geofence = this._geofence;
-        newAgent._labels = this._labels;
         newAgent._rtc = this._rtc;
         newAgent._fillerWords = this._fillerWords;
         newAgent._greetingOptions = this._greetingOptions;

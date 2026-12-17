@@ -46,7 +46,6 @@ new Agent<TTSSampleRate extends number = number, TArea extends AgoraArea = Agora
 | `advancedFeatures` | `AdvancedFeatures` | `undefined` | Enable MLLM mode, AI-VAD, etc. |
 | `parameters` | `SessionParamsInput` | `undefined` | Session parameters (farewell config, data channel, etc.) |
 | `geofence` | `GeofenceConfig` | `undefined` | Regional access restriction |
-| `labels` | `Labels` | `undefined` | Custom key-value labels (returned in callbacks) |
 | `rtc` | `RtcConfig` | `undefined` | RTC media encryption |
 | `fillerWords` | `FillerWordsConfig` | `undefined` | Filler words while waiting for LLM |
 
@@ -138,10 +137,6 @@ agent.withAudioScenario(AudioScenario.Aiserver)
 
 Set geofence configuration (restricts backend server regions).
 
-### `withLabels(labels: Labels): Agent<TTSSampleRate, TArea>`
-
-Set custom labels (key-value pairs returned in notification callbacks).
-
 ### `withRtc(rtc: RtcConfig): Agent<TTSSampleRate, TArea>`
 
 Set RTC configuration.
@@ -167,7 +162,6 @@ Configure [filler words](../guides/agent-builder-features.md#filler-words) to pl
 | `advancedFeatures` | `AdvancedFeatures \| undefined` | Advanced features |
 | `parameters` | `SessionParamsInput \| undefined` | Session parameters |
 | `geofence` | `GeofenceConfig \| undefined` | Geofence configuration |
-| `labels` | `Labels \| undefined` | Custom labels |
 | `rtc` | `RtcConfig \| undefined` | RTC configuration |
 | `fillerWords` | `FillerWordsConfig \| undefined` | Filler words configuration |
 | `config` | `AgentOptions<TArea>` | Full read-only configuration snapshot |

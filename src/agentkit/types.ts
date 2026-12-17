@@ -286,7 +286,7 @@ export type FillerWordsContentGeneratedConfig = {
 };
 export type FillerWordsContent = FillerWordsContentStaticConfig | FillerWordsContentGeneratedConfig;
 
-/** Custom business labels attached to the agent (returned in notification callbacks) */
+/** Session metadata included in notification callbacks. */
 export type Labels = Record<string, string>;
 
 // =============================================================================
@@ -323,7 +323,7 @@ export interface SessionOptions {
     /** Runtime values for declared template variables; selects ephemeral startup for inline builders. */
     values?: Record<string, string | number | boolean>;
     idempotencyKey?: string;
-    labels?: Record<string, string>;
+    labels?: Labels;
     maxDuration?: number;
     encryption?: import("../v3/session-schema.js").RtcEncryption;
     audioScenario?: "aiserver" | "chorus";

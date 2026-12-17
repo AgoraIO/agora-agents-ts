@@ -1,7 +1,7 @@
 ---
 sidebar_position: 5
 title: Agent Builder Features
-description: Configure SAL, advanced features, parameters, geofence, labels, RTC, filler words, and more.
+description: Configure SAL, advanced features, parameters, geofence, RTC, filler words, and more.
 ---
 
 # Agent Builder Features
@@ -23,7 +23,6 @@ Every example assumes an `AgoraClient` is created first and passed to `new Agent
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
 | `maxHistory` | LLM vendor option | Maximum recent messages in context, excluding agent instructions |
 | `geofence` | `withGeofence(config)` | Restrict backend server regions |
-| `labels` | `withLabels(labels)` | Custom key-value labels (returned in callbacks) |
 | `rtc` | `withRtc(config)` | RTC media encryption |
 | `fillerWords` | `withFillerWords(config)` | Filler words while waiting for LLM |
 
@@ -179,30 +178,6 @@ const agent2 = new Agent({ client })
 
 Valid `area` values: `'GLOBAL'`, `'NORTH_AMERICA'`, `'EUROPE'`, `'ASIA'`, `'INDIA'`, `'JAPAN'`.
 
-## Labels
-
-Attach custom labels returned in notification callbacks:
-
-```typescript
-import { AgoraClient, Area, Agent } from 'agora-agents';
-
-const client = new AgoraClient({
-  area: Area.US,
-  appId: 'your-app-id',
-  appCertificate: 'your-app-certificate',
-});
-
-const agent = new Agent({ client })
-  .withLabels({
-    environment: 'production',
-    team: 'support',
-    version: '1.2.0',
-  })
-  .withLlm(/* ... */)
-  .withTts(/* ... */)
-  .withStt(/* ... */);
-```
-
 ## RTC Encryption
 
 Configure RTC media encryption:
@@ -255,11 +230,9 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withGeofence({ area: 'EUROPE' })
-  .withLabels({ env: 'staging' });
+  .withGeofence({ area: 'EUROPE' });
 
 agent.geofence;       // { area: 'NORTH_AMERICA' }
-agent.labels;         // { env: 'staging' }
 agent.sal;            // SalConfig | undefined
 agent.advancedFeatures;
 agent.parameters;
@@ -302,7 +275,6 @@ const agent = new Agent({ client })
     farewell_config: { graceful_enabled: true, graceful_timeout_seconds: 5 },
   })
   .withGeofence({ area: 'NORTH_AMERICA' })
-  .withLabels({ app: 'voice-assistant', version: '2.0' })
   .withFillerWords({
     trigger: { responseWaitMs: 1500 },
     content: { mode: 'static', phrases: ['Let me check.', 'One moment.'] },

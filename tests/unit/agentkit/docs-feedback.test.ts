@@ -187,6 +187,7 @@ describe("Platform docs feedback", () => {
         const opts = {
             from: "12345678-1234-1234-1234-123456789abc",
             to: "+12025550123",
+            labels: { team: "support" },
             callPolicy: { max_ring_duration_ms: 30000 },
         };
         await saved.call(opts).start();
@@ -197,6 +198,9 @@ describe("Platform docs feedback", () => {
             call_policy: opts.callPolicy,
         });
         await new Agent({ client }).call(opts).start();
+        expect(body(fetch, 1).labels).toEqual(opts.labels);
+        expect(body(fetch, 2).labels).toEqual(opts.labels);
+        expect(body(fetch, 2).agent).not.toHaveProperty("labels");
         expect(String(fetch.mock.calls[2][0])).toContain("sessions/ephemeral");
         await saved.assignNumber("number", { callPolicy: { end_call: { on_user_request: true } } });
         expect(body(fetch, 4).inbound.call_policy.end_call).toEqual({ on_user_request: true });

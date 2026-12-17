@@ -46,7 +46,6 @@ const agent = new Agent({ client }).withGreeting('Hello! How can I help?').withI
 | `advancedFeatures` | `AdvancedFeatures` | Enable MLLM mode, AI-VAD, etc. |
 | `parameters` | `SessionParamsInput` | Session parameters (farewell config, data channel, etc.) |
 | `geofence` | `GeofenceConfig` | Regional access restriction |
-| `labels` | `Labels` | Custom key-value labels (returned in callbacks) |
 | `rtc` | `RtcConfig` | RTC media encryption |
 | `fillerWords` | `FillerWordsConfig` | Filler words while waiting for LLM |
 
@@ -70,7 +69,6 @@ Each method returns a new `Agent` instance with the updated configuration. Vendo
 | `withParameters` | `withParameters(parameters: SessionParamsInput): Agent<TTSSampleRate, TArea>` | Set session parameters, including `speak.batch` |
 | `withAudioScenario` | `withAudioScenario(audioScenario: ParametersAudioScenario): Agent<TTSSampleRate, TArea>` | Set `parameters.audio_scenario` |
 | `withGeofence` | `withGeofence(geofence: GeofenceConfig): Agent<TTSSampleRate, TArea>` | Set geofence configuration |
-| `withLabels` | `withLabels(labels: Labels): Agent<TTSSampleRate, TArea>` | Set custom labels |
 | `withRtc` | `withRtc(rtc: RtcConfig): Agent<TTSSampleRate, TArea>` | Set RTC configuration |
 | `withFillerWords` | `withFillerWords(fillerWords: FillerWordsConfig): Agent<TTSSampleRate, TArea>` | Set filler words configuration |
 
