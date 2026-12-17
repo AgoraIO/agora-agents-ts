@@ -618,6 +618,115 @@ export class SonioxOmnio extends BaseMLLM {
     }
 }
 
+// =============================================================================
+// Rime Prism (MLLM)
+// =============================================================================
+
+/** Wire vendor name for Rime Prism. */
+const RIME_PRISM_VENDOR = "rime";
+
+/** Rime Prism WebSocket endpoint. */
+export const RIME_PRISM_URL = "wss://prism.api.rime.ai/v1/realtime";
+
+/** The voice RimePrism sends by default. */
+const RIME_PRISM_DEFAULT_VOICE = "aurora";
+
+/**
+ * Constructor options for Rime Prism.
+ *
+ * Prism waits for the caller to finish speaking. Short backchannels such as
+ * "mm-hm" do not cut its reply; an explicit interruption such as "wait, stop" does.
+ */
+export interface RimePrismOptions extends BaseMllmOptions {
+    /** Rime API key */
+    apiKey: string;
+    /** WebSocket URL. Defaults to {@link RIME_PRISM_URL} when omitted, empty, or whitespace-only. */
+    url?: string;
+    /** Output voice, sent as `params.voice`. Defaults to `aurora` when neither `voice` nor `params.voice` is set. */
+    voice?: string;
+    /** Optional system prompt. Sent as the first `mllm.messages` entry with role `system`. */
+    instructions?: string;
+    /** Conversation messages for short-term memory. Sent after `instructions`. */
+    messages?: Record<string, unknown>[];
+    /** Agent greeting message */
+    greetingMessage?: string;
+    /** Message played on failure */
+    failureMessage?: string;
+    /**
+     * Turn-detection configuration, sent as `mllm.turn_detection`. Defaults to
+     * `{ mode: "server_vad" }`. The session parameter `mllm_direct_audio` only
+     * applies with `server_vad`.
+     */
+    turnDetection?: MllmTurnDetectionConfig;
+    /**
+     * Additional Rime Prism session fields, merged into `mllm.params`.
+     * Typed options win on conflict.
+     */
+    params?: Record<string, unknown>;
+}
+
+/**
+ * Rime Prism speech-to-speech MLLM vendor.
+ *
+ * Sends `mllm.vendor: "rime"`. Rime Prism is served through Agora's preview
+ * endpoint: `AgentSession` routes these sessions to the preview host with
+ * `agora-feature: avatar-actions`.
+ *
+ * To send caller audio straight to Prism for lower latency, set the session
+ * parameter `mllm_direct_audio` with `agent.withParameters({ mllm_direct_audio: true })`.
+ *
+ * @example
+ * ```typescript
+ * const agent = new Agent({ client })
+ *   .withMllm(new RimePrism({
+ *     apiKey: process.env.RIME_API_KEY!,
+ *     instructions: 'You are a helpful voice assistant.',
+ *     greetingMessage: "Hi, I'm Emma. How can I help?",
+ *   }))
+ *   .withParameters({ mllm_direct_audio: true });
+ * ```
+ */
+export class RimePrism extends BaseMLLM {
+    private readonly options: RimePrismOptions;
+
+    constructor(options: RimePrismOptions) {
+        super(options);
+        if (typeof options?.apiKey !== "string" || !options.apiKey.trim()) {
+            throw new Error("RimePrism requires apiKey");
+        }
+        this.options = options;
+    }
+
+    toConfig(): MllmConfig {
+        const o = this.options;
+        const messages = [
+            ...(o.instructions !== undefined ? [{ role: "system", content: o.instructions }] : []),
+            ...(o.messages ?? []),
+        ];
+        return {
+            vendor: RIME_PRISM_VENDOR,
+            url: stringOrDefault(o.url, RIME_PRISM_URL),
+            api_key: o.apiKey,
+            ...(o.greetingMessage !== undefined && { greeting_message: o.greetingMessage }),
+            ...(o.failureMessage !== undefined && { failure_message: o.failureMessage }),
+            ...(messages.length > 0 && { messages }),
+            params: {
+                ...o.params,
+                voice: stringOrDefault(
+                    o.voice,
+                    stringOrDefault(
+                        typeof o.params?.voice === "string" ? o.params.voice : undefined,
+                        RIME_PRISM_DEFAULT_VOICE,
+                    ),
+                ),
+            },
+            turn_detection: o.turnDetection ?? { mode: "server_vad" },
+            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
+            ...(this.tools !== undefined && { tools: this.tools }),
+        } as MllmConfig;
+    }
+}
+
 /** Parameters accepted by Azure OpenAI Realtime. */
 export interface AzureOpenAIRealtimeParams {
     /** System instructions that define agent behavior */

@@ -678,6 +678,19 @@ export class DeepgramTTS extends BaseTTS {
     }
 }
 
+/**
+ * One voice in a Gradium two-voice configuration.
+ *
+ * The LLM selects the voice by writing the speaker name in braces before that
+ * speaker's words, for example `{Harper} Hi! {Nolan} Hello.`
+ */
+export interface GradiumSpeaker {
+    /** Speaker name the LLM writes in braces. Must be unique and must not contain `{` or `}`. */
+    name: string;
+    /** Gradium voice identifier for this speaker. */
+    voiceId: string;
+}
+
 /** Constructor options for Gradium TTS. */
 export interface GradiumTTSOptions {
     /** Gradium API key */
@@ -686,8 +699,14 @@ export interface GradiumTTSOptions {
     url?: string;
     /** Gradium TTS model name (e.g., 'default') */
     modelName?: string;
-    /** Gradium voice identifier */
+    /** Gradium voice identifier. Cannot be combined with `speakers`. */
     voiceId?: string;
+    /**
+     * Two-voice speakers, sent as `params.speakers` in order. Each reply starts
+     * with the first speaker; a `{Name}` tag in the LLM output switches voice
+     * until the next tag. Sessions that set speakers use the preview endpoint.
+     */
+    speakers?: GradiumSpeaker[];
     /** Audio sample rate in Hz */
     sampleRate?: number;
     /** Additional vendor-specific parameters */
@@ -696,18 +715,49 @@ export interface GradiumTTSOptions {
     skipPatterns?: number[];
 }
 
-/** Gradium TTS vendor. */
+function validateGradiumSpeakers(options: GradiumTTSOptions): void {
+    const { speakers, voiceId } = options;
+    if (speakers === undefined) {
+        return;
+    }
+    if (!Array.isArray(speakers) || speakers.length === 0) {
+        throw new Error("GradiumTTS speakers must be a non-empty list");
+    }
+    if (voiceId !== undefined) {
+        throw new Error("GradiumTTS accepts voiceId or speakers, not both");
+    }
+    const names = new Set<string>();
+    for (const [index, speaker] of speakers.entries()) {
+        const name = speaker?.name;
+        if (typeof name !== "string" || name.trim().length === 0) {
+            throw new Error(`GradiumTTS speakers[${index}] requires name`);
+        }
+        if (typeof speaker.voiceId !== "string" || speaker.voiceId.trim().length === 0) {
+            throw new Error(`GradiumTTS speakers[${index}] requires voiceId`);
+        }
+        if (name.includes("{") || name.includes("}")) {
+            throw new Error(`GradiumTTS speaker name ${JSON.stringify(name)} must not contain { or }`);
+        }
+        if (names.has(name)) {
+            throw new Error(`GradiumTTS speaker name ${JSON.stringify(name)} is duplicated`);
+        }
+        names.add(name);
+    }
+}
+
+/** Gradium TTS vendor. Set `speakers` for two-voice output. */
 export class GradiumTTS extends BaseTTS {
     private readonly options: GradiumTTSOptions;
 
     constructor(options: GradiumTTSOptions) {
         super();
         requireString(options.apiKey, "apiKey", "GradiumTTS");
+        validateGradiumSpeakers(options);
         this.options = options;
     }
 
     toConfig(): TtsConfig {
-        const { apiKey, url, modelName, voiceId, sampleRate, additionalParams, skipPatterns } = this.options;
+        const { apiKey, url, modelName, voiceId, speakers, sampleRate, additionalParams, skipPatterns } = this.options;
 
         return {
             vendor: "gradium",
@@ -717,6 +767,9 @@ export class GradiumTTS extends BaseTTS {
                 ...(url !== undefined && { url }),
                 ...(modelName !== undefined && { model_name: modelName }),
                 ...(voiceId !== undefined && { voice_id: voiceId }),
+                ...(speakers !== undefined && {
+                    speakers: speakers.map(({ name, voiceId: id }) => ({ name, voice_id: id })),
+                }),
                 ...(sampleRate !== undefined && { sample_rate: sampleRate }),
             },
             ...(skipPatterns && { skip_patterns: skipPatterns }),

@@ -27,7 +27,7 @@ import type {
 import { AliyunLLM, FengmingSTT, MiniMaxCNTTS } from "../vendors/cn.js";
 import { OpenAI } from "../vendors/llm.js";
 import type { AzureOpenAIRealtimeOptions, AzureOpenAIRealtimeParams, QwenOmniOptions } from "../vendors/mllm.js";
-import { AzureOpenAIRealtime, FishAudioRealtime, QwenOmni, SonioxOmnio } from "../vendors/mllm.js";
+import { AzureOpenAIRealtime, FishAudioRealtime, QwenOmni, RimePrism, SonioxOmnio } from "../vendors/mllm.js";
 import { DeepgramSTT, GeminiSTT, RTZRSTT, SmallestAISTT } from "../vendors/stt.js";
 import { GenericTTS, MiniMaxTTS, SmallestAITTS } from "../vendors/tts.js";
 
@@ -89,6 +89,8 @@ const globalFishMllm: GlobalMllmVendor = new FishAudioRealtime({ apiKey: "fish-k
 new Agent({ client }).withMllm(globalFishMllm);
 const globalSonioxMllm: GlobalMllmVendor = new SonioxOmnio({ apiKey: "soniox-key" });
 new Agent({ client }).withMllm(globalSonioxMllm);
+const globalRimeMllm: GlobalMllmVendor = new RimePrism({ apiKey: "rime-key" });
+new Agent({ client }).withMllm(globalRimeMllm);
 
 type Assert<T extends true> = T;
 type IsExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -180,6 +182,8 @@ const _invalidGlobalMllm: GlobalMllmVendor = new QwenOmni({
     const _invalidCnFishMllm: CNMllmVendor = new FishAudioRealtime({ apiKey: "fish-key", voice: "fish-voice" });
     // @ts-expect-error Soniox Omnio is a global MLLM vendor.
     const _invalidCnSonioxMllm: CNMllmVendor = new SonioxOmnio({ apiKey: "soniox-key" });
+    // @ts-expect-error Rime Prism is a global MLLM vendor.
+    const _invalidCnRimeMllm: CNMllmVendor = new RimePrism({ apiKey: "rime-key" });
     // @ts-expect-error Azure OpenAI Realtime is a global MLLM vendor.
     const _invalidCnMllm: CNMllmVendor = new AzureOpenAIRealtime({
         apiKey: "azure-key",

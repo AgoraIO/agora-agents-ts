@@ -44,6 +44,10 @@ export const PreviewFeatures = {
     FishAudio: "fish-audio",
     /** Soniox Omnio speech-to-speech. */
     SonioxOmnio: "avatar-actions",
+    /** Rime Prism speech-to-speech. */
+    RimePrism: "avatar-actions",
+    /** Gradium two-voice TTS (`tts.params.speakers`). */
+    GradiumSpeakers: "avatar-actions",
     /** @deprecated Gemini ASR, Live, and TTS now use the production endpoint. */
     GeminiLive: "gemini-live",
     /** @deprecated GPT Live now uses the production endpoint. */
@@ -130,6 +134,17 @@ export function requiredPreviewFeatures(properties: Agora.StartAgentsRequest.Pro
         // Route every Soniox MLLM through the preview endpoint, whatever the model,
         // until Agora serves Soniox in production.
         features.add(PreviewFeatures.SonioxOmnio);
+    } else if ((mllm?.vendor as string | undefined) === "rime") {
+        // Route every Rime Prism MLLM through the preview endpoint. This checks
+        // mllm.vendor only: tts.vendor "rime" (RimeTTS) is a production vendor.
+        features.add(PreviewFeatures.RimePrism);
+    }
+
+    // Two-voice Gradium TTS is served only by the preview endpoint. Single-voice
+    // Gradium (no speakers) stays on production.
+    const tts = properties.tts as { vendor?: unknown; params?: { speakers?: unknown } } | undefined;
+    if (tts?.vendor === "gradium" && Array.isArray(tts.params?.speakers) && tts.params.speakers.length > 0) {
+        features.add(PreviewFeatures.GradiumSpeakers);
     }
 
     return [...features];

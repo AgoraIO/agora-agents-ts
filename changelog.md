@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [v2.21.0] — 2026-12-17
+
+### Added
+
+- **Rime Prism speech-to-speech** — Added `RimePrism` speech-to-speech MLLM (Rime Prism), served through Agora's preview endpoint. It sends `mllm.vendor: "rime"` and requires `apiKey`, throwing if it is missing, empty, or whitespace-only. It defaults `voice` to `aurora`, `url` to the Rime Prism realtime endpoint `wss://prism.api.rime.ai/v1/realtime` (`RIME_PRISM_URL`), and `turnDetection` to `{ mode: "server_vad" }`. `instructions` is optional and is sent as the first `mllm.messages` entry with role `system`, ahead of any `messages`. Optional fields: `messages`, `greetingMessage`, `failureMessage`, `params` (other Rime Prism session fields; typed options win), `tools`, and `mcpServers`. Prism waits for the caller to finish speaking: short backchannels such as "mm-hm" do not cut its reply, while an explicit interruption does. Each Rime API key supports one concurrent session.
+- **Rime Prism routing** — A session uses the preview endpoint with `agora-feature: avatar-actions` whenever the resolved request has `mllm.vendor` set to `rime`, so no extra setup is needed. This applies to the whole session lifecycle and to hand-written configs. `RimeTTS` (`tts.vendor: "rime"`) stays on production.
+- **`mllm_direct_audio` session parameter** — `withParameters({ mllm_direct_audio: true })` streams caller audio straight to the speech-to-speech model for lower latency (about 250–300 ms lower in our measurements). It applies only with server VAD (`turn_detection.mode: "server_vad"`), mono audio, SAL off, and no SIP. It is set when the agent joins; an update cannot change it. The SDK never sets it automatically.
+- **Gradium two-voice TTS** — `GradiumTTS` accepts `speakers`, a list of `GradiumSpeaker` (`{ name, voiceId }`), sent in order as `tts.params.speakers`. The LLM tags each turn with the speaker's name in braces, for example `{Harper} Hi! {Nolan} Hello.`; a tag sets the voice until the next tag, and each reply starts with the first speaker. The constructor throws when `speakers` is empty, when a `name` or `voiceId` is blank, when two names match (case-sensitive), when a name contains `{` or `}`, or when `voiceId` is also set.
+- **Gradium two-voice routing** — A session uses the preview endpoint with `agora-feature: avatar-actions` whenever the resolved request has `tts.vendor` set to `gradium` and a non-empty `tts.params.speakers` list, so no extra setup is needed. This applies to the whole session lifecycle and to hand-written configs. Single-voice Gradium stays on production with no feature header.
+- **New public identifiers** — `RimePrism`, `RimePrismOptions`, `RIME_PRISM_URL`, `GradiumSpeaker`, `PreviewFeatures.RimePrism` (`avatar-actions`), and `PreviewFeatures.GradiumSpeakers` (`avatar-actions`). `MllmVendor` now includes `rime`, and `SessionParamsInput` includes `mllm_direct_audio`.
+
 ## [v2.20.0] — 2026-12-16
 
 ### Added

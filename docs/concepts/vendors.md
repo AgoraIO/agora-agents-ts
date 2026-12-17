@@ -61,6 +61,8 @@ const llm = new OpenAI({
 | `SonioxTTS` | Soniox (global) | Configurable; only `apiKey` is required |
 | `SpekoTTS` | Speko (global) | Required output rate in Hz, for example `24000` |
 
+`GradiumTTS` also supports two voices through `speakers`; those sessions use the [preview endpoint](../guides/preview-endpoint.md#gradium-two-voice-tts).
+
 AgentKit exposes generic synthesis through `GenericTTS`. The current implementation accepts HTTP(S) endpoints and emits the generated `generic_http` wire vendor. WebSocket endpoints are not yet supported.
 
 <!-- snippet: executable -->
@@ -129,6 +131,7 @@ MLLM (Multimodal LLM) vendors handle audio end-to-end — no separate STT or TTS
 | `OpenAIRealtime` | OpenAI Realtime API             | `apiKey`, `model?`, `url?`, `greetingMessage?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?`                                                 |
 | `FishAudioRealtime` | Fish Audio Realtime-1 Mini (preview; sends `mllm.vendor`: `openai`) | `apiKey`, `voice`, `model?`, `url?`, `greetingMessage?`, `failureMessage?`, `messages?`, `turnDetection?` |
 | `SonioxOmnio` | Soniox Omnio (served through Agora's preview endpoint; sends `mllm.vendor`: `soniox`) | `apiKey`, `voice?`, `model?`, `url?`, `instructions?`, `greetingMessage?`, `failureMessage?`, `messages?`, `singleLanguage?`, `initialLanguage?`, `languageHints?`, `speed?`, `params?` |
+| `RimePrism` | Rime Prism (served through Agora's preview endpoint; sends `mllm.vendor`: `rime`) | `apiKey`, `url?`, `voice?`, `instructions?`, `greetingMessage?`, `failureMessage?`, `messages?`, `turnDetection?`, `params?` |
 | `GeminiLiveDuplex` | Gemini Live Duplex 1 preview (Gemini Interactions API; sends `mllm.vendor`: `gemini_duplex`; served through the preview endpoint) | `apiKey`, `model?`, `url?`, `voice?`, `language?`, `instructions?`, `thinkingLevel?`, `googleSearch?`, `greetingMessage?`, `failureMessage?` |
 | `OpenAIGPTLive` | OpenAI GPT Live | `apiKey`, `greeting?`, `model?`, `voice?`, `prompt?`, `params?` |
 | `AzureOpenAIRealtime` | Azure OpenAI Realtime (global) | `apiKey`, `url`, `turnDetection`, `model?`, `voice?`, `instructions?`, `params?`, `messages?`, `outputModalities?`, `maxHistory?`, `greetingMessage?` |
