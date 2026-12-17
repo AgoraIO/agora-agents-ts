@@ -9,7 +9,7 @@ import { ExpiresIn, generateConvoAIToken } from "./token.js";
 import type { AgentConfigUpdate, CallOptions, SessionInfo, SessionOptions } from "./types.js";
 
 export interface SessionBackend {
-    start(): Promise<{ id: string; status: "starting" | "running" }>;
+    start?(): Promise<{ id: string; status: "starting" | "running" }>;
     stop(id: string): Promise<void>;
     update(id: string, config: AgentConfigUpdate): Promise<void>;
     getInfo(id: string): Promise<SessionInfo>;
@@ -154,6 +154,23 @@ export function createStoredSession(
             successfullyStarted = true;
             return { id: result.agent_session_id, status: result.status === "STARTING" ? "starting" : "running" };
         },
+        ...sessionControls(client),
+    };
+    return new AgentSession({
+        client,
+        agent: config,
+        backend,
+        appId: client.appId,
+        name: options.name ?? "session",
+        ...options,
+        agentUid: String(options.agentUid ?? "0"),
+        remoteUids: options.remoteUids.map(String),
+    });
+}
+
+/** Existing sessions only need the project client and session ID. */
+export function sessionControls(client: AgoraClient): SessionBackend {
+    return {
         async stop(id) {
             await client.v3.sessions.stop({ agentSessionId: id });
         },
@@ -220,14 +237,4 @@ export function createStoredSession(
             return { ...info, message: info.message ?? undefined, stop_ts: info.stop_ts ?? undefined };
         },
     };
-    return new AgentSession({
-        client,
-        agent: config,
-        backend,
-        appId: client.appId,
-        name: options.name ?? "session",
-        ...options,
-        agentUid: String(options.agentUid ?? "0"),
-        remoteUids: options.remoteUids.map(String),
-    });
 }

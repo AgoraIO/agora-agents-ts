@@ -27,6 +27,21 @@ description: Public routing, token and Basic authentication, supported configura
 
 Start with [Saving agents](./saved-agents.md) for the configuration → session or saved-agent workflow. This guide covers the advanced transport, configuration mapping, and rollout limits for SDK preview `3.0.0-alpha.4`.
 
+## Retrieve an existing session
+
+After a process restart, use a client for the same project and the saved `agent_session_id`. The lookup makes a single GET request. It works for RTC and phone sessions, including sessions started with inline configuration.
+
+```ts
+const session = await AgentSession.get(client, sessionId);
+if (session.status === "running") {
+    await session.update({ messages: [{ role: "system", content: "Help with billing." }] });
+}
+```
+
+Use `await session.getInfo()` to refresh status and `await session.stop()` to request a stop.
+
+A retrieved handle controls only that run. It cannot start another session or reconstruct the original agent configuration. Stopped and failed sessions are read-only while the service retains them. If the service returns 404, the lookup propagates the API error.
+
 ## 1. Configure client
 
 ```ts

@@ -43,7 +43,7 @@ import {
     previewRequestHeaders,
     requiredPreviewFeatures,
 } from "./preview/client.js";
-import { type SessionBackend, UnsupportedSessionOperationError } from "./session-backend.js";
+import { type SessionBackend, sessionControls, UnsupportedSessionOperationError } from "./session-backend.js";
 import { ExpiresIn as ExpiresInHelper, generateConvoAIToken } from "./token.js";
 import type {
     AgentConfigUpdate,
@@ -190,6 +190,22 @@ export class AgentSession {
     private _eventHandlers: Map<AgentSessionEvent, Set<AgentSessionEventHandler>> = new Map();
     private readonly _warn: (message: string) => void;
 
+    /** Retrieve a Platform session by agent_session_id. Retrieved handles cannot start another session. */
+    static async get(client: AgoraClient<AgoraArea>, sessionId: string): Promise<AgentSession> {
+        const session = new AgentSession({
+            client,
+            appId: client.appId,
+            backend: sessionControls(client),
+            name: sessionId,
+            channel: "",
+            agentUid: "",
+            remoteUids: [],
+        });
+        session._agentId = sessionId;
+        await session.getInfo();
+        return session;
+    }
+
     constructor(options: AgentSessionOptions) {
         this._client = options.client;
         this._agent = options.agent;
@@ -296,7 +312,7 @@ export class AgentSession {
      * The agent configuration.
      */
     get agent(): Agent<number, AgoraArea> {
-        if (!this._agent) throw new Error("This session uses a saved agent; no local configuration is available");
+        if (!this._agent) throw new Error("No local configuration is available for this session");
         return this._agent;
     }
 
@@ -602,6 +618,7 @@ export class AgentSession {
         }
 
         if (this._backend) {
+            if (!this._backend.start) throw new Error("Cannot start a retrieved session");
             const lifecycle = this._beginLifecycle();
             this._agentId = null;
             this._status = "starting";
