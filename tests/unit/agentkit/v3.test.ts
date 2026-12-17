@@ -485,27 +485,44 @@ describe("v3 preview", () => {
         });
         expect(JSON.stringify(patch)).not.toContain("source");
     });
-    it("maps audio greeting and rejects unrepresentable settings before transport", () => {
+    it("maps agent-level text greetings and validates playback", () => {
         const { client } = setup();
-        const mapped = buildV3Agent(
-            {
-                client,
-                llm: {
-                    greeting_message: "Hi",
-                    greeting_audio_url: "https://example.test/hi.wav",
-                    greeting_configs: { audio_download_timeout_ms: 1000, audio_pcm_sample_rate: 16000 },
-                },
-            },
-            {},
-            "A",
-        );
-        expect(mapped.greeting).toEqual({
+        const base = new Agent({ client });
+        const config = base
+            .withGreeting("Hi", { on: "first_join", delayMs: 5000 })
+            .withLlm(new OpenAI({ model: "gpt-4o-mini" }));
+        expect(buildV3Agent(config.config, {}, "A").greeting).toEqual({
+            mode: "text",
+            text: "Hi",
+            on: "first_join",
+            delay_ms: 5000,
+        });
+        expect(buildV3Agent(config.withGreeting("New").config, {}, "A").greeting).toEqual({
+            mode: "text",
+            text: "New",
+        });
+        expect(base.greeting).toBeUndefined();
+        expect(() => base.withGreeting("Hi", { delayMs: 5001 })).toThrow();
+        expect(() => base.withGreeting("Hi", { on: "single_first" as never })).toThrow();
+    });
+    it("keeps the pending audio extension on the agent", () => {
+        const { client } = setup();
+        const agent = new Agent({ client }).withGreeting("Hi", {
+            audioUrl: "https://example.test/hi.wav",
+            downloadTimeoutMs: 1000,
+            pcmSampleRate: 16000,
+        });
+        expect(buildV3Agent(agent.config, {}, "A").greeting).toEqual({
             mode: "audio",
             url: "https://example.test/hi.wav",
             text: "Hi",
             download_timeout_ms: 1000,
             pcm_sample_rate: 16000,
         });
+        expect(() => agent.withGreeting("Hi", { pcmSampleRate: 16000 })).toThrow();
+    });
+    it("rejects unrepresentable settings before transport", () => {
+        const { client } = setup();
         expect(() =>
             buildV3Agent({ client, tts: { vendor: "elevenlabs", params: {}, skip_patterns: [1] } }, {}, "A"),
         ).toThrow(UnsupportedFieldError);

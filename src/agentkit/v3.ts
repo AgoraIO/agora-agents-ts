@@ -55,7 +55,13 @@ export function validateVariable(name: string, def: VariableDefinition): void {
     if (validateContract(def, contract.AgentRequest_VariableDefinition, `variables.${name}`).length)
         throw new V3ValidationError("Invalid v3 variable definition");
 }
-type Config = AgentOptions & { llm?: LlmConfig; tts?: TtsConfig; stt?: SttConfig; mllm?: MllmConfig };
+type Config = AgentOptions & {
+    greetingOptions?: import("./types.js").GreetingOptions;
+    llm?: LlmConfig;
+    tts?: TtsConfig;
+    stt?: SttConfig;
+    mllm?: MllmConfig;
+};
 // Mapping operates on the serialized v2 vendor configs, never on private vendor state.
 type Map = Record<string, any>;
 const clean = (value: Map): Map => Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined));
@@ -63,15 +69,7 @@ function leftovers(value: Map, allowed: string[], path: string, errors: string[]
     for (const [key, val] of Object.entries(value))
         if (val !== undefined && !allowed.includes(key)) errors.push(`${path}.${key}`);
 }
-const moved = [
-    "system_messages",
-    "messages",
-    "greeting_message",
-    "greeting_audio_url",
-    "greeting_configs",
-    "template_variables",
-    "turn_detection",
-];
+const moved = ["system_messages", "messages", "template_variables", "turn_detection"];
 export function toV3Module(config: object, kind: "asr" | "llm" | "tts" | "avatar", errors: string[] = []): Map {
     const c = { ...config } as Map,
         params = { ...c.params };
@@ -390,26 +388,17 @@ export function buildV3Agent(
     Object.assign(vars, variables);
     for (const [key, value] of Object.entries(vars)) validateVariable(key, value as VariableDefinition);
     if (Object.keys(vars).length) body.variables = vars;
-    const text = vendor.greeting_message ?? config.greeting;
-    const gc = vendor.greeting_configs ?? config.greetingConfigs ?? {};
-    leftovers(
-        gc,
-        ["on", "mode", "delay_ms", "audio_download_timeout_ms", "audio_pcm_sample_rate"],
-        "greetingConfigs",
-        errors,
-    );
-    if (text !== undefined || vendor.greeting_audio_url !== undefined)
+    if (config.greeting !== undefined) {
         body.greeting = clean({
-            mode: vendor.greeting_audio_url ? "audio" : "text",
-            text,
-            url: vendor.greeting_audio_url,
-            on:
-                gc.on ??
-                (gc.mode === "single_every" ? "each_join" : gc.mode === "single_first" ? "first_join" : gc.mode),
-            delay_ms: gc.delay_ms,
-            download_timeout_ms: gc.audio_download_timeout_ms ?? undefined,
-            pcm_sample_rate: gc.audio_pcm_sample_rate ?? undefined,
+            mode: config.greetingOptions?.audioUrl ? "audio" : "text",
+            url: config.greetingOptions?.audioUrl,
+            download_timeout_ms: config.greetingOptions?.downloadTimeoutMs,
+            pcm_sample_rate: config.greetingOptions?.pcmSampleRate,
+            text: config.greeting,
+            on: config.greetingOptions?.on,
+            delay_ms: config.greetingOptions?.delayMs,
         });
+    }
     if (pipeline.llm) {
         if (pipeline.llm.failure_message === undefined && config.failureMessage !== undefined)
             pipeline.llm.failure_message = config.failureMessage;

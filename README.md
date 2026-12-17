@@ -79,11 +79,10 @@ export async function startConversation(): Promise<string> {
         language: 'en',
       }),
     )
-    .withLlm(
+    .withGreeting(GREETING).withLlm(
       new OpenAI({
         model: 'gpt-4o-mini',
         systemMessages: [{ role: 'system', content: AGENT_PROMPT }],
-        greetingMessage: GREETING,
         failureMessage: 'Please wait a moment.',
         maxHistory: 50,
         params: {
@@ -186,13 +185,12 @@ const agent = new Agent({ client, turnDetection: { language: 'en-US' } })
       language: 'en',
     }),
   )
-  .withLlm(
+  .withGreeting(GREETING).withLlm(
     new OpenAI({
       apiKey: process.env.OPENAI_API_KEY!,
       url: 'https://api.openai.com/v1/chat/completions',
       model: 'gpt-4o-mini',
       systemMessages: [{ role: 'system', content: SUPPORT_PROMPT }],
-      greetingMessage: GREETING,
       maxTokens: 1024,
       temperature: 0.7,
       topP: 0.95,
@@ -230,11 +228,10 @@ const client = new AgoraClient({
   appCertificate: process.env.AGORA_APP_CERTIFICATE!,
 });
 
-const agent = new Agent({ client }).withMllm(
+const agent = new Agent({ client }).withGreeting('Hello! Ready to chat.').withMllm(
   new OpenAIRealtime({
     apiKey: process.env.OPENAI_API_KEY!,
     model: 'gpt-4o-realtime-preview',
-    greetingMessage: 'Hello! Ready to chat.',
   }),
 );
 ```
@@ -244,11 +241,10 @@ For Gemini 3.8 Live Extended Thinking, use the same single `GeminiLive` class as
 ```typescript
 import { GeminiLive } from 'agora-agents';
 
-const geminiAgent = new Agent({ client }).withMllm(new GeminiLive({
+const geminiAgent = new Agent({ client }).withGreeting('Hello! Ready to chat.').withMllm(new GeminiLive({
   apiKey: process.env.GOOGLE_API_KEY!,
   model: 'models/gemini-3.8-live-extended-thinking',
   thinkingLevel: 'medium',
-  greetingMessage: 'Hello! Ready to chat.',
 }));
 ```
 

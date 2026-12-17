@@ -341,12 +341,11 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withLlm(new OpenAI({
+  .withGreeting('Hello! How can I help?').withLlm(new OpenAI({
     apiKey: 'your-key',
     url: 'https://api.openai.com/v1/chat/completions',
     model: 'gpt-4o-mini',
     systemMessages: [{ role: 'system', content: 'You are a helpful voice assistant.' }],
-    greetingMessage: 'Hello! How can I help?',
     failureMessage: 'Sorry, I had trouble processing that.',
     maxHistory: 20,
   }))

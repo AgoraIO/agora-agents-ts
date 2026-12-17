@@ -40,7 +40,7 @@ import type {
     InterruptionConfig,
     Labels,
     LlmConfig,
-    LlmGreetingConfigs,
+    GreetingOptions,
     MllmConfig,
     ParametersAudioScenario,
     RtcConfig,
@@ -142,7 +142,6 @@ export interface AgentOptions<TArea extends AgoraArea = AgoraArea> {
     parameters?: SessionParamsInput;
     /**
      * Greeting message.
-     * @deprecated Configure this on the LLM or MLLM vendor with `greetingMessage` instead.
      */
     greeting?: string;
     /**
@@ -163,11 +162,6 @@ export interface AgentOptions<TArea extends AgoraArea = AgoraArea> {
     rtc?: RtcConfig;
     /** Filler word configuration (plays filler words while waiting for LLM responses) */
     fillerWords?: FillerWordsConfig;
-    /**
-     * Greeting playback configuration for multi-user channels.
-     * @deprecated Configure this on the LLM vendor with `greetingConfigs` instead.
-     */
-    greetingConfigs?: LlmGreetingConfigs;
 }
 
 /**
@@ -215,7 +209,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     private _labels?: Labels;
     private _rtc?: RtcConfig;
     private _fillerWords?: FillerWordsConfig;
-    private _greetingConfigs?: LlmGreetingConfigs;
+    private _greetingOptions?: GreetingOptions;
 
     constructor(options: AgentOptions<TArea>) {
         this._client = options.client;
@@ -254,9 +248,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         }
         if (options.fillerWords) {
             this._fillerWords = options.fillerWords;
-        }
-        if (options.greetingConfigs) {
-            this._greetingConfigs = options.greetingConfigs;
         }
     }
 
@@ -414,29 +405,21 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         return newAgent;
     }
 
-    /**
-     * Returns a new Agent with the specified greeting message.
-     *
-     * @deprecated Configure the greeting on the LLM or MLLM vendor instead.
-     */
-    withGreeting(greeting: string): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._greeting = greeting;
-        return newAgent;
-    }
-
-    /**
-     * Returns a new Agent with the specified greeting playback configuration.
-     *
-     * Serializes to `llm.greeting_configs`. Agent-level values override any
-     * vendor-level `greeting_configs` configured on the LLM vendor.
-     *
-     * @deprecated Configure greeting playback on the LLM vendor instead.
-     */
-    withGreetingConfigs(configs: LlmGreetingConfigs): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._greetingConfigs = configs;
-        return newAgent;
+    /** Set the greeting for this agent, independent of the model provider. */
+    withGreeting(text: string, options: GreetingOptions = {}): Agent<TTSSampleRate, TArea> {
+        const { on, delayMs, audioUrl, downloadTimeoutMs, pcmSampleRate } = options;
+        if (!audioUrl && (downloadTimeoutMs !== undefined || pcmSampleRate !== undefined))
+            throw new Error("Audio greeting options require audioUrl");
+        if (audioUrl !== undefined && (!audioUrl.trim() || !text))
+            throw new Error("Audio greetings require a URL and fallback text");
+        if (on !== undefined && on !== "first_join" && on !== "each_join")
+            throw new Error("Greeting on must be first_join or each_join");
+        if (delayMs !== undefined && (!Number.isInteger(delayMs) || delayMs < 0 || delayMs > 5000))
+            throw new Error("Greeting delayMs must be an integer from 0 to 5000");
+        const agent = this._clone();
+        agent._greeting = text;
+        agent._greetingOptions = Object.freeze({ ...options });
+        return agent;
     }
 
     /**
@@ -622,8 +605,8 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     /**
      * Get the greeting playback configuration.
      */
-    get greetingConfigs(): LlmGreetingConfigs | undefined {
-        return this._greetingConfigs;
+    get greetingOptions(): GreetingOptions | undefined {
+        return this._greetingOptions;
     }
 
     /**
@@ -702,6 +685,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
      * including all vendor configs set via builder methods.
      */
     get config(): AgentOptions & {
+        greetingOptions?: GreetingOptions;
         llm?: LlmConfig;
         tts?: TtsConfig;
         stt?: SttConfig;
@@ -724,7 +708,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             labels: this._labels,
             rtc: this._rtc,
             fillerWords: this._fillerWords,
-            greetingConfigs: this._greetingConfigs,
+            greetingOptions: this._greetingOptions,
             llm: this._llm,
             tts: this._tts,
             stt: this._stt,
@@ -1005,8 +989,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
                           : this._instructions
                             ? [{ role: "system", content: this._instructions }]
                             : undefined,
-                  greeting_message: this._llm.greeting_message ?? this._greeting,
-                  greeting_configs: this._llm.greeting_configs ?? this._greetingConfigs,
+                  greeting_message: this._greeting,
                   failure_message: this._llm.failure_message ?? this._failureMessage,
                   max_history: this._llm.max_history ?? this._maxHistory,
               }
@@ -1060,7 +1043,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         newAgent._labels = this._labels;
         newAgent._rtc = this._rtc;
         newAgent._fillerWords = this._fillerWords;
-        newAgent._greetingConfigs = this._greetingConfigs;
+        newAgent._greetingOptions = this._greetingOptions;
         return newAgent;
     }
 

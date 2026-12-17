@@ -81,7 +81,6 @@ export interface OpenAIGPTLiveOptions extends BaseMllmOptions {
     url?: string;
     /** @deprecated Use prompt. Serialized as prompt; an explicit prompt wins. */
     instructions?: string;
-    greeting?: string;
     failureMessage?: string;
     inputModalities?: string[];
     outputModalities?: string[];
@@ -213,7 +212,6 @@ export class OpenAIGPTLive extends BaseMLLM {
             api_key: o.apiKey,
             url,
             params,
-            ...(o.greeting !== undefined && { greeting_message: o.greeting }),
             ...(o.failureMessage !== undefined && { failure_message: o.failureMessage }),
             ...(o.inputModalities !== undefined && { input_modalities: o.inputModalities }),
             ...(o.outputModalities !== undefined && { output_modalities: o.outputModalities }),
@@ -240,8 +238,6 @@ export interface OpenAIRealtimeOptions extends BaseMllmOptions {
     inputAudioTranscription?: Record<string, unknown>;
     /** WebSocket URL. Defaults to `wss://api.openai.com/v1/realtime` when omitted or empty. */
     url?: string;
-    /** Agent greeting message */
-    greetingMessage?: string;
     /** Input modalities (e.g., ['audio'], ['audio', 'text']) */
     inputModalities?: string[];
     /** Output modalities (e.g., ['text', 'audio']) */
@@ -265,7 +261,6 @@ export interface OpenAIRealtimeOptions extends BaseMllmOptions {
  * const agent = new Agent({ client })
  *   .withMllm(new OpenAIRealtime({
  *     apiKey: process.env.OPENAI_API_KEY,
- *     greetingMessage: 'Hello! How can I help you?',
  *   }));
  * ```
  */
@@ -285,7 +280,6 @@ export class OpenAIRealtime extends BaseMLLM {
             instructions,
             inputAudioTranscription,
             url,
-            greetingMessage,
             inputModalities,
             outputModalities,
             messages,
@@ -316,7 +310,6 @@ export class OpenAIRealtime extends BaseMLLM {
             api_key: apiKey,
             url: url || "wss://api.openai.com/v1/realtime",
             ...(hasParams && { params: mergedParams }),
-            ...(greetingMessage && { greeting_message: greetingMessage }),
             ...(inputModalities && { input_modalities: inputModalities }),
             ...(outputModalities && { output_modalities: outputModalities }),
             ...(messages && { messages }),
@@ -352,8 +345,6 @@ export interface AzureOpenAIRealtimeOptions extends BaseMllmOptions {
     instructions?: string;
     /** Number of conversation history messages cached by the MLLM */
     maxHistory?: number;
-    /** Agent greeting message */
-    greetingMessage?: string;
     /** Output modalities (e.g., ['text', 'audio']) */
     outputModalities?: string[];
     /** Conversation messages for short-term memory */
@@ -397,7 +388,6 @@ export class AzureOpenAIRealtime extends BaseMLLM {
             voice,
             instructions,
             maxHistory,
-            greetingMessage,
             outputModalities,
             messages,
             params,
@@ -419,7 +409,6 @@ export class AzureOpenAIRealtime extends BaseMLLM {
             url,
             ...(hasParams && { params: mergedParams }),
             ...(maxHistory !== undefined && { max_history: maxHistory }),
-            ...(greetingMessage && { greeting_message: greetingMessage }),
             ...(outputModalities && { output_modalities: outputModalities }),
             ...(messages && { messages }),
             turn_detection: turnDetection,
@@ -452,8 +441,6 @@ export interface GeminiLiveOptions extends BaseMllmOptions {
     transcribeAgent?: boolean;
     transcribeUser?: boolean;
     httpOptions?: Record<string, unknown>;
-    /** Agent greeting message */
-    greetingMessage?: string;
     /** Input modalities (e.g., ['audio'], ['audio', 'text']) */
     inputModalities?: string[];
     /** Output modalities (e.g., ['text', 'audio']) */
@@ -480,7 +467,6 @@ export interface GeminiLiveOptions extends BaseMllmOptions {
  *   .withMllm(new GeminiLive({
  *     apiKey: process.env.GOOGLE_API_KEY,
  *     model: 'gemini-live-2.5-flash',
- *     greetingMessage: 'Hello! Gemini is listening.',
  *   }));
  * ```
  */
@@ -510,7 +496,6 @@ export class GeminiLive extends BaseMLLM {
             transcribeAgent,
             transcribeUser,
             httpOptions,
-            greetingMessage,
             inputModalities,
             outputModalities,
             messages,
@@ -549,7 +534,6 @@ export class GeminiLive extends BaseMLLM {
             url: url ?? (isGemini38 ? GEMINI_MLLM_URL : ""),
             params,
             ...(messages && { messages }),
-            ...(greetingMessage && { greeting_message: greetingMessage }),
             ...(inputModalities && { input_modalities: inputModalities }),
             ...(outputModalities && { output_modalities: outputModalities }),
             ...(this.options.failureMessage && { failure_message: this.options.failureMessage }),
@@ -583,8 +567,6 @@ export interface VertexAIOptions extends BaseMllmOptions {
     transcribeAgent?: boolean;
     transcribeUser?: boolean;
     httpOptions?: Record<string, unknown>;
-    /** Agent greeting message */
-    greetingMessage?: string;
     /** Input modalities (e.g., ['audio'], ['audio', 'text']) */
     inputModalities?: string[];
     /** Output modalities (e.g., ['text', 'audio']) */
@@ -613,7 +595,6 @@ export interface VertexAIOptions extends BaseMllmOptions {
  *     adcCredentialsString: process.env.GOOGLE_ADC_CREDENTIALS,
  *     instructions: 'You are a helpful voice assistant.',
  *     voice: 'Aoede',
- *     greetingMessage: 'Hello! Gemini is listening.',
  *   }));
  * ```
  */
@@ -639,7 +620,6 @@ export class VertexAI extends BaseMLLM {
             transcribeAgent,
             transcribeUser,
             httpOptions,
-            greetingMessage,
             inputModalities,
             outputModalities,
             messages,
@@ -666,7 +646,6 @@ export class VertexAI extends BaseMLLM {
                 ...(httpOptions && { http_options: httpOptions }),
             },
             ...(messages && { messages }),
-            ...(greetingMessage && { greeting_message: greetingMessage }),
             ...(inputModalities && { input_modalities: inputModalities }),
             ...(outputModalities && { output_modalities: outputModalities }),
             ...(this.options.failureMessage && { failure_message: this.options.failureMessage }),
@@ -691,8 +670,6 @@ export interface XaiGrokOptions extends BaseMllmOptions {
     language?: string;
     /** Audio sample rate in Hz (e.g., 24000) */
     sampleRate?: number;
-    /** Agent greeting message */
-    greetingMessage?: string;
     /** Message played on failure */
     failureMessage?: string;
     /** Input modalities (e.g., ['audio'], ['audio', 'text']) */
@@ -722,7 +699,6 @@ export interface XaiGrokOptions extends BaseMllmOptions {
  *     voice: 'eve',
  *     language: 'en',
  *     sampleRate: 24000,
- *     greetingMessage: 'Hello, how can I help?',
  *   }));
  * ```
  */
@@ -745,7 +721,6 @@ export class XaiGrok extends BaseMLLM {
             voice,
             language,
             sampleRate,
-            greetingMessage,
             failureMessage,
             inputModalities,
             outputModalities,
@@ -767,7 +742,6 @@ export class XaiGrok extends BaseMLLM {
             },
             ...(inputModalities && { input_modalities: inputModalities }),
             ...(outputModalities && { output_modalities: outputModalities }),
-            ...(greetingMessage && { greeting_message: greetingMessage }),
             ...(failureMessage && { failure_message: failureMessage }),
             ...(turnDetection && { turn_detection: turnDetection }),
             ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
@@ -788,8 +762,6 @@ export interface QwenOmniOptions extends BaseMllmOptions {
     voice?: string;
     /** System instructions that define agent behavior */
     instructions?: string;
-    /** Agent greeting message */
-    greetingMessage?: string;
     /** Message played on failure */
     failureMessage?: string;
     /** Input modalities (e.g., ['audio'], ['audio', 'text']) */
@@ -813,7 +785,6 @@ export interface QwenOmniOptions extends BaseMllmOptions {
  *   apiKey: process.env.DASHSCOPE_API_KEY,
  *   model: 'qwen3.5-omni-plus-realtime',
  *   url: 'wss://dashscope.aliyuncs.com/api-ws/v1/realtime',
- *   greetingMessage: '你好，有什么可以帮你？',
  * }));
  * ```
  */
@@ -835,7 +806,6 @@ export class QwenOmni extends BaseCNMLLM {
             url,
             voice,
             instructions,
-            greetingMessage,
             failureMessage,
             inputModalities,
             outputModalities,
@@ -854,7 +824,6 @@ export class QwenOmni extends BaseCNMLLM {
                 ...(voice !== undefined && { voice }),
                 ...(instructions !== undefined && { instructions }),
             },
-            ...(greetingMessage && { greeting_message: greetingMessage }),
             ...(failureMessage && { failure_message: failureMessage }),
             ...(inputModalities && { input_modalities: inputModalities }),
             ...(outputModalities && { output_modalities: outputModalities }),

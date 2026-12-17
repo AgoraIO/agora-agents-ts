@@ -651,7 +651,6 @@ type CNLlmCommonOptions = BaseLlmOptions & {
     model: string;
     maxHistory?: number;
     systemMessages?: Record<string, unknown>[];
-    greetingMessage?: string;
     failureMessage?: string;
     inputModalities?: string[];
     params?: Record<string, unknown>;
@@ -669,14 +668,11 @@ function cnLlmConfig(options: CNLlmCommonOptions, vendor: string): LlmConfig {
         headers: options.headers,
         max_history: options.maxHistory,
         system_messages: options.systemMessages,
-        greeting_message: options.greetingMessage,
-        greeting_audio_url: options.greetingAudioUrl,
         failure_message: options.failureMessage,
         input_modalities: options.inputModalities ?? ["text"],
         output_modalities: options.outputModalities,
         style: "openai",
         vendor,
-        greeting_configs: options.greetingConfigs,
         template_variables: options.templateVariables,
         mcp_servers: options.mcpServers?.map((server) =>
             server.transport ? server : { ...server, transport: "streamable_http" as const },

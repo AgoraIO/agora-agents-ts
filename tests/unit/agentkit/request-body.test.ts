@@ -496,17 +496,16 @@ describe("Scenario 2 — Preset-backed pipeline (managed models)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Scenario 3 — LLM config vendor greeting wins over agent-level greeting
+// Scenario 3 — agent greeting
 // ---------------------------------------------------------------------------
 
-describe("Scenario 3 — LLM vendor greeting wins over agent-level greeting", () => {
-    test("LLM greetingMessage takes precedence over agent-level greeting", () => {
+describe("Scenario 3 — agent greeting", () => {
+    test("greeting stays on the agent when a provider is added", () => {
         const agent = new Agent({ client: TEST_AGENT_CLIENT, greeting: "agent-level greeting" }).withLlm(
             new OpenAI({
                 apiKey: "openai-key",
                 url: "https://api.openai.com/v1/chat/completions",
                 model: "gpt-4o",
-                greetingMessage: "vendor greeting",
             }),
         );
 
@@ -515,11 +514,10 @@ describe("Scenario 3 — LLM vendor greeting wins over agent-level greeting", ()
             ...ALLOW_ALL,
         });
 
-        // Vendor greeting wins — agent-level should not override
-        expect(properties.llm?.greeting_message).toBe("vendor greeting");
+        expect(properties.llm?.greeting_message).toBe("agent-level greeting");
     });
 
-    test("agent-level greeting fills in when LLM has no greetingMessage", () => {
+    test("serializes agent greeting", () => {
         const agent = new Agent({ client: TEST_AGENT_CLIENT, greeting: "agent greeting" }).withLlm(
             new OpenAI({
                 apiKey: "openai-key",
@@ -732,12 +730,11 @@ describe("Scenario 7 — Pipeline ID supplementary", () => {
 describe("Scenario 8 — MLLM mode", () => {
     test("8a: OpenAIRealtime produces mllm.enable=true and correct shape", async () => {
         const { client, start } = createClient();
-        const agent = new Agent({ client }).withMllm(
+        const agent = new Agent({ client }).withGreeting("Hello!").withMllm(
             new OpenAIRealtime({
                 apiKey: "openai-rt-key",
                 model: "gpt-4o-realtime-preview",
                 voice: "alloy",
-                greetingMessage: "Hello!",
             }),
         );
 
@@ -1657,14 +1654,12 @@ describe("MLLM vendor coverage", () => {
     test("OpenAIGPTLive emits its vendor and fixed WebSocket URL", () => {
         const config = new OpenAIGPTLive({
             apiKey: "live-key",
-            greeting: "Hello from GPT Live",
         }).toConfig();
 
         expect(config).toMatchObject({
             vendor: "openai_gpt_live",
             api_key: "live-key",
             url: "wss://api.openai.com/v1/live/sessions",
-            greeting_message: "Hello from GPT Live",
         });
         expect(config.params).toEqual({
             model: "gpt-live-1",
@@ -1685,7 +1680,6 @@ describe("MLLM vendor coverage", () => {
                     },
                     outputModalities: ["audio"],
                     maxHistory: 20,
-                    greetingMessage: "Hey There Sir",
                     turnDetection: { mode: "server_vad" },
                 }),
             )
@@ -1703,7 +1697,6 @@ describe("MLLM vendor coverage", () => {
             },
             output_modalities: ["audio"],
             max_history: 20,
-            greeting_message: "Hey There Sir",
             vendor: "azure",
             turn_detection: { mode: "server_vad" },
         });

@@ -44,7 +44,6 @@ function _validOpenAIGPTLive(): Agent {
     return new Agent({ client: CLIENT }).withMllm(
         new OpenAIGPTLive({
             apiKey: "test",
-            greeting: "Hello from GPT Live",
         }),
     );
 }

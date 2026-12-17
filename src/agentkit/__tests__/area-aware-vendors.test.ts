@@ -71,7 +71,6 @@ type _AzureOptionsExposeOnlySupportedFields = Assert<
         | "voice"
         | "instructions"
         | "maxHistory"
-        | "greetingMessage"
         | "outputModalities"
         | "messages"
         | "params"

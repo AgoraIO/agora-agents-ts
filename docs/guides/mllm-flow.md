@@ -45,10 +45,9 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withMllm(new OpenAIRealtime({
+  .withGreeting('Hello! Ready to chat.').withMllm(new OpenAIRealtime({
     apiKey: 'your-openai-key',
     model: 'gpt-4o-realtime-preview',
-    greetingMessage: 'Hello! Ready to chat.',
     inputModalities: ['audio'],
     outputModalities: ['text', 'audio'],
   }));
@@ -106,12 +105,11 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withMllm(new GeminiLive({
+  .withGreeting('Hello! Gemini is listening.').withMllm(new GeminiLive({
     apiKey: 'your-google-ai-api-key',
     model: 'gemini-live-2.5-flash',
     instructions: 'You are a helpful voice assistant.',
     voice: 'Aoede',
-    greetingMessage: 'Hello! Gemini is listening.',
   }));
 
 const session = agent.createSession({
@@ -138,12 +136,11 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withMllm(new XaiGrok({
+  .withGreeting('Hello! Grok is listening.').withMllm(new XaiGrok({
     apiKey: 'your-xai-key',
     voice: 'eve',
     language: 'en',
     sampleRate: 24000,
-    greetingMessage: 'Hello! Grok is listening.',
   }));
 
 const session = agent.createSession({
@@ -168,12 +165,11 @@ const client = new AgoraClient({
   appCertificate: 'your-app-certificate',
 });
 
-const agent = new Agent({ client }).withMllm(new QwenOmni({
+const agent = new Agent({ client }).withGreeting('Hello, Qwen Omni is ready.').withMllm(new QwenOmni({
   apiKey: 'your-dashscope-key',
   model: 'qwen3.5-omni-plus-realtime',
   url: 'wss://dashscope.aliyuncs.com/api-ws/v1/realtime',
   voice: 'Cherry',
-  greetingMessage: 'Hello, Qwen Omni is ready.',
 }));
 ```
 
@@ -244,10 +240,9 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withMllm(new OpenAIRealtime({
+  .withGreeting('Hi!').withMllm(new OpenAIRealtime({
     apiKey: 'your-openai-key',
     model: 'gpt-4o-realtime-preview',
-    greetingMessage: 'Hi!',
     turnDetection: {
       mode: 'server_vad',
       server_vad_config: {

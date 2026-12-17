@@ -48,11 +48,11 @@ new Agent({
     },
 })
     .withStt(new DeepgramSTT({ model: "nova-3", language: "en" }))
+    .withGreeting(GREETING)
     .withLlm(
         new OpenAI({
             model: "gpt-4o-mini",
             systemMessages: [{ role: "system", content: AGENT_PROMPT }],
-            greetingMessage: GREETING,
             failureMessage: "Please wait a moment.",
             maxHistory: 50,
             params: {
@@ -125,13 +125,13 @@ new Agent({
                 language: "en",
             }),
         )
+        .withGreeting(GREETING)
         .withLlm(
             new OpenAI({
                 apiKey: "openai-key",
                 url: "https://api.openai.com/v1/chat/completions",
                 model: "gpt-4o-mini",
                 systemMessages: [{ role: "system", content: SUPPORT_PROMPT }],
-                greetingMessage: GREETING,
                 maxTokens: 1024,
                 temperature: 0.7,
                 topP: 0.95,

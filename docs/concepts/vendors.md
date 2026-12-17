@@ -12,7 +12,7 @@ Each vendor is a typed class that validates options at construction time and ser
 
 | Class         | Provider                | Key constructor params                                                          |
 | ------------- | ----------------------- | ------------------------------------------------------------------------------- |
-| `OpenAI`      | OpenAI Chat Completions | `model` for Agora-managed models; `apiKey`, `url`, `model` for BYOK; `maxHistory?`, `greetingMessage?`, `failureMessage?` |
+| `OpenAI`      | OpenAI Chat Completions | `model` for Agora-managed models; `apiKey`, `url`, `model` for BYOK; `maxHistory?`, `failureMessage?` |
 | `AzureOpenAI` | Azure OpenAI            | `apiKey`, `model`, `resourceName`, `deploymentName`, `apiVersion?`              |
 | `Anthropic`   | Anthropic Claude        | `apiKey`, `model`, `url`, `headers`, `maxTokens`, `maxHistory?`                 |
 | `Gemini`      | Google Gemini           | `apiKey`, `model`, `url?`, `maxHistory?`                                        |
@@ -118,13 +118,13 @@ MLLM (Multimodal LLM) vendors handle audio end-to-end — no separate STT or TTS
 
 | Class            | Provider                        | Key constructor params                                                                                                                                                                    |
 | ---------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `OpenAIRealtime` | OpenAI Realtime API             | `apiKey`, `model?`, `url?`, `greetingMessage?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?`                                                 |
-| `OpenAIGPTLive` | OpenAI GPT Live | `apiKey`, `greeting?`, `model?`, `voice?`, `prompt?`, `params?` |
-| `AzureOpenAIRealtime` | Azure OpenAI Realtime (global) | `apiKey`, `url`, `turnDetection`, `model?`, `voice?`, `instructions?`, `params?`, `messages?`, `outputModalities?`, `maxHistory?`, `greetingMessage?` |
-| `GeminiLive`     | Google Gemini Live API          | `apiKey`, `model`, `url?`, `voice?`, `greetingMessage?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?`                                        |
-| `VertexAI`       | Vertex AI Gemini Live           | `model`, `url?`, `projectId`, `location`, `adcCredentialsString`, `voice?`, `greetingMessage?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?` |
-| `XaiGrok`        | xAI Grok (`mllm.vendor`: `xai`) | `apiKey`, `url?`, `voice?`, `language?`, `sampleRate?`, `greetingMessage?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?`                     |
-| `QwenOmni`       | Alibaba Cloud Qwen Omni (CN)    | `apiKey`, `model`, `url`, `voice?`, `greetingMessage?`, `failureMessage?`, `turnDetection?` |
+| `OpenAIRealtime` | OpenAI Realtime API             | `apiKey`, `model?`, `url?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?`                                                 |
+| `OpenAIGPTLive` | OpenAI GPT Live | `apiKey`, `model?`, `voice?`, `prompt?`, `params?` |
+| `AzureOpenAIRealtime` | Azure OpenAI Realtime (global) | `apiKey`, `url`, `turnDetection`, `model?`, `voice?`, `instructions?`, `params?`, `messages?`, `outputModalities?`, `maxHistory?` |
+| `GeminiLive`     | Google Gemini Live API          | `apiKey`, `model`, `url?`, `voice?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?`                                        |
+| `VertexAI`       | Vertex AI Gemini Live           | `model`, `url?`, `projectId`, `location`, `adcCredentialsString`, `voice?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?` |
+| `XaiGrok`        | xAI Grok (`mllm.vendor`: `xai`) | `apiKey`, `url?`, `voice?`, `language?`, `sampleRate?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?`                     |
+| `QwenOmni`       | Alibaba Cloud Qwen Omni (CN)    | `apiKey`, `model`, `url`, `voice?`, `failureMessage?`, `turnDetection?` |
 
 Every MLLM helper accepts the common `tools?: LlmTool[]` and `mcpServers?: McpServer[]` options, including `OpenAIGPTLive` and CN `QwenOmni`. These serialize as top-level `mllm.tools` and `mllm.mcp_servers`; they are not provider `params`. Call `agent.withTools()` to enable invocation. When an MCP server omits `transport`, AgentKit supplies `streamable_http`.
 
@@ -140,7 +140,6 @@ import { OpenAIRealtime } from 'agora-agents';
 const mllm = new OpenAIRealtime({
   apiKey: 'your-openai-key',
   model: 'gpt-4o-realtime-preview',
-  greetingMessage: 'Hello! Ready to chat.',
 });
 ```
 

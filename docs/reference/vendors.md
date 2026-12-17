@@ -110,14 +110,11 @@ new OpenAI(options: OpenAIOptions)
 | `url` | `string` | BYOK only | API endpoint URL. Required when `apiKey` is set. |
 | `maxHistory` | `number` | No | Max conversation history to cache |
 | `systemMessages` | `Record<string, unknown>[]` | No | System messages for context |
-| `greetingMessage` | `string` | No | Agent greeting message |
 | `failureMessage` | `string` | No | Message when LLM call fails |
 | `inputModalities` | `string[]` | No | Input modalities (default: `["text"]`) |
 | `outputModalities` | `string[]` | No | Output modalities |
 | `params` | `Record<string, unknown>` | No | Additional LLM parameters (overrides `model` in params) |
 | `headers` | `Record<string, string>` | No | Custom HTTP headers forwarded to the LLM provider |
-| `greetingAudioUrl` | `string` | No | Publicly accessible greeting audio URL |
-| `greetingConfigs` | `LlmGreetingConfigs` | No | Greeting playback configuration |
 | `templateVariables` | `Record<string, string>` | No | Template variables for messages |
 | `tools` | `LlmTool[]` | No | Inline synchronous REST function-calling tools; requires `agent.withTools(true)` |
 
@@ -139,14 +136,11 @@ new AzureOpenAI(options: AzureOpenAIOptions)
 | `apiVersion` | `string` | No | Azure API version (default: `'2024-08-01-preview'`) |
 | `maxHistory` | `number` | No | Max conversation history to cache |
 | `systemMessages` | `Record<string, unknown>[]` | No | System messages |
-| `greetingMessage` | `string` | No | Agent greeting message |
 | `failureMessage` | `string` | No | Message when LLM call fails |
 | `inputModalities` | `string[]` | No | Input modalities (default: `["text"]`) |
 | `outputModalities` | `string[]` | No | Output modalities |
 | `params` | `Record<string, unknown>` | No | Additional LLM parameters |
 | `headers` | `Record<string, string>` | No | Custom HTTP headers forwarded to the LLM provider |
-| `greetingAudioUrl` | `string` | No | Publicly accessible greeting audio URL |
-| `greetingConfigs` | `LlmGreetingConfigs` | No | Greeting playback configuration |
 | `templateVariables` | `Record<string, string>` | No | Template variables for messages |
 
 ### Anthropic
@@ -165,13 +159,10 @@ new Anthropic(options: AnthropicOptions)
 | `maxTokens` | `number` | Yes | Maximum tokens to generate |
 | `headers` | `Record<string, string>` | Yes | Custom HTTP headers forwarded to the LLM provider, including Anthropic API version |
 | `systemMessages` | `Record<string, unknown>[]` | No | System messages |
-| `greetingMessage` | `string` | No | Agent greeting message |
 | `failureMessage` | `string` | No | Message when LLM call fails |
 | `inputModalities` | `string[]` | No | Input modalities (default: `["text"]`) |
 | `outputModalities` | `string[]` | No | Output modalities |
 | `params` | `Record<string, unknown>` | No | Additional LLM parameters |
-| `greetingAudioUrl` | `string` | No | Publicly accessible greeting audio URL |
-| `greetingConfigs` | `LlmGreetingConfigs` | No | Greeting playback configuration |
 | `templateVariables` | `Record<string, string>` | No | Template variables for messages |
 
 ### Gemini
@@ -188,14 +179,11 @@ new Gemini(options: GeminiOptions)
 | `url` | `string` | No | Optional full Gemini stream endpoint URL override. By default, AgentKit builds the official Gemini URL from `model` and `apiKey` |
 | `maxHistory` | `number` | No | Max conversation history to cache |
 | `systemMessages` | `Record<string, unknown>[]` | No | System messages |
-| `greetingMessage` | `string` | No | Agent greeting message |
 | `failureMessage` | `string` | No | Message when LLM call fails |
 | `inputModalities` | `string[]` | No | Input modalities (default: `["text"]`) |
 | `outputModalities` | `string[]` | No | Output modalities |
 | `params` | `Record<string, unknown>` | No | Additional LLM parameters |
 | `headers` | `Record<string, string>` | No | Custom HTTP headers forwarded to the LLM provider |
-| `greetingAudioUrl` | `string` | No | Publicly accessible greeting audio URL |
-| `greetingConfigs` | `LlmGreetingConfigs` | No | Greeting playback configuration |
 | `templateVariables` | `Record<string, string>` | No | Template variables for messages |
 
 ### Other LLM vendors
@@ -512,7 +500,6 @@ new OpenAIRealtime(options: OpenAIRealtimeOptions)
 | `apiKey` | `string` | Yes | OpenAI API key |
 | `model` | `string` | No | Model name (e.g., `'gpt-4o-realtime-preview'`) |
 | `url` | `string` | No | WebSocket URL (defaults to `wss://api.openai.com/v1/realtime` when omitted or empty) |
-| `greetingMessage` | `string` | No | Agent greeting message |
 | `failureMessage` | `string` | No | Message played when the model call fails |
 | `inputModalities` | `string[]` | No | Input modalities (e.g., `['audio']`) |
 | `outputModalities` | `string[]` | No | Output modalities (e.g., `['text', 'audio']`) |
@@ -549,7 +536,6 @@ The SDK omits `params.alpha_selector` by default. Set `alphaSelector` only when 
 | `interruptOnUserTurn` | `boolean` | `params.interrupt_on_user_turn`. Interrupt playback on caller speech; provider default false. |
 | `sessionParams` | `Record<string, unknown>` | `params.session_params`. Unmodelled v3 session fields. Cannot override model, delegation, audio, instructions or input. |
 | `instructions` | string | Compatibility alias for `prompt`; explicit prompt wins. |
-| `greeting` | string | `mllm.greeting_message`; v3 may reword this request. |
 | `messages` | list | `mllm.messages`; prior conversation seeded by Agora. |
 | `mcpServers` | list | `mllm.mcp_servers`; MCP servers exposed to GPT Live. Requires `Agent.withTools()`. |
 | `tools` | `LlmTool[]` | `mllm.tools`; inline synchronous REST tools. Requires `Agent.withTools()`. |
@@ -580,7 +566,6 @@ Global Azure OpenAI Realtime wrapper. It emits `mllm.vendor = 'azure'`; `maxHist
 | `voice` | `string` | No | Voice identifier |
 | `instructions` | `string` | No | System instructions |
 | `maxHistory` | `number` | No | Number of cached conversation messages |
-| `greetingMessage` | `string` | No | Agent greeting message |
 | `outputModalities` | `string[]` | No | Output modalities |
 | `messages` | `Record<string, unknown>[]` | No | Conversation messages |
 | `params` | `AzureOpenAIRealtimeParams` | No | Azure parameters limited to `instructions`, `model`, and `voice` |
@@ -604,7 +589,6 @@ new GeminiLive(options: GeminiLiveOptions)
 | `url` | `string` | No | Custom endpoint; 3.8 defaults to the Gemini Developer API host |
 | `instructions` | `string` | No | System instructions for the model |
 | `voice` | `string` | No | Voice name (e.g., `'Aoede'`, `'Charon'`) |
-| `greetingMessage` | `string` | No | Agent greeting; sent as `mllm.greeting_message` |
 | `failureMessage` | `string` | No | Message played when the model call fails |
 | `inputModalities` | `string[]` | No | Input modalities |
 | `outputModalities` | `string[]` | No | Output modalities |
@@ -628,7 +612,6 @@ new VertexAI(options: VertexAIOptions)
 | `adcCredentialsString` | `string` | Yes | Application Default Credentials JSON string |
 | `instructions` | `string` | No | System instructions for the model |
 | `voice` | `string` | No | Voice name (e.g., `'Aoede'`, `'Charon'`) |
-| `greetingMessage` | `string` | No | Agent greeting message |
 | `failureMessage` | `string` | No | Message played when the model call fails |
 | `inputModalities` | `string[]` | No | Input modalities |
 | `outputModalities` | `string[]` | No | Output modalities |
@@ -650,7 +633,6 @@ new XaiGrok(options: XaiGrokOptions)
 | `voice` | `string` | No | Voice identifier (for example, `'eve'`) |
 | `language` | `string` | No | Language code |
 | `sampleRate` | `number` | No | Audio sample rate in Hz |
-| `greetingMessage` | `string` | No | Agent greeting message |
 | `failureMessage` | `string` | No | Message played when the model call fails |
 | `inputModalities` | `string[]` | No | Input modalities |
 | `outputModalities` | `string[]` | No | Output modalities |
@@ -674,7 +656,6 @@ Chinese mainland Alibaba Cloud Qwen Omni Realtime wrapper. It emits `mllm.vendor
 | `url` | `string` | Yes | Qwen Omni Realtime WebSocket URL |
 | `voice` | `string` | No | Voice identifier |
 | `instructions` | `string` | No | System instructions |
-| `greetingMessage` | `string` | No | Agent greeting message |
 | `failureMessage` | `string` | No | Message played when the model call fails |
 | `inputModalities` | `string[]` | No | Input modalities |
 | `outputModalities` | `string[]` | No | Output modalities |
@@ -822,10 +803,10 @@ All CN LLM helpers share the OpenAI-compatible shape and require `url` + `model`
 
 | Class | Key options |
 |---|---|
-| `AliyunLLM` | `url`, `model`, `apiKey?`, `systemMessages?`, `greetingMessage?`, `failureMessage?`, `maxHistory?`, `params?`, `headers?`, `tools?`, `mcpServers?` |
-| `BytedanceLLM` | `url`, `model`, `apiKey?`, `systemMessages?`, `greetingMessage?`, `failureMessage?`, `maxHistory?`, `params?`, `headers?` |
-| `DeepSeekLLM` | `url`, `model`, `apiKey?`, `systemMessages?`, `greetingMessage?`, `failureMessage?`, `maxHistory?`, `params?`, `headers?` |
-| `TencentLLM` | `url`, `model`, `apiKey?`, `systemMessages?`, `greetingMessage?`, `failureMessage?`, `maxHistory?`, `params?`, `headers?` |
+| `AliyunLLM` | `url`, `model`, `apiKey?`, `systemMessages?`, `failureMessage?`, `maxHistory?`, `params?`, `headers?`, `tools?`, `mcpServers?` |
+| `BytedanceLLM` | `url`, `model`, `apiKey?`, `systemMessages?`, `failureMessage?`, `maxHistory?`, `params?`, `headers?` |
+| `DeepSeekLLM` | `url`, `model`, `apiKey?`, `systemMessages?`, `failureMessage?`, `maxHistory?`, `params?`, `headers?` |
+| `TencentLLM` | `url`, `model`, `apiKey?`, `systemMessages?`, `failureMessage?`, `maxHistory?`, `params?`, `headers?` |
 | `CustomLLM` | `apiKey`, `model`, `url` |
 
 `AliyunLLM` is the Alibaba Cloud helper for the cascading text LLM flow. It emits inline REST tools and MCP servers at top-level `llm.tools` and `llm.mcp_servers`, defaulting an omitted MCP transport to `streamable_http`. For realtime multimodal Alibaba Cloud sessions, use `QwenOmni`, which emits the same features at top-level `mllm.tools` and `mllm.mcp_servers`.

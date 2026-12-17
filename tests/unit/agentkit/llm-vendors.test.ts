@@ -163,27 +163,11 @@ describe("LLM vendor helpers", () => {
         });
     });
 
-    test("OpenAI serializes greetingAudioUrl and typed greetingConfigs", () => {
-        expect(
-            new OpenAI({
-                apiKey: "openai-key",
-                model: "gpt-4o",
-                url: "https://api.openai.com/v1/chat/completions",
-                greetingAudioUrl: "https://cdn.example.com/greeting.wav",
-                greetingConfigs: {
-                    audio_download_timeout_ms: 3000,
-                    audio_pcm_sample_rate: 24000,
-                    uninterruptible_asr_policy: "context",
-                },
-            }).toConfig(),
-        ).toMatchObject({
-            greeting_audio_url: "https://cdn.example.com/greeting.wav",
-            greeting_configs: {
-                audio_download_timeout_ms: 3000,
-                audio_pcm_sample_rate: 24000,
-                uninterruptible_asr_policy: "context",
-            },
-        });
+    test("provider configuration does not contain greeting settings", () => {
+        const options = { model: "gpt-4o", greetingMessage: "Ignored", greetingAudioUrl: "https://example.com/a.wav" };
+        const config = new OpenAI(options).toConfig();
+        expect(config).not.toHaveProperty("greeting_message");
+        expect(config).not.toHaveProperty("greeting_audio_url");
     });
 
     test("serializes inline REST tools through direct and OpenAI-compatible vendors", () => {

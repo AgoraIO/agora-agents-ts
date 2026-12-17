@@ -329,11 +329,15 @@ export type Labels = Record<string, string>;
 // LLM Sub-types
 // =============================================================================
 
-/** LLM greeting broadcast configuration (`llm.greeting_configs`) */
-export type LlmGreetingConfigs = Llm.GreetingConfigs;
-
-/** Greeting broadcast ASR policy: `"merge_reply"` | `"context"` */
-export type LlmGreetingConfigsMode = Llm.GreetingConfigs.UninterruptibleAsrPolicy;
+/** Playback options for an agent greeting. */
+export interface GreetingOptions {
+    // TODO(platform-confirm): Remove audio options if engineering confirms text-only greetings.
+    audioUrl?: string;
+    downloadTimeoutMs?: number;
+    pcmSampleRate?: number;
+    on?: "each_join" | "first_join";
+    delayMs?: number;
+}
 
 /** MCP server config item (`llm.mcp_servers[]` or `mllm.mcp_servers[]`) */
 export type McpServer = McpServerType;
@@ -570,17 +574,11 @@ interface BaseLlmConfig {
     input_modalities?: string[];
     /** Output modalities (e.g., ["text"], ["audio"], ["text", "audio"]) */
     output_modalities?: string[];
-    /** Agent greeting message */
-    greeting_message?: string;
-    /** Publicly accessible greeting audio URL */
-    greeting_audio_url?: string;
     /** Failure message when LLM call fails */
     failure_message?: string;
     /** LLM provider (e.g., 'azure', 'custom') */
     vendor?: string;
-    /** Greeting broadcast configuration for multi-user channels (`llm.greeting_configs`) */
-    greeting_configs?: LlmGreetingConfigs;
-    /** Key-value pairs injected into system_messages / greeting_message via `{{variable_name}}` syntax */
+    /** Key-value pairs injected into system_messages via `{{variable_name}}` syntax */
     template_variables?: Record<string, string>;
     /** MCP server configurations enabling the agent to call tools from external services */
     mcp_servers?: McpServersItem[];

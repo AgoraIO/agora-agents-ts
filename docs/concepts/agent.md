@@ -24,13 +24,12 @@ const client = new AgoraClient({
   appCertificate: 'your-app-certificate',
 });
 
-const agent = new Agent({ client }).withLlm(
+const agent = new Agent({ client }).withGreeting('Hello! How can I help?').withLlm(
   new OpenAI({
     apiKey: 'your-openai-key',
     url: 'https://api.openai.com/v1/chat/completions',
     model: 'gpt-4o-mini',
     systemMessages: [{ role: 'system', content: 'You are a helpful voice assistant.' }],
-    greetingMessage: 'Hello! How can I help?',
     maxHistory: 20,
   }),
 );
@@ -41,7 +40,7 @@ const agent = new Agent({ client }).withLlm(
 | `client` | `AgoraClient<TArea>` | **Required.** Client used for `createSession()` |
 | `pipelineId` | `string` | Published AI Studio pipeline ID used as the base configuration |
 | `instructions` | `string` | Deprecated. Use LLM vendor `systemMessages` instead. |
-| `greeting` | `string` | Deprecated. Use LLM/MLLM vendor `greetingMessage` instead. |
+| `greeting` | `string` | Text spoken when a participant joins. |
 | `failureMessage` | `string` | Deprecated. Use LLM/MLLM vendor `failureMessage` instead. |
 | `maxHistory` | `number` | Deprecated. Use LLM vendor `maxHistory` instead. |
 | `turnDetection` | `TurnDetectionConfig` | Interaction language and voice activity detection settings |
@@ -54,7 +53,6 @@ const agent = new Agent({ client }).withLlm(
 | `labels` | `Labels` | Custom key-value labels (returned in callbacks) |
 | `rtc` | `RtcConfig` | RTC media encryption |
 | `fillerWords` | `FillerWordsConfig` | Filler words while waiting for LLM |
-| `greetingConfigs` | `LlmGreetingConfigs` | Deprecated. Configure this on the LLM vendor instead. |
 
 ## Builder methods
 
@@ -70,8 +68,7 @@ Each method returns a new `Agent` instance with the updated configuration. Vendo
 | `withTurnDetection` | `withTurnDetection(config: TurnDetectionConfig): Agent<TTSSampleRate, TArea>` | Configure `turn_detection.language` and cascading-flow SOS/EOS detection |
 | `withInterruption` | `withInterruption(config: InterruptionConfig): Agent<TTSSampleRate, TArea>` | Configure unified interruption behavior |
 | `withInstructions` | `withInstructions(text: string): Agent<TTSSampleRate, TArea>` | Deprecated. Use LLM vendor `systemMessages` instead. |
-| `withGreeting` | `withGreeting(text: string): Agent<TTSSampleRate, TArea>` | Deprecated. Use LLM/MLLM vendor `greetingMessage` instead. |
-| `withGreetingConfigs` | `withGreetingConfigs(configs: LlmGreetingConfigs): Agent<TTSSampleRate, TArea>` | Deprecated. Configure greeting playback on the LLM vendor instead. |
+| `withGreeting` | `withGreeting(text: string): Agent<TTSSampleRate, TArea>` | Text spoken when a participant joins. |
 | `withSal` | `withSal(config: SalConfig): Agent<TTSSampleRate, TArea>` | Set SAL configuration |
 | `withAdvancedFeatures` | `withAdvancedFeatures(features: AdvancedFeatures): Agent<TTSSampleRate, TArea>` | Set advanced features |
 | `withTools` | `withTools(enabled?: boolean): Agent<TTSSampleRate, TArea>` | Enable or disable MCP tool invocation |

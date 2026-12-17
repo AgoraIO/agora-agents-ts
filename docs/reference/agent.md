@@ -39,7 +39,7 @@ new Agent<TTSSampleRate extends number = number, TArea extends AgoraArea = Agora
 | `client` | `AgoraClient<TArea>` | — | **Required.** Agora client used for `createSession()` and session credentials |
 | `pipelineId` | `string` | `undefined` | Published AI Studio pipeline ID used as the base configuration |
 | `instructions` | `string` | `undefined` | Deprecated. Use LLM vendor `systemMessages` instead. |
-| `greeting` | `string` | `undefined` | Deprecated. Use LLM/MLLM vendor `greetingMessage` instead. |
+| `greeting` | `string` | `undefined` | Text spoken when a participant joins. |
 | `failureMessage` | `string` | `undefined` | Deprecated. Use LLM/MLLM vendor `failureMessage` instead. |
 | `maxHistory` | `number` | `undefined` | Deprecated. Use LLM vendor `maxHistory` instead. |
 | `turnDetection` | `TurnDetectionConfig` | `undefined` | Interaction language and voice activity detection settings |
@@ -52,11 +52,8 @@ new Agent<TTSSampleRate extends number = number, TArea extends AgoraArea = Agora
 | `labels` | `Labels` | `undefined` | Custom key-value labels (returned in callbacks) |
 | `rtc` | `RtcConfig` | `undefined` | RTC media encryption |
 | `fillerWords` | `FillerWordsConfig` | `undefined` | Filler words while waiting for LLM |
-| `greetingConfigs` | `LlmGreetingConfigs` | `undefined` | Deprecated. Configure this on the LLM vendor instead. |
 
-`LlmGreetingConfigs` matches the generated wire shape and includes fields such as `audio_download_timeout_ms`, `audio_pcm_sample_rate`, and `uninterruptible_asr_policy`. New LLM helper options also support `greetingAudioUrl` for a prerecorded greeting clip.
 
-The Agent-level `instructions`, `greeting`, `failureMessage`, `maxHistory`, and `greetingConfigs` fields are compatibility shims. New code should configure those values on the LLM or MLLM vendor because that matches the core request schema.
 
 ## Builder methods
 
@@ -66,7 +63,7 @@ Vendor parameter types (`LlmVendor`, `TtsVendor`, `SttVendor`, `AvatarVendor`) a
 
 ### `withLlm(vendor: LlmVendor): Agent<TTSSampleRate, TArea>`
 
-Set the LLM vendor. Accepts global classes (`OpenAI`, `AzureOpenAI`, `Anthropic`, `Gemini`, …) and CN classes (`AliyunLLM`, `TencentLLM`, `CustomLLM`, …). For prerecorded greetings, configure `greetingAudioUrl` on the chosen LLM helper.
+Set the LLM vendor. Accepts global classes (`OpenAI`, `AzureOpenAI`, `Anthropic`, `Gemini`, …) and CN classes (`AliyunLLM`, `TencentLLM`, `CustomLLM`, …).
 
 ### `withTts<SR extends number>(vendor: TtsVendor<SR>): Agent<SR, TArea>`
 
@@ -100,13 +97,9 @@ Configure unified interruption behavior using the top-level `interruption` objec
 
 Deprecated. Configure `systemMessages` on the LLM vendor instead.
 
-### `withGreeting(greeting: string): Agent<TTSSampleRate, TArea>`
+### `withGreeting(text: string, options?: GreetingOptions): Agent<TTSSampleRate, TArea>`
 
-Deprecated. Configure `greetingMessage` on the LLM or MLLM vendor instead.
-
-### `withGreetingConfigs(configs: LlmGreetingConfigs): Agent<TTSSampleRate, TArea>`
-
-Deprecated. Configure greeting playback on the LLM vendor instead.
+Sets the agent greeting. Choose `each_join` (default) or `first_join` and an optional delay of 0–5000 milliseconds.
 
 ### `withSal(config: SalConfig): Agent<TTSSampleRate, TArea>`
 
@@ -191,7 +184,6 @@ the service applies its configured fallback behavior.
 | `labels` | `Labels \| undefined` | Custom labels |
 | `rtc` | `RtcConfig \| undefined` | RTC configuration |
 | `fillerWords` | `FillerWordsConfig \| undefined` | Filler words configuration |
-| `greetingConfigs` | `LlmGreetingConfigs \| undefined` | Greeting playback configuration compatibility shim |
 | `config` | `AgentOptions<TArea>` | Full read-only configuration snapshot |
 
 ## `createSession(options): AgentSession`

@@ -28,7 +28,7 @@ const agentId = await session.start();
 
 The low-latency `models/gemini-3.8-live` model is the default. `thinkingLevel` is sent only for
 `models/gemini-3.8-live-extended-thinking`. Gemini sessions keep the Google credential at top-level
-`mllm.api_key`, never at `mllm.params.api_key`, and use the production `mllm.greeting_message` field.
+`mllm.api_key`, never at `mllm.params.api_key`, and configure greetings on the agent.
 
 ## Compatibility
 

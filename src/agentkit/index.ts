@@ -196,8 +196,7 @@ export type {
     Labels,
     // Core configuration types
     LlmConfig,
-    LlmGreetingConfigs,
-    LlmGreetingConfigsMode,
+    GreetingOptions,
     LlmStyle,
     LlmTool,
     LlmToolExecution,

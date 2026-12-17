@@ -35,12 +35,11 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withLlm(new OpenAI({
+  .withGreeting('Hi there! What can I do for you?').withLlm(new OpenAI({
     apiKey: 'your-openai-key',
     url: 'https://api.openai.com/v1/chat/completions',
     model: 'gpt-4o-mini',
     systemMessages: [{ role: 'system', content: 'You are a friendly voice assistant. Keep answers short and natural.' }],
-    greetingMessage: 'Hi there! What can I do for you?',
     maxHistory: 20,
   }))
   .withTts(new ElevenLabsTTS({
@@ -134,13 +133,12 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withLlm(new AzureOpenAI({
+  .withGreeting('Welcome! How can I assist you?').withLlm(new AzureOpenAI({
     apiKey: 'your-azure-openai-key',
     model: 'gpt-4',
     resourceName: 'my-azure-resource',
     deploymentName: 'gpt-4-deployment',
     systemMessages: [{ role: 'system', content: 'You are a professional support agent.' }],
-    greetingMessage: 'Welcome! How can I assist you?',
     maxHistory: 15,
   }))
   .withTts(new MicrosoftTTS({

@@ -28,6 +28,12 @@ RTC sessions support token authentication. For phone calls, numbers and campaign
 
 The provisional contract supports cascaded pipelines. Realtime and MLLM builders and conversation controls remain pending confirmation. They cannot currently run on Platform sessions. Audit preset and pipeline IDs, speech controls, history and turn retrieval before switching.
 
+## Configure the greeting
+
+Use `agent.withGreeting("Hello {{name}}!", { on: "first_join", delayMs: 500 })` on a builder that declares the `name` variable. For fixed text, pass only the message. Omit the greeting to stay silent. This setting belongs to the agent and survives changes to the model provider.
+
+The default is `each_join` with no delay. Choose `first_join` for a single greeting. The delay accepts 0–5000 milliseconds. The December 17 schema specifies text playback only. Prerecorded audio remains an unconfirmed SDK extension.
+
 ## Save and retrieve an agent
 
 With a configured client, save once and store the returned agent ID. A later process can use that ID with a client for the same project. Neither operation starts a session.
