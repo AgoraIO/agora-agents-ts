@@ -889,7 +889,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             geofence: this._geofence,
             labels: this._labels,
             rtc: this._rtc,
-            filler_words: this._fillerWords,
         };
 
         if (isMllmMode) {

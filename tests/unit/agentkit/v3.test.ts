@@ -287,6 +287,40 @@ describe("v3 preview", () => {
         ).toThrow("mllm");
         expect(fetch).not.toHaveBeenCalled();
     });
+    it("clears static phrases and keeps explicit false when switching filler modes", () => {
+        const { client } = setup();
+        const old: V3.AgentResponse = {
+            ...saved(),
+            filler_words: {
+                enabled: true,
+                content: { mode: "static", phrases: ["Wait"], selection_rule: "round_robin" },
+            },
+        };
+        const next = buildV3Agent(
+            { client, fillerWords: { enabled: false, content: { mode: "generated", instructions: "Be brief." } } },
+            {},
+            "Test",
+        );
+        expect(savePatch(old, next).filler_words).toEqual({
+            enabled: false,
+            content: { mode: "generated", instructions: "Be brief.", phrases: null, selection_rule: null },
+        });
+    });
+    it("rejects invalid filler triggers, empty content and legacy options", () => {
+        const { client } = setup();
+        for (const fillerWords of [
+            { trigger: { responseWaitMs: 99 } },
+            { trigger: { responseWaitMs: 10001 } },
+            { trigger: {} },
+            { trigger: { mode: "unknown", responseWaitMs: 100 } },
+            { content: { mode: "generated", instructions: "   " } },
+            { content: { mode: "static", phrases: [] } },
+            { enable: true },
+            { content: { mode: "generated", generated_config: { prompt: "old" } } },
+        ]) {
+            expect(() => buildV3Agent({ client, fillerWords: fillerWords as never }, {}, "A")).toThrow(/filler/i);
+        }
+    });
     it("maps greeting, turn detection, filler and silence", () => {
         const { client } = setup();
         const cascade = buildV3Agent(
@@ -299,9 +333,8 @@ describe("v3 preview", () => {
                     interruption: { mode: "off", whenOff: "append" },
                 },
                 fillerWords: {
-                    enable: true,
-                    trigger: { mode: "fixed_time", fixed_time_config: { response_wait_ms: 500 } },
-                    content: { mode: "generated", generated_config: { prompt: "Wait" } },
+                    trigger: { responseWaitMs: 500 },
+                    content: { mode: "generated", instructions: "Wait" },
                 },
                 silence: { action: "speak", content: "There?", timeoutMs: 1000 },
             },
@@ -317,7 +350,8 @@ describe("v3 preview", () => {
             },
             silence_config: { enabled: true, action: "speak" },
         });
-        expect(cascade.filler_words).toMatchObject({
+        expect(cascade.filler_words).toEqual({
+            enabled: true,
             trigger: { mode: "fixed_time", response_wait_ms: 500 },
             content: { mode: "generated", instructions: "Wait" },
         });
@@ -577,6 +611,10 @@ describe("v3 preview", () => {
         const { client, fetch } = setup([response(saved(), 201)]);
         const agent = new Agent({ client })
             .withInstructions("Old")
+            .withFillerWords({
+                trigger: { responseWaitMs: 100 },
+                content: { mode: "static", phrases: ["One moment."] },
+            })
             .withSilence({ timeoutMs: 0, action: "think", content: "Help" })
             .withTurnDetection({
                 startOfSpeech: { type: "manual" },
@@ -586,6 +624,11 @@ describe("v3 preview", () => {
             .withInstructions("");
         await agent.save({ name: "Manual" });
         const request = body(fetch);
+        expect(request.filler_words).toEqual({
+            enabled: true,
+            trigger: { mode: "fixed_time", response_wait_ms: 100 },
+            content: { mode: "static", phrases: ["One moment."], selection_rule: "shuffle" },
+        });
         expect(request.instructions).toBe("");
         expect(request.pipeline.silence_config).toEqual({
             enabled: true,
@@ -847,6 +890,11 @@ describe("configuration lifecycle", () => {
         ]);
         const config = new Agent({ client })
             .withInstructions("Help")
+            .withFillerWords({
+                enabled: false,
+                trigger: { mode: "fixed_time", responseWaitMs: 10000 },
+                content: { mode: "generated", instructions: "Be brief.", fallbackStrategy: "static" },
+            })
             .withSilence({ timeoutMs: 60000, action: "speak", content: "Hello?" })
             .withTurnDetection({ interruption: { mode: "keywords", keywords: ["stop", "wait"] } })
             .withMessages([{ role: "user", content: "Hello" }])
@@ -869,6 +917,11 @@ describe("configuration lifecycle", () => {
             interruption: { mode: "keywords", keywords: ["stop", "wait"] },
         });
         expect(body(fetch).agent).not.toHaveProperty("interruption");
+        expect(body(fetch).agent.filler_words).toEqual({
+            enabled: false,
+            trigger: { mode: "fixed_time", response_wait_ms: 10000 },
+            content: { mode: "generated", instructions: "Be brief.", fallback_strategy: "static" },
+        });
         expect(body(fetch).agent.pipeline.silence_config).toEqual({
             enabled: true,
             timeout_ms: 60000,

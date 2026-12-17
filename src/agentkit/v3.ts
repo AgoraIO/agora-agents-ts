@@ -399,18 +399,33 @@ export function buildV3Agent(
         pipeline.silence_config = { enabled: true, timeout_ms: timeoutMs, action, content };
     }
     if (config.fillerWords) {
-        const f = config.fillerWords;
+        const { enabled = true, trigger, content } = config.fillerWords;
+        leftovers(config.fillerWords, ["enabled", "trigger", "content"], "fillerWords", errors);
+        if (trigger) leftovers(trigger, ["mode", "responseWaitMs"], "fillerWords.trigger", errors);
+        if (content)
+            leftovers(
+                content,
+                content.mode === "static"
+                    ? ["mode", "phrases", "selectionRule"]
+                    : ["mode", "instructions", "fallbackStrategy"],
+                "fillerWords.content",
+                errors,
+            );
         body.filler_words = clean({
-            enable: f.enable,
-            trigger: f.trigger && { mode: f.trigger.mode, ...f.trigger.fixed_time_config },
+            enabled,
+            trigger: trigger && { mode: trigger.mode ?? "fixed_time", response_wait_ms: trigger.responseWaitMs },
             content:
-                f.content &&
-                (f.content.mode === "static"
-                    ? { mode: "static", ...f.content.static_config }
+                content &&
+                (content.mode === "static"
+                    ? {
+                          mode: content.mode,
+                          phrases: content.phrases,
+                          selection_rule: content.selectionRule ?? "shuffle",
+                      }
                     : clean({
-                          mode: "generated",
-                          instructions: f.content.generated_config?.prompt,
-                          fallback_strategy: f.content.generated_config?.fallback_strategy,
+                          mode: content.mode,
+                          instructions: content.instructions,
+                          fallback_strategy: content.fallbackStrategy,
                       })),
         });
     }

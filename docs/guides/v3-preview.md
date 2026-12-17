@@ -68,6 +68,23 @@ const pushToTalk = agent.withTurnDetection({
 
 The platform enables RTM automatically. Omit the v2 fields `advanced_features.enable_rtm` and `parameters.data_channel`. The client still sends `manualSOS` on press and `manualEOS` on release through the client toolkit over RTM. Send only the signal for each boundary configured as manual.
 
+## Filler words
+
+While the agent waits for the LLM, it can play a short phrase. This example waits 1.5 seconds and shuffles the phrases.
+
+```ts
+const support = agent.withFillerWords({
+  trigger: { responseWaitMs: 1500 },
+  content: { mode: "static", phrases: ["Let me check.", "One moment."] },
+})
+```
+
+AgentKit enables filler words when configured. Set `enabled: false` alongside the trigger and content to disable playback while keeping those settings. If you supply a trigger, its mode defaults to `fixed_time` and `responseWaitMs` must be an integer from 100 to 10,000. Omit the whole configuration to leave filler words off on a new agent.
+
+Use `static` with 1–100 phrases and a selection rule of `shuffle` (default) or `round_robin`. For `generated` content, supply nonblank instructions directly on the content object. The agent uses its own BYOK OpenAI, Groq, or xAI LLM with OpenAI style, a model, and no custom headers.
+
+The REST field is `filler_words.enabled`. Move timing out of `fixed_time_config` and place phrases or instructions directly under `content`.
+
 ## Prompt after silence
 
 Move `parameters.silence_config` to `withSilence`. This sets `pipeline.silence_config.enabled` to `true` for both saved and ephemeral agents. Omit the call to inherit the platform default.
@@ -197,7 +214,7 @@ Names are not unique. `save()` without an ID creates another agent; persist the 
 | Provider without a key | Managed credential; omit URLs |
 | Agent instructions and initial history | Separate top-level `instructions` and `messages` |
 | Greeting, modern turn boundaries, interruption | Structured greeting and turn detection |
-| Static/generated filler | Flattened trigger/content |
+| Static/generated filler | Nested trigger and content |
 | Supported avatars | Akool, LiveAvatar, Anam, SenseTime, Spatius, Generic |
 
 ASR interaction language follows existing builder precedence and remains separate from provider `params.language`. AssemblyAI, Google, Microsoft, Sarvam, and Speechmatics retain their vendor language in `params.language` as required by the Platform, including when turn detection overrides the block-level language. Sarvam TTS sends `model: "bulbul:v3"` by default; `model` or `additionalParams.model` can override it. Unknown or unrepresentable settings produce `UnsupportedFieldError.fields` before transport; the SDK never silently drops them.

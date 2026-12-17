@@ -152,7 +152,7 @@ export type ErrorReason =
 export type ErrorResponse = { detail: string; reason: ErrorReason };
 export type FillerTrigger = { mode: "fixed_time"; response_wait_ms: number };
 export type FillerWords = {
-    enable?: boolean | null;
+    enabled?: boolean | null;
     trigger?: FillerTrigger | null;
     content?: (StaticFillerContent | GeneratedFillerContent) | null;
 };
@@ -531,12 +531,12 @@ export type AgentRequest_FillerContentPatch = {
 export type AgentRequest_FillerTrigger = { mode: "fixed_time"; response_wait_ms: number };
 export type AgentRequest_FillerTriggerPatch = { mode?: "fixed_time" | null; response_wait_ms?: number | null };
 export type AgentRequest_FillerWords = {
-    enable?: boolean | null;
+    enabled?: boolean | null;
     trigger?: AgentRequest_FillerTrigger | null;
     content?: (AgentRequest_StaticFillerContent | AgentRequest_GeneratedFillerContent) | null;
 };
 export type AgentRequest_FillerWordsPatch = {
-    enable?: boolean | null;
+    enabled?: boolean | null;
     trigger?: AgentRequest_FillerTriggerPatch | null;
     content?: AgentRequest_FillerContentPatch | null;
 };

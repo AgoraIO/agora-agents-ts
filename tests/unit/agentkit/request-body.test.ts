@@ -202,28 +202,6 @@ describe("Session parameters defaults", () => {
     });
 });
 
-describe("Filler words request body", () => {
-    test("preserves generated filler context limits", () => {
-        const properties = new Agent({ client: TEST_AGENT_CLIENT })
-            .withFillerWords({
-                enable: true,
-                content: {
-                    mode: "generated",
-                    generated_config: {
-                        context_message_limit: 6,
-                        history_character_limit: 4096,
-                    },
-                },
-            })
-            .toProperties({ ...SESSION_OPTS, ...ALLOW_ALL });
-
-        expect(properties.filler_words?.content?.generated_config).toMatchObject({
-            context_message_limit: 6,
-            history_character_limit: 4096,
-        });
-    });
-});
-
 describe("New OpenAPI high-level adapters", () => {
     test("XAiSTT serializes vendor-specific params into asr", () => {
         const properties = new Agent({ client: TEST_AGENT_CLIENT })

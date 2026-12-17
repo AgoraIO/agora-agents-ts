@@ -148,13 +148,7 @@ Set RTC configuration.
 
 ### `withFillerWords(fillerWords: FillerWordsConfig): Agent<TTSSampleRate, TArea>`
 
-Set filler words configuration (played while waiting for LLM response).
-
-Use `content.mode: 'generated'` with an optional `generated_config` to generate
-short filler phrases through an OpenAI-compatible provider. The provider uses
-`llm_provider.url`, `api_key`, and optional request `params`; `prompt` and
-`fallback_strategy: 'static'` are optional. When generated text is unavailable,
-the service applies its configured fallback behavior.
+Configure [filler words](../guides/agent-builder-features.md#filler-words) to play while waiting for the LLM. A supplied trigger defaults to `fixed_time`. Generated content uses the agent’s LLM and requires instructions.
 
 ## Getter properties
 

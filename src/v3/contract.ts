@@ -1461,6 +1461,8 @@ export const contract: Record<string, any> = {
                 title: "Mode",
             },
             response_wait_ms: {
+                minimum: 100,
+                maximum: 10000,
                 type: "integer",
                 title: "Response Wait Ms",
             },
@@ -1472,7 +1474,7 @@ export const contract: Record<string, any> = {
     },
     FillerWords: {
         properties: {
-            enable: {
+            enabled: {
                 anyOf: [
                     {
                         type: "boolean",
@@ -1481,7 +1483,7 @@ export const contract: Record<string, any> = {
                         type: "null",
                     },
                 ],
-                title: "Enable",
+                title: "Enabled",
             },
             trigger: {
                 anyOf: [
@@ -1565,6 +1567,8 @@ export const contract: Record<string, any> = {
                 title: "Mode",
             },
             instructions: {
+                minLength: 1,
+                pattern: "\\S",
                 type: "string",
                 title: "Instructions",
             },
@@ -6258,6 +6262,8 @@ export const contract: Record<string, any> = {
             instructions: {
                 anyOf: [
                     {
+                        minLength: 1,
+                        pattern: "\\S",
                         type: "string",
                     },
                     {
@@ -6294,6 +6300,8 @@ export const contract: Record<string, any> = {
             },
             response_wait_ms: {
                 title: "Response Wait Ms",
+                minimum: 100,
+                maximum: 10000,
                 type: "integer",
             },
         },
@@ -6338,7 +6346,7 @@ export const contract: Record<string, any> = {
     AgentRequest_FillerWords: {
         additionalProperties: false,
         properties: {
-            enable: {
+            enabled: {
                 anyOf: [
                     {
                         type: "boolean",
@@ -6347,8 +6355,8 @@ export const contract: Record<string, any> = {
                         type: "null",
                     },
                 ],
-                default: null,
-                title: "Enable",
+                default: false,
+                title: "Enabled",
             },
             trigger: {
                 anyOf: [
@@ -6394,7 +6402,7 @@ export const contract: Record<string, any> = {
     AgentRequest_FillerWordsPatch: {
         additionalProperties: false,
         properties: {
-            enable: {
+            enabled: {
                 anyOf: [
                     {
                         type: "boolean",
@@ -6404,7 +6412,7 @@ export const contract: Record<string, any> = {
                     },
                 ],
                 default: null,
-                title: "Enable",
+                title: "Enabled",
             },
             trigger: {
                 anyOf: [
@@ -6476,6 +6484,8 @@ export const contract: Record<string, any> = {
             },
             instructions: {
                 title: "Instructions",
+                minLength: 1,
+                pattern: "\\S",
                 type: "string",
             },
             fallback_strategy: {

@@ -258,31 +258,33 @@ export type GeofenceExcludeArea = StartAgentsRequest.Properties.Geofence.Exclude
 /** RTC media encryption configuration */
 export type RtcConfig = StartAgentsRequest.Properties.Rtc;
 
-/** Filler word configuration (plays filler words while waiting for LLM responses) */
-export type FillerWordsConfig = StartAgentsRequest.Properties.FillerWords;
+/** Play a short phrase while waiting for the agent's LLM. */
+export interface FillerWordsConfig {
+    /** Defaults to true when filler words are configured. */
+    enabled?: boolean;
+    trigger?: FillerWordsTrigger;
+    content?: FillerWordsContent;
+}
 
-/** Filler word trigger configuration (when to play filler words) */
-export type FillerWordsTrigger = StartAgentsRequest.Properties.FillerWords.Trigger;
+export interface FillerWordsTrigger {
+    /** Defaults to fixed_time. */
+    mode?: "fixed_time";
+    /** Delay in milliseconds, from 100 to 10000. */
+    responseWaitMs: number;
+}
 
-/** Fixed-time trigger config for filler words (`trigger.fixed_time_config`) */
-export type FillerWordsTriggerFixedTimeConfig = StartAgentsRequest.Properties.FillerWords.Trigger.FixedTimeConfig;
-
-/** Filler word content configuration (source and selection of filler words) */
-export type FillerWordsContent = StartAgentsRequest.Properties.FillerWords.Content;
-
-/** Static filler word content config (`content.static_config`) */
-export type FillerWordsContentStaticConfig = StartAgentsRequest.Properties.FillerWords.Content.StaticConfig;
-
-/** Generated filler word content configuration. */
-export type FillerWordsContentGeneratedConfig = StartAgentsRequest.Properties.FillerWords.Content.GeneratedConfig;
-
-/** OpenAI-compatible provider settings for generated filler words. */
-export type FillerWordsGeneratedLlmProvider =
-    StartAgentsRequest.Properties.FillerWords.Content.GeneratedConfig.LlmProvider;
-
-/** Filler word selection rule: `"shuffle"` | `"round_robin"` */
-export type FillerWordsContentSelectionRule =
-    StartAgentsRequest.Properties.FillerWords.Content.StaticConfig.SelectionRule;
+export type FillerWordsContentSelectionRule = "shuffle" | "round_robin";
+export type FillerWordsContentStaticConfig = {
+    mode: "static";
+    phrases: readonly string[];
+    selectionRule?: FillerWordsContentSelectionRule;
+};
+export type FillerWordsContentGeneratedConfig = {
+    mode: "generated";
+    instructions: string;
+    fallbackStrategy?: "static";
+};
+export type FillerWordsContent = FillerWordsContentStaticConfig | FillerWordsContentGeneratedConfig;
 
 /** Custom business labels attached to the agent (returned in notification callbacks) */
 export type Labels = Record<string, string>;

@@ -36,8 +36,7 @@ export const SalModeValues: typeof StartAgentsRequestNS.Properties.Sal.SalMode =
 export const Geofence: typeof StartAgentsRequestNS.Properties.Geofence = StartAgentsRequestNS.Properties.Geofence;
 
 /** Filler word selection rule: `"shuffle"` | `"round_robin"` */
-export const FillerWordsSelectionRule: typeof StartAgentsRequestNS.Properties.FillerWords.Content.StaticConfig.SelectionRule =
-    StartAgentsRequestNS.Properties.FillerWords.Content.StaticConfig.SelectionRule;
+export const FillerWordsSelectionRule = { Shuffle: "shuffle", RoundRobin: "round_robin" } as const;
 
 /** Speak priority: `"INTERRUPT"` | `"APPEND"` | `"IGNORE"` */
 export const SpeakPriorityValues: typeof SpeakAgentsRequestNS.Priority = SpeakAgentsRequestNS.Priority;

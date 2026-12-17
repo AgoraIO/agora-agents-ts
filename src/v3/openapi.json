@@ -6005,6 +6005,8 @@
                         "title": "Mode"
                     },
                     "response_wait_ms": {
+                        "minimum": 100,
+                        "maximum": 10000,
                         "type": "integer",
                         "title": "Response Wait Ms"
                     }
@@ -6016,7 +6018,7 @@
             },
             "FillerWords": {
                 "properties": {
-                    "enable": {
+                    "enabled": {
                         "anyOf": [
                             {
                                 "type": "boolean"
@@ -6025,7 +6027,7 @@
                                 "type": "null"
                             }
                         ],
-                        "title": "Enable"
+                        "title": "Enabled"
                     },
                     "trigger": {
                         "anyOf": [
@@ -6109,6 +6111,8 @@
                         "title": "Mode"
                     },
                     "instructions": {
+                        "minLength": 1,
+                        "pattern": "\\S",
                         "type": "string",
                         "title": "Instructions"
                     },
@@ -10799,6 +10803,8 @@
                     "instructions": {
                         "anyOf": [
                             {
+                                "minLength": 1,
+                                "pattern": "\\S",
                                 "type": "string"
                             },
                             {
@@ -10835,6 +10841,8 @@
                     },
                     "response_wait_ms": {
                         "title": "Response Wait Ms",
+                        "minimum": 100,
+                        "maximum": 10000,
                         "type": "integer"
                     }
                 },
@@ -10879,7 +10887,7 @@
             "AgentRequest_FillerWords": {
                 "additionalProperties": false,
                 "properties": {
-                    "enable": {
+                    "enabled": {
                         "anyOf": [
                             {
                                 "type": "boolean"
@@ -10888,8 +10896,8 @@
                                 "type": "null"
                             }
                         ],
-                        "default": null,
-                        "title": "Enable"
+                        "default": false,
+                        "title": "Enabled"
                     },
                     "trigger": {
                         "anyOf": [
@@ -10935,7 +10943,7 @@
             "AgentRequest_FillerWordsPatch": {
                 "additionalProperties": false,
                 "properties": {
-                    "enable": {
+                    "enabled": {
                         "anyOf": [
                             {
                                 "type": "boolean"
@@ -10945,7 +10953,7 @@
                             }
                         ],
                         "default": null,
-                        "title": "Enable"
+                        "title": "Enabled"
                     },
                     "trigger": {
                         "anyOf": [
@@ -11017,6 +11025,8 @@
                     },
                     "instructions": {
                         "title": "Instructions",
+                        "minLength": 1,
+                        "pattern": "\\S",
                         "type": "string"
                     },
                     "fallback_strategy": {
