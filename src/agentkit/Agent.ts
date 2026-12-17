@@ -56,6 +56,26 @@ import { isOpenAIGPTLiveConfig } from "./vendors/mllm.js";
 
 const DEFAULT_TURN_DETECTION_LANGUAGE: TurnDetectionLanguage = "en-US";
 
+export type AgentMessage = Readonly<{ role: "user" | "assistant"; content: string }>;
+
+function snapshotMessages(messages: readonly AgentMessage[]): readonly AgentMessage[] {
+    if (!Array.isArray(messages)) throw new TypeError("messages must be an array");
+    return Object.freeze(
+        messages.map((message) => {
+            if (
+                !message ||
+                !["user", "assistant"].includes(message.role) ||
+                typeof message.content !== "string" ||
+                Object.keys(message).length !== 2
+            )
+                throw new TypeError(
+                    "Expected a user or assistant message with string content. Use withInstructions() for system instructions.",
+                );
+            return Object.freeze({ ...message });
+        }),
+    );
+}
+
 function toGeneratedMllm(config: MllmConfig | undefined): Agora.Mllm | undefined {
     // GPT Live is not yet present in the generated schema enum. Keep the assertion at
     // this wire boundary so the public and builder APIs remain accurately typed.
@@ -127,6 +147,8 @@ export interface AgentOptions<TArea extends AgoraArea = AgoraArea> {
      * System instructions for the agent.
      */
     instructions?: string;
+    /** Initial conversation history, after the agent instructions. */
+    messages?: readonly AgentMessage[];
     /** Turn detection configuration */
     turnDetection?: TurnDetectionConfig;
     /** Unified interruption control configuration */
@@ -200,6 +222,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     private _advancedFeatures?: AdvancedFeatures;
     private _parameters?: SessionParamsInput;
     private _instructions?: string;
+    private _messages?: AgentOptions["messages"];
     private _greeting?: string;
     private _failureMessage?: string;
     private _maxHistory?: number;
@@ -213,6 +236,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         this._client = options.client;
         this._pipelineId = options.pipelineId;
         this._instructions = options.instructions;
+        if (options.messages !== undefined) this._messages = snapshotMessages(options.messages);
         this._greeting = options.greeting;
         this._failureMessage = options.failureMessage;
         this._maxHistory = options.maxHistory;
@@ -399,6 +423,17 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         const newAgent = this._clone();
         newAgent._instructions = instructions;
         return newAgent;
+    }
+
+    /** Replace initial history. An empty array clears it. */
+    withMessages(messages: readonly AgentMessage[]): Agent<TTSSampleRate, TArea> {
+        const agent = this._clone();
+        agent._messages = snapshotMessages(messages);
+        return agent;
+    }
+
+    get messages(): AgentOptions["messages"] {
+        return this._messages;
     }
 
     /** Set the greeting for this agent, independent of the model provider. */
@@ -687,6 +722,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             client: this._client,
             pipelineId: this._pipelineId,
             instructions: this._instructions,
+            messages: this._messages,
             turnDetection: this._turnDetection,
             interruption: this._interruption,
             sal: this._sal,
@@ -925,6 +961,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         if (isMllmMode) {
             const mllmConfig = toGeneratedMllm(this._mllm ? { ...this._mllm } : undefined);
             if (mllmConfig) {
+                if (this._messages) mllmConfig.messages = [...this._messages];
                 // Vendor config wins: only apply agent-level values when the vendor hasn't already set them.
                 // Consistent with Python (setdefault) and Go (!exists) semantics.
                 //
@@ -974,7 +1011,8 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
 
         let llmConfig: Agora.Llm | undefined;
         if (this._llm) {
-            const { messages, ...model } = this._llm;
+            const model = this._llm;
+            const messages = this._messages?.slice();
             llmConfig = {
                 ...model,
                 system_messages:
@@ -1027,6 +1065,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         newAgent._advancedFeatures = this._advancedFeatures;
         newAgent._parameters = this._parameters;
         newAgent._instructions = this._instructions;
+        newAgent._messages = this._messages;
         newAgent._greeting = this._greeting;
         newAgent._failureMessage = this._failureMessage;
         newAgent._maxHistory = this._maxHistory;

@@ -82,7 +82,6 @@ export interface OpenAIGPTLiveOptions extends BaseMllmOptions {
     failureMessage?: string;
     inputModalities?: string[];
     outputModalities?: string[];
-    messages?: Record<string, unknown>[];
     /** Additional provider fields; explicit options take precedence. */
     params?: Record<string, unknown>;
     /** @deprecated Unsupported in v3; setting this raises an error. */
@@ -209,7 +208,6 @@ export class OpenAIGPTLive extends BaseMLLM {
             ...(o.failureMessage !== undefined && { failure_message: o.failureMessage }),
             ...(o.inputModalities !== undefined && { input_modalities: o.inputModalities }),
             ...(o.outputModalities !== undefined && { output_modalities: o.outputModalities }),
-            ...(o.messages !== undefined && { messages: o.messages }),
             ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
             ...(this.tools !== undefined && { tools: this.tools }),
         };
@@ -234,8 +232,6 @@ export interface OpenAIRealtimeOptions extends BaseMllmOptions {
     inputModalities?: string[];
     /** Output modalities (e.g., ['text', 'audio']) */
     outputModalities?: string[];
-    /** Conversation messages for short-term memory */
-    messages?: Record<string, unknown>[];
     /** Additional MLLM parameters */
     params?: Record<string, unknown>;
     /** MLLM turn detection configuration. Overrides top-level turn_detection. */
@@ -273,7 +269,6 @@ export class OpenAIRealtime extends BaseMLLM {
             url,
             inputModalities,
             outputModalities,
-            messages,
             params,
             turnDetection,
         } = this.options;
@@ -298,7 +293,6 @@ export class OpenAIRealtime extends BaseMLLM {
             ...(hasParams && { params: mergedParams }),
             ...(inputModalities && { input_modalities: inputModalities }),
             ...(outputModalities && { output_modalities: outputModalities }),
-            ...(messages && { messages }),
             ...(this.options.failureMessage && { failure_message: this.options.failureMessage }),
             ...(turnDetection && { turn_detection: turnDetection }),
             ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
@@ -329,8 +323,6 @@ export interface AzureOpenAIRealtimeOptions extends BaseMllmOptions {
     maxHistory?: number;
     /** Output modalities (e.g., ['text', 'audio']) */
     outputModalities?: string[];
-    /** Conversation messages for short-term memory */
-    messages?: Record<string, unknown>[];
     /** Azure Realtime model parameters */
     params?: AzureOpenAIRealtimeParams;
     /** Required MLLM turn detection configuration. Overrides top-level turn_detection. */
@@ -363,8 +355,7 @@ export class AzureOpenAIRealtime extends BaseMLLM {
     }
 
     toConfig(): MllmConfig {
-        const { apiKey, url, model, voice, maxHistory, outputModalities, messages, params, turnDetection } =
-            this.options;
+        const { apiKey, url, model, voice, maxHistory, outputModalities, params, turnDetection } = this.options;
         const mergedParams = {
             ...(params?.model !== undefined && { model: params.model }),
             ...(params?.voice !== undefined && { voice: params.voice }),
@@ -380,7 +371,6 @@ export class AzureOpenAIRealtime extends BaseMLLM {
             ...(hasParams && { params: mergedParams }),
             ...(maxHistory !== undefined && { max_history: maxHistory }),
             ...(outputModalities && { output_modalities: outputModalities }),
-            ...(messages && { messages }),
             turn_detection: turnDetection,
             ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
             ...(this.tools !== undefined && { tools: this.tools }),
@@ -413,8 +403,6 @@ export interface GeminiLiveOptions extends BaseMllmOptions {
     inputModalities?: string[];
     /** Output modalities (e.g., ['text', 'audio']) */
     outputModalities?: string[];
-    /** Conversation messages for short-term memory */
-    messages?: Record<string, unknown>[];
     /** Additional MLLM parameters passed directly to the model */
     additionalParams?: Record<string, unknown>;
     /** MLLM turn detection configuration. Overrides top-level turn_detection. */
@@ -465,7 +453,6 @@ export class GeminiLive extends BaseMLLM {
             httpOptions,
             inputModalities,
             outputModalities,
-            messages,
             additionalParams,
             turnDetection,
         } = this.options;
@@ -499,7 +486,6 @@ export class GeminiLive extends BaseMLLM {
             api_key: apiKey,
             url: url ?? (isGemini38 ? GEMINI_MLLM_URL : ""),
             params,
-            ...(messages && { messages }),
             ...(inputModalities && { input_modalities: inputModalities }),
             ...(outputModalities && { output_modalities: outputModalities }),
             ...(this.options.failureMessage && { failure_message: this.options.failureMessage }),
@@ -535,8 +521,6 @@ export interface VertexAIOptions extends BaseMllmOptions {
     inputModalities?: string[];
     /** Output modalities (e.g., ['text', 'audio']) */
     outputModalities?: string[];
-    /** Conversation messages for short-term memory */
-    messages?: Record<string, unknown>[];
     /** Additional MLLM parameters */
     additionalParams?: Record<string, unknown>;
     /** MLLM turn detection configuration. Overrides top-level turn_detection. */
@@ -584,7 +568,6 @@ export class VertexAI extends BaseMLLM {
             httpOptions,
             inputModalities,
             outputModalities,
-            messages,
             additionalParams,
             turnDetection,
         } = this.options;
@@ -606,7 +589,6 @@ export class VertexAI extends BaseMLLM {
                 ...(transcribeUser !== undefined && { transcribe_user: transcribeUser }),
                 ...(httpOptions && { http_options: httpOptions }),
             },
-            ...(messages && { messages }),
             ...(inputModalities && { input_modalities: inputModalities }),
             ...(outputModalities && { output_modalities: outputModalities }),
             ...(this.options.failureMessage && { failure_message: this.options.failureMessage }),
@@ -637,8 +619,6 @@ export interface XaiGrokOptions extends BaseMllmOptions {
     inputModalities?: string[];
     /** Output modalities (e.g., ['audio'], ['text', 'audio']) */
     outputModalities?: string[];
-    /** Conversation messages for short-term memory */
-    messages?: Record<string, unknown>[];
     /** Additional MLLM parameters passed directly to xAI */
     params?: Record<string, unknown>;
     /** MLLM turn detection configuration. Overrides top-level turn_detection. */
@@ -685,7 +665,6 @@ export class XaiGrok extends BaseMLLM {
             failureMessage,
             inputModalities,
             outputModalities,
-            messages,
             params,
             turnDetection,
         } = this.options;
@@ -694,7 +673,6 @@ export class XaiGrok extends BaseMLLM {
             vendor: "xai",
             api_key: apiKey,
             url,
-            ...(messages && { messages }),
             params: {
                 ...params,
                 ...(voice && { voice }),
@@ -727,8 +705,6 @@ export interface QwenOmniOptions extends BaseMllmOptions {
     inputModalities?: string[];
     /** Output modalities (e.g., ['text', 'audio']) */
     outputModalities?: string[];
-    /** Conversation messages for short-term memory */
-    messages?: Record<string, unknown>[];
     /** Additional Qwen Omni parameters */
     params?: Record<string, unknown>;
     /** MLLM turn detection configuration. Overrides top-level turn_detection. */
@@ -759,18 +735,8 @@ export class QwenOmni extends BaseCNMLLM {
     }
 
     toConfig(): MllmConfig {
-        const {
-            apiKey,
-            model,
-            url,
-            voice,
-            failureMessage,
-            inputModalities,
-            outputModalities,
-            messages,
-            params,
-            turnDetection,
-        } = this.options;
+        const { apiKey, model, url, voice, failureMessage, inputModalities, outputModalities, params, turnDetection } =
+            this.options;
 
         return {
             vendor: "qwen_omni",
@@ -784,7 +750,6 @@ export class QwenOmni extends BaseCNMLLM {
             ...(failureMessage && { failure_message: failureMessage }),
             ...(inputModalities && { input_modalities: inputModalities }),
             ...(outputModalities && { output_modalities: outputModalities }),
-            ...(messages && { messages }),
             ...(turnDetection && { turn_detection: turnDetection }),
             ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
             ...(this.tools !== undefined && { tools: this.tools }),

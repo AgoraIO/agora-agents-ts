@@ -1666,11 +1666,11 @@ describe("MLLM vendor coverage", () => {
 
     test("AzureOpenAIRealtime serializes only the supported Azure fields", () => {
         const properties = new Agent({ client: TEST_AGENT_CLIENT })
+            .withMessages([{ role: "user", content: "can you please count to 3 after greeting。" }])
             .withMllm(
                 new AzureOpenAIRealtime({
                     apiKey: "APIKEY",
                     url: "AZURE_URL",
-                    messages: [{ role: "user", content: "can you please count to 3 after greeting。" }],
                     params: {
                         model: "gpt-realtime-2",
                         voice: "alloy",

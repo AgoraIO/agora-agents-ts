@@ -69,7 +69,7 @@ function leftovers(value: Map, allowed: string[], path: string, errors: string[]
     for (const [key, val] of Object.entries(value))
         if (val !== undefined && !allowed.includes(key)) errors.push(`${path}.${key}`);
 }
-const moved = ["messages", "template_variables", "turn_detection"];
+const moved = ["template_variables", "turn_detection"];
 export function toV3Module(config: object, kind: "asr" | "llm" | "tts" | "avatar", errors: string[] = []): Map {
     const c = { ...config } as Map,
         params = { ...c.params };
@@ -369,20 +369,7 @@ export function buildV3Agent(
     const vendor: Map = config.llm ?? {};
     const body: Map = { agent_name: name, pipeline };
     if (config.instructions !== undefined) body.instructions = config.instructions;
-    if (vendor.messages !== undefined) {
-        if (
-            !Array.isArray(vendor.messages) ||
-            vendor.messages.some(
-                (m: Map) =>
-                    !m ||
-                    !["user", "assistant"].includes(m.role) ||
-                    typeof m.content !== "string" ||
-                    Object.keys(m).length !== 2,
-            )
-        )
-            errors.push("llm.messages (use withInstructions() for system instructions)");
-        else if (vendor.messages.length) body.messages = vendor.messages;
-    }
+    if (config.messages !== undefined) body.messages = config.messages;
     const vars: Map = {};
     if (vendor.template_variables && Object.keys(vendor.template_variables).length)
         errors.push("llm.template_variables (v3 has no variable defaults)");

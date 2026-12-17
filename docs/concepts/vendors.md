@@ -118,12 +118,12 @@ MLLM (Multimodal LLM) vendors handle audio end-to-end — no separate STT or TTS
 
 | Class            | Provider                        | Key constructor params                                                                                                                                                                    |
 | ---------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `OpenAIRealtime` | OpenAI Realtime API             | `apiKey`, `model?`, `url?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?`                                                 |
+| `OpenAIRealtime` | OpenAI Realtime API             | `apiKey`, `model?`, `url?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `turnDetection?`                                                 |
 | `OpenAIGPTLive` | OpenAI GPT Live | `apiKey`, `model?`, `voice?`, `prompt?`, `params?` |
-| `AzureOpenAIRealtime` | Azure OpenAI Realtime (global) | `apiKey`, `url`, `turnDetection`, `model?`, `voice?`, `instructions?`, `params?`, `messages?`, `outputModalities?`, `maxHistory?` |
-| `GeminiLive`     | Google Gemini Live API          | `apiKey`, `model`, `url?`, `voice?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?`                                        |
-| `VertexAI`       | Vertex AI Gemini Live           | `model`, `url?`, `projectId`, `location`, `adcCredentialsString`, `voice?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?` |
-| `XaiGrok`        | xAI Grok (`mllm.vendor`: `xai`) | `apiKey`, `url?`, `voice?`, `language?`, `sampleRate?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?`                     |
+| `AzureOpenAIRealtime` | Azure OpenAI Realtime (global) | `apiKey`, `url`, `turnDetection`, `model?`, `voice?`, `params?`, `outputModalities?`, `maxHistory?` |
+| `GeminiLive`     | Google Gemini Live API          | `apiKey`, `model`, `url?`, `voice?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `turnDetection?`                                        |
+| `VertexAI`       | Vertex AI Gemini Live           | `model`, `url?`, `projectId`, `location`, `adcCredentialsString`, `voice?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `turnDetection?` |
+| `XaiGrok`        | xAI Grok (`mllm.vendor`: `xai`) | `apiKey`, `url?`, `voice?`, `language?`, `sampleRate?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `turnDetection?`                     |
 | `QwenOmni`       | Alibaba Cloud Qwen Omni (CN)    | `apiKey`, `model`, `url`, `voice?`, `failureMessage?`, `turnDetection?` |
 
 Every MLLM helper accepts the common `tools?: LlmTool[]` and `mcpServers?: McpServer[]` options, including `OpenAIGPTLive` and CN `QwenOmni`. These serialize as top-level `mllm.tools` and `mllm.mcp_servers`; they are not provider `params`. Call `agent.withTools()` to enable invocation. When an MCP server omits `transport`, AgentKit supplies `streamable_http`.

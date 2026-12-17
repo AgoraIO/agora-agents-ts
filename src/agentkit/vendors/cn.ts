@@ -666,7 +666,6 @@ function cnLlmConfig(options: CNLlmCommonOptions, vendor: string): LlmConfig {
         },
         headers: options.headers,
         max_history: options.maxHistory,
-        messages: options.messages,
         failure_message: options.failureMessage,
         input_modalities: options.inputModalities ?? ["text"],
         output_modalities: options.outputModalities,

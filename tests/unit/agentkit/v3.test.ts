@@ -3,6 +3,7 @@ import { buildV3Agent, saveAgent, savePatch } from "../../../src/agentkit/v3.js"
 import {
     Agent,
     AgentSession,
+    Anthropic,
     AgoraClient,
     Area,
     DeepgramSTT,
@@ -133,15 +134,45 @@ describe("v3 preview", () => {
         await expect(create.client.agents.create({ agent_name: "A" })).rejects.toMatchObject({ statusCode: 500 });
         expect(create.fetch).toHaveBeenCalledTimes(1);
     });
+    it("replaces initial history without changing the original agent or its instructions", async () => {
+        const { client, fetch } = setup([response(saved(), 201), response(saved(), 201)]);
+        const history = [{ role: "user" as const, content: "First" }];
+        const original = new Agent({ client, instructions: "Help" }).withMessages(history);
+        history[0].content = "Changed";
+        const next = original.withMessages([{ role: "assistant", content: "Second" }]);
+        await next.save({ name: "Next" });
+        await next.withMessages([]).save({ name: "Cleared" });
+        const switched = original.withLlm(new OpenAI({ model: "gpt-4o-mini" })).withLlm(
+            new Anthropic({
+                model: "claude-3-5-sonnet-20241022",
+                apiKey: "key",
+                url: "https://api.anthropic.com/v1/messages",
+                headers: { "anthropic-version": "2023-06-01" },
+                maxTokens: 1024,
+            }),
+        );
+        expect(switched.messages).toEqual(original.messages);
+        expect(switched.config.llm).not.toHaveProperty("messages");
+        expect(original.messages).toEqual([{ role: "user", content: "First" }]);
+        expect(body(fetch)).toMatchObject({
+            instructions: "Help",
+            messages: [{ role: "assistant", content: "Second" }],
+        });
+        expect(body(fetch, 1)).toMatchObject({ instructions: "Help", messages: [] });
+        expect(() => original.withMessages([{ role: "system", content: "Override" }] as never)).toThrow(
+            /withInstructions/,
+        );
+    });
+
     it("saves immutable variables, credentials, messages and cascaded modules", async () => {
         const { client, fetch } = setup([response(saved(), 201)]);
         const base = new Agent({ client })
+            .withMessages([{ role: "user", content: "Hello" }])
             .withLlm(
                 new OpenAI({
                     model: "gpt-4o-mini",
                     url: "https://api.openai.com/v1/chat/completions",
                     apiKey: secretRef("prod", "llm"),
-                    messages: [{ role: "user", content: "Hello" }],
                 }),
             )
             .withStt(new DeepgramSTT({ apiKey: secretRef("prod", "asr"), model: "nova-3" }));
@@ -768,12 +799,13 @@ describe("configuration lifecycle", () => {
             response({}),
         ]);
         const config = new Agent({ client })
+            .withInstructions("Help")
+            .withMessages([{ role: "user", content: "Hello" }])
             .withLlm(
                 new OpenAI({
                     apiKey: secretRef("support", "key"),
                     url: "https://api.openai.com/v1/chat/completions",
                     model: "gpt-4o-mini",
-                    instructions: "Help",
                 }),
             )
             .withVariable("resolved", { type: "bool" });
@@ -784,6 +816,11 @@ describe("configuration lifecycle", () => {
         expect(request(fetch).url).toMatch(/\/sessions\/ephemeral$/);
         expect(body(fetch).agent).not.toHaveProperty("agent_name");
         expect(body(fetch)).not.toHaveProperty("agent_id");
+        expect(body(fetch).agent).toMatchObject({
+            instructions: "Help",
+            messages: [{ role: "user", content: "Hello" }],
+        });
+        expect(body(fetch).agent.pipeline.llm).not.toHaveProperty("messages");
         expect(body(fetch).agent.variables).toEqual({ resolved: { type: "bool" } });
         expect(body(fetch).agent.pipeline.llm.credential.fields.api_key).toBe("$secrets.support.key");
         expect(config.config).toEqual(before);

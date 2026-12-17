@@ -21,7 +21,7 @@
 
 // Re-export the underlying client type for advanced usage
 export type { AgentsClient } from "../api/resources/agents/client/Client.js";
-export type { AgentOptions } from "./Agent.js";
+export type { AgentMessage, AgentOptions } from "./Agent.js";
 // Core classes
 export { Agent } from "./Agent.js";
 export type {

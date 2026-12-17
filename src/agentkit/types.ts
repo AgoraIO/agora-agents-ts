@@ -562,8 +562,6 @@ interface BaseLlmConfig {
     url: string;
     /** The LLM API key */
     api_key?: string;
-    /** Initial user and assistant history */
-    messages?: { role: "user" | "assistant"; content: string }[];
     /** Maximum conversation history to cache */
     max_history?: number;
     /** Input modalities (e.g., ["text"], ["text", "image"]) */

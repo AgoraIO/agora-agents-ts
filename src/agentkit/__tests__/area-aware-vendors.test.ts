@@ -71,7 +71,6 @@ type _AzureOptionsExposeOnlySupportedFields = Assert<
         | "voice"
         | "maxHistory"
         | "outputModalities"
-        | "messages"
         | "params"
         | "turnDetection"
         | "mcpServers"

@@ -5,6 +5,7 @@ export type {
     AdvancedFeatures,
     AgentConfig,
     AgentConfigUpdate,
+    AgentMessage,
     AgentOptions,
     // Clean type aliases
     AgentPreset,

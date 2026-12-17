@@ -24,8 +24,6 @@ import type {
  * vendor-specific and therefore belong here rather than on individual vendors.
  */
 export interface BaseLlmOptions {
-    /** Initial user and assistant history */
-    messages?: { role: "user" | "assistant"; content: string }[];
     /**
      * LLM output modalities.
      * - `["text"]` (default): Output text is converted to speech by TTS and published to RTC.
