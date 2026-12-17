@@ -108,9 +108,7 @@ describe("ConvoAI authorization services", () => {
         await new SavedAgent(client, { agent_id: "saved", agent_name: "Support" } as never, '"1"')
             .createSession({ channel: "room", agentUid: "1", remoteUids: ["2"] })
             .start();
-        await new Agent({ client })
-            .createEphemeralSession({ channel: "room", agentUid: "1", remoteUids: ["2"] })
-            .start();
+        await new Agent({ client }).createSession({ channel: "room", agentUid: "1", remoteUids: ["2"] }).start();
         expect(fetch).toHaveBeenCalledTimes(3);
         for (const [, init] of fetch.mock.calls as unknown as [unknown, RequestInit][]) {
             const token = new Headers(init.headers).get("authorization")!.match(/^agora token="(.+)"$/)![1]!;
@@ -142,7 +140,7 @@ describe("ConvoAI authorization services", () => {
         );
         const client = new AgoraClient({ area: Area.US, appId, appCertificate, fetch });
         await new Agent({ client })
-            .createEphemeralSession({ channel: "room", agentUid: "agent-a", remoteUids: ["user-b"] })
+            .createSession({ channel: "room", agentUid: "agent-a", remoteUids: ["user-b"] })
             .start();
         const init = (fetch.mock.calls as unknown as [unknown, RequestInit][])[0][1];
         const { services } = decode(JSON.parse(init.body as string).transport.token);

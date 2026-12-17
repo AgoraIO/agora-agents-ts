@@ -787,12 +787,8 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         return this.save(options);
     }
 
+    /** Build an ephemeral session from this configuration, even after save(). */
     createSession(options: SessionOptions): AgentSession {
-        return this.createEphemeralSession(options);
-    }
-
-    /** Start an unsaved configuration explicitly through the Platform API. */
-    createEphemeralSession(options: SessionOptions): AgentSession {
         return this._createPlatformSession(options);
     }
 

@@ -7,7 +7,7 @@ description: Configure once, start a conversation or save the configuration, the
 
 `Agent` is an immutable configuration builder. Choose `createSession()` for an idle session that you start, or `await save()` for a saved configuration. Continue with the returned session or `SavedAgent` handle. Saving never starts a conversation.
 
-Saving and ephemeral sessions support cascaded pipelines only; MLLM remains available for existing inline sessions. Saving, ephemeral sessions, and project provisioning are part of SDK preview `3.0.0-alpha.4`. Configure a client with app credentials, `authToken`, or `customerId`/`customerSecret` for Basic authentication; [public transport setup](./v3-preview.md#1-configure-client) needs no internal gateway headers.
+The current preview supports cascaded pipelines only. Saving, ephemeral sessions, and project provisioning are part of SDK preview `3.0.0-alpha.4`. Configure a client with app credentials, `authToken`, or `customerId`/`customerSecret` for Basic authentication; [public transport setup](./v3-preview.md#1-configure-client) needs no internal gateway headers.
 
 ```ts
 import { Agent, AgoraClient, Area, OpenAI, SavedAgent, secretRef } from 'agora-agents';
@@ -16,13 +16,13 @@ await client.secrets.create({ name: 'support', secrets: { openai: process.env.OP
 const config = new Agent({ client }).withLlm(new OpenAI({
   apiKey: secretRef('support', 'openai'), url: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini', systemMessages: [{ role: 'system', content: 'Help callers briefly.' }],
 }));
-const session = config.createEphemeralSession({ channel: 'room', agentUid: '1002', remoteUids: ['1001'] });
+const session = config.createSession({ channel: 'room', agentUid: '1002', remoteUids: ['1001'] });
 await session.start();
 await session.stop();
 const saved = await config.save({ name: 'Support' });
 ```
 
-`createEphemeralSession()` explicitly starts an unsaved configuration through the Platform, including when no variables, secrets, or special options are set. Ordinary inline sessions retain their existing transport and conversation controls. Configurations with secret references or variables, and new session options, automatically use ephemeral startup instead. Ephemeral configurations are not saved. Saved BYOK credentials must use `secretRef()`; inline keys remain supported for ephemeral and existing inline sessions. The SDK never uploads secrets implicitly.
+Use `agent.createSession()` to try the current configuration without saving it. Calling `agent.save()` returns a separate handle. Only `saved.createSession()` uses the saved ID. Saved BYOK credentials require `secretRef()`. Inline sessions accept keys directly.
 
 ## Update, load, and assign numbers
 
@@ -49,7 +49,7 @@ await client.secrets.create({ name: 'support', secrets: { openai: process.env.OP
 const referenced = config.withLlm(new OpenAI({
   apiKey: secretRef('support', 'openai'), url: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini', systemMessages: [{ role: 'system', content: 'Help {{customer}}.' }],
 })).withVariable('customer', { type: 'str', required: true });
-const ephemeral = referenced.createEphemeralSession({
+const ephemeral = referenced.createSession({
   channel: 'ephemeral-room', agentUid: '1002', remoteUids: ['1001'],
   values: { customer: 'Ada' }, labels: { team: 'support' },
   idempotencyKey: 'support-session-4821',

@@ -57,7 +57,7 @@ describe("Platform provider parameters", () => {
                 .withStt(vendors(secretRef("asr", "key"))[index])
                 .withTurnDetection({ language: "en-US" })
                 .save();
-            await agent.createEphemeralSession({ channel: "room", remoteUids: ["2"] }).start();
+            await agent.createSession({ channel: "room", remoteUids: ["2"] }).start();
             const requests = fetch.mock.calls as unknown as [unknown, RequestInit][];
             for (const [, init] of requests) {
                 const body = JSON.parse(init.body as string);
@@ -95,7 +95,7 @@ describe("Platform provider parameters", () => {
                 new SarvamTTS({ key: secretRef("tts", "key"), speaker: "anushka", targetLanguageCode: "hi-IN", model }),
             )
             .save();
-        await agent.createEphemeralSession({ channel: "room", remoteUids: ["2"] }).start();
+        await agent.createSession({ channel: "room", remoteUids: ["2"] }).start();
         for (const [, init] of fetch.mock.calls as unknown as [unknown, RequestInit][]) {
             const body = JSON.parse(init.body as string);
             expect((body.agent ?? body).pipeline.tts.params.model).toBe(model ?? "bulbul:v3");

@@ -45,14 +45,20 @@ describe("Platform docs feedback", () => {
     it("defaults OpenAI vendor and lets the service validate new managed models", async () => {
         const { client, fetch } = setup();
         const agent = new Agent({ client }).withLlm(new OpenAI({ model: "gpt-5.6-luna" }));
-        await agent.save();
+        const saved = await agent.save();
         expect(body(fetch).pipeline.llm).toMatchObject({
             vendor: "openai",
             model: "gpt-5.6-luna",
             credential: { mode: "managed" },
         });
-        await agent.createEphemeralSession({ channel: "room", remoteUids: ["2"], idleTimeout: 30 }).start();
+        await agent.createSession({ channel: "room", remoteUids: ["2"], idleTimeout: 30 }).start();
         expect(String(fetch.mock.calls[1][0])).toContain("/sessions/ephemeral");
+        expect(body(fetch, 1)).toHaveProperty("agent");
+        expect(body(fetch, 1)).not.toHaveProperty("agent_id");
+        await saved.createSession({ channel: "room", remoteUids: ["2"] }).start();
+        expect(String(fetch.mock.calls[2][0])).toMatch(/\/sessions$/);
+        expect(body(fetch, 2).agent_id).toBe("saved");
+        expect(body(fetch, 2)).not.toHaveProperty("agent");
         expect(body(fetch, 1).lifecycle).toEqual({ idle_timeout_ms: 30000 });
     });
     it.each([undefined, "https://gemini.example/stream"])(
@@ -168,13 +174,11 @@ describe("Platform docs feedback", () => {
     it("generates a fixed-UID RTC token, preserves explicit tokens, and leaves automatic UID to the server", async () => {
         const { client, fetch } = setup(true);
         const agent = new Agent({ client });
-        await agent.createEphemeralSession({ channel: "room", agentUid: "1", remoteUids: ["2"] }).start();
+        await agent.createSession({ channel: "room", agentUid: "1", remoteUids: ["2"] }).start();
         expect(body(fetch).transport.token).toMatch(/^007/);
-        await agent
-            .createEphemeralSession({ channel: "room", agentUid: "1", remoteUids: ["2"], token: "provided" })
-            .start();
+        await agent.createSession({ channel: "room", agentUid: "1", remoteUids: ["2"], token: "provided" }).start();
         expect(body(fetch, 1).transport.token).toBe("provided");
-        await agent.createEphemeralSession({ channel: "room", remoteUids: ["2"] }).start();
+        await agent.createSession({ channel: "room", remoteUids: ["2"] }).start();
         expect(body(fetch, 2).transport.token).toBeUndefined();
     });
     it("creates saved and unsaved outbound calls and accepts full inbound end-call policy", async () => {
@@ -219,7 +223,7 @@ describe("Platform docs feedback", () => {
     it("reuses a generated RTC token and idempotency key after a failed first start", async () => {
         const { client, fetch } = setup(true);
         fetch.mockResolvedValueOnce(new Response(JSON.stringify({ reason: "TemporaryFailure" }), { status: 503 }));
-        const session = new Agent({ client }).createEphemeralSession({
+        const session = new Agent({ client }).createSession({
             channel: "room",
             agentUid: "1",
             remoteUids: ["2"],
@@ -237,9 +241,7 @@ describe("Platform docs feedback", () => {
         ["9007199254740993", false],
     ] as const)("preserves numeric UID %s without rounding", async (uid, generated) => {
         const { client, fetch } = setup(true);
-        await new Agent({ client })
-            .createEphemeralSession({ channel: "room", agentUid: uid, remoteUids: ["2"] })
-            .start();
+        await new Agent({ client }).createSession({ channel: "room", agentUid: uid, remoteUids: ["2"] }).start();
         expect(body(fetch).transport.uid).toBe(uid);
         if (generated) expect(body(fetch).transport.token).toMatch(/^007/);
         else expect(body(fetch).transport.token).toBeUndefined();
@@ -265,7 +267,7 @@ describe("Platform docs feedback", () => {
         let count = 0;
         const signing = vi.spyOn(tokenModule, "generateConvoAIToken").mockImplementation(() => `generated-${++count}`);
         try {
-            const session = new Agent({ client }).createEphemeralSession({
+            const session = new Agent({ client }).createSession({
                 channel: "room",
                 agentUid: "1",
                 remoteUids: ["2"],

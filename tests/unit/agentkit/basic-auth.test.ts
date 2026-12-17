@@ -37,10 +37,7 @@ describe("Basic authentication", () => {
         const { client, fetch } = setup();
         await expect(client.sessions.list({}, { authorization: value })).rejects.toThrow();
         await expect(
-            client.sessions.get(
-                { agentSessionId: "running" },
-                { headers: { Authorization: value }, maxRetries: 0 },
-            ),
+            client.sessions.get({ agentSessionId: "running" }, { headers: { Authorization: value }, maxRetries: 0 }),
         ).rejects.toThrow();
         expect(fetch).not.toHaveBeenCalled();
     });
@@ -73,9 +70,8 @@ describe("Basic authentication", () => {
             await new SavedAgent(client, { agent_id: "saved", agent_name: "Support" } as never, '"1"')
                 .createSession(options)
                 .start();
-            await new Agent({ client }).createEphemeralSession(options).start();
             await new Agent({ client }).createSession(options).start();
-            expect(fetch).toHaveBeenCalledTimes(3);
+            expect(fetch).toHaveBeenCalledTimes(2);
             for (const [, init] of fetch.mock.calls) {
                 expect(new Headers(init?.headers).get("authorization")).toBe(authorization);
                 const body = JSON.parse(init?.body as string);
