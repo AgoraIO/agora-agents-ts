@@ -199,8 +199,8 @@ describe("preview review regressions", () => {
         const restart = session.start();
         await restartStarted.promise;
         expect(session.id).toBeNull();
-        await expect(session.stop()).rejects.toThrow("No agent ID");
-        await expect(session.getInfo()).rejects.toThrow("No agent ID");
+        await expect(session.stop()).rejects.toThrow("No session ID");
+        await expect(session.getInfo()).rejects.toThrow("No session ID");
         releaseRestart.resolve();
         expect(await restart).toBe("session-2");
         expect(stops).toBe(1);
@@ -225,23 +225,23 @@ describe("preview review regressions", () => {
     it.each([".", ".."])("rejects dot-only resource and project identifiers (%s)", async (id) => {
         const fetch = vi.fn(async () => reply({}));
         const client = clientFor(fetch);
-        expect(() => client.v3.agents.get({ id })).toThrow("dot segments");
+        expect(() => client.agents.get({ id })).toThrow("dot segments");
         expect(() => client.campaigns.delete({ id })).toThrow("dot segments");
-        await expect(clientFor(fetch, id).v3.agents.list()).rejects.toThrow("dot segments");
+        await expect(clientFor(fetch, id).agents.list()).rejects.toThrow("dot segments");
         expect(fetch).not.toHaveBeenCalled();
     });
 
     it.each(["X-Studio-Region-Override", "x-StUdIo-private-gateway"])(
-        "rejects the reserved internal namespace at preview and legacy boundaries (%s)",
+        "rejects the reserved internal namespace at agent and session boundaries (%s)",
         async (name) => {
             const fetch = vi.fn(async () => reply({}));
             const client = clientFor(fetch);
-            await expect(client.v3.agents.get({ id: "agent" }, { headers: { [name]: "internal" } })).rejects.toThrow(
+            await expect(client.agents.get({ id: "agent" }, { headers: { [name]: "internal" } })).rejects.toThrow(
                 "internal header",
             );
             await expect(
-                client.agents.get(
-                    { appid: "project", agentId: "session" },
+                client.sessions.get(
+                    { agentSessionId: "session" },
                     { headers: { [name]: "internal" }, maxRetries: 0 },
                 ),
             ).rejects.toThrow();
@@ -268,7 +268,7 @@ describe("preview review regressions", () => {
             const client = clientFor(fetch);
             const request = { appid: "original-project", limit: 2 };
             const scanOptions = { queryParams: { limit: 1 }, headers: { "X-Scan": "original" } };
-            const scan = client.v3[resource].listAll(request, scanOptions);
+            const scan = client[resource].listAll(request, scanOptions);
             await scan.next();
             request.appid = "other-project";
             request.limit = 99;
@@ -293,9 +293,9 @@ describe("preview review regressions", () => {
             original.appId = "second-project";
             original.appCertificate = "second-certificate";
             const second = new AgoraClient(original);
-            await first.v3.agents.list();
-            await second.v3.agents.list();
-            await first.agents.get({ appid: "first-project", agentId: "legacy-session" });
+            await first.agents.list();
+            await second.agents.list();
+            await first.sessions.get({ agentSessionId: "legacy-session" });
             expect(sign.mock.calls.map(([params]) => [params.appId, params.appCertificate])).toEqual([
                 ["first-project", "first-certificate"],
                 ["second-project", "second-certificate"],

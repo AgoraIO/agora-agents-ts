@@ -104,7 +104,7 @@ describe("ConvoAI authorization services", () => {
                 ),
         );
         const client = new AgoraClient({ area: Area.US, appId, appCertificate, fetch });
-        await client.v3.sessions.list();
+        await client.sessions.list();
         await new SavedAgent(client, { agent_id: "saved", agent_name: "Support" } as never, '"1"')
             .createSession({ channel: "room", agentUid: "1", remoteUids: ["2"] })
             .start();
@@ -154,7 +154,7 @@ describe("ConvoAI authorization services", () => {
         const fetch = vi.fn(
             async () => new Response('{"items":[]}', { headers: { "Content-Type": "application/json" } }),
         );
-        await new AgoraClient({ area: Area.US, appId, authToken: "external-token", fetch }).v3.sessions.list();
+        await new AgoraClient({ area: Area.US, appId, authToken: "external-token", fetch }).sessions.list();
         const init = (fetch.mock.calls as unknown as [unknown, RequestInit][])[0][1];
         expect(new Headers(init.headers).get("authorization")).toBe('agora token="external-token"');
     });

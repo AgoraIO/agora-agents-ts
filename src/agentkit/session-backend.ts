@@ -143,8 +143,8 @@ export function createStoredSession(
                     ? { authorization: `agora token="${payload.transport.token}"` }
                     : undefined;
             const { data: result, rawResponse } = await ("agent_id" in payload
-                ? client.v3.sessions.start(payload, auth)
-                : client.v3.sessions.startEphemeral(payload, auth)
+                ? client.sessions.start(payload, auth)
+                : client.sessions.startEphemeral(payload, auth)
             ).withRawResponse();
             if (typeof result.agent_session_id !== "string" || !result.agent_session_id.trim()) {
                 throw new V3Error(rawResponse.status, result, rawResponse, {
@@ -172,7 +172,7 @@ export function createStoredSession(
 export function sessionControls(client: AgoraClient): SessionBackend {
     return {
         async stop(id) {
-            await client.v3.sessions.stop({ agentSessionId: id });
+            await client.sessions.stop({ agentSessionId: id });
         },
         async update(id, config) {
             const input = config as Record<string, any>;
@@ -230,10 +230,10 @@ export function sessionControls(client: AgoraClient): SessionBackend {
                     }
                 }
             if (Object.keys(overrides).length) patch.agent = { overrides };
-            await client.v3.sessions.update({ agentSessionId: id, ...patch });
+            await client.sessions.update({ agentSessionId: id, ...patch });
         },
         async getInfo(id) {
-            const info = await client.v3.sessions.get({ agentSessionId: id });
+            const info = await client.sessions.get({ agentSessionId: id });
             return { ...info, message: info.message ?? undefined, stop_ts: info.stop_ts ?? undefined };
         },
     };

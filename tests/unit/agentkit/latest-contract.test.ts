@@ -215,16 +215,16 @@ describe("latest public contract", () => {
     it("rejects low-level realtime payloads before HTTP", async () => {
         const { client, fetch } = setup();
         for (const pipeline of [{ mode: "realtime" }, { mllm: { params: {} } }]) {
-            await expect(client.v3.agents.create({ agent_name: "test", pipeline } as any)).rejects.toThrow("MLLM");
-            await expect(client.v3.agents.update({ id: "agent", pipeline } as any)).rejects.toThrow("MLLM");
+            await expect(client.agents.create({ agent_name: "test", pipeline } as any)).rejects.toThrow("MLLM");
+            await expect(client.agents.update({ id: "agent", pipeline } as any)).rejects.toThrow("MLLM");
             await expect(
-                client.v3.sessions.startEphemeral({
+                client.sessions.startEphemeral({
                     agent: { pipeline },
                     transport: { type: "rtc", channel: "room", subscribe_uids: ["2"] },
                 } as any),
             ).rejects.toThrow("MLLM");
             await expect(
-                client.v3.sessions.update({ agentSessionId: "session", agent: { overrides: { pipeline } } } as any),
+                client.sessions.update({ agentSessionId: "session", agent: { overrides: { pipeline } } } as any),
             ).rejects.toThrow("MLLM");
         }
         expect(fetch).not.toHaveBeenCalled();
@@ -232,7 +232,7 @@ describe("latest public contract", () => {
     it("exposes typed session PATCH errors without retries", async () => {
         const { client, fetch } = setup([response({ reason: "TaskConflict" }, 409)]);
         await expect(
-            client.v3.sessions.update({ agentSessionId: "s", transport: { token: "new" } }),
+            client.sessions.update({ agentSessionId: "s", transport: { token: "new" } }),
         ).rejects.toMatchObject({ statusCode: 409, body: { reason: "TaskConflict" } });
         expect(fetch).toHaveBeenCalledTimes(1);
     });
@@ -277,7 +277,7 @@ describe("latest public contract", () => {
     });
     it("returns the current typed PATCH response", async () => {
         const { client } = setup([response(started)]);
-        const updated = await client.v3.sessions.update({ agentSessionId: "session", transport: { token: "new" } });
+        const updated = await client.sessions.update({ agentSessionId: "session", transport: { token: "new" } });
         expect(updated.agent_session_id).toBe("session");
         expect(updated.create_ts).toBe(1);
         expect(updated.status).toBe("RUNNING");

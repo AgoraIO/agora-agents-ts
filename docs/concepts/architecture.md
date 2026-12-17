@@ -28,7 +28,7 @@ The SDK is built in three layers: a hand-written AgentKit layer on top of a regi
 | Manage session lifecycle and events | AgentKit | `session.start()`, `session.stop()`, `session.on()` |
 | Auto-generate RTC/ConvoAI tokens | AgentKit | App-credentials auth mode, `generateRtcToken()` |
 | Access a new API endpoint not yet in the agentkit | Raw client | `session.raw.someNewEndpoint()` |
-| Build custom `StartAgentsRequest` bodies | Raw client | `client.agents.start({ appid, name, properties })` |
+| Build inline session requests | Raw client | `client.sessions.startEphemeral({ agent, transport })` |
 | Use advanced `mllm` or vendor params not in typed classes | Raw client | Pass raw config objects directly |
 
 ## What Fern generates vs. what is hand-written

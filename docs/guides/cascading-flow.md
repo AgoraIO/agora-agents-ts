@@ -91,48 +91,24 @@ const token = generateRtcToken({
   uid: 1,
 });
 
-const response = await client.agents.start({
-  appid: 'your-app-id',
-  name: 'raw-cascading-agent',
-  properties: {
-    channel: 'my-room',
-    token,
-    agent_rtc_uid: '1',
-    remote_rtc_uids: ['100'],
-    idle_timeout: 120,
-    llm: {
-      url: 'https://api.openai.com/v1/chat/completions',
-      api_key: 'your-openai-key',
-      params: { model: 'gpt-4o-mini' },
-      system_messages: [{ role: 'system', content: 'You are a helpful voice assistant.' }],
-      greeting_message: 'Hi there!',
-      max_history: 20,
-      input_modalities: ['text'],
-      style: 'openai',
-    },
-    tts: {
-      vendor: 'elevenlabs',
-      params: {
-        key: 'your-elevenlabs-key',
-        model_id: 'eleven_flash_v2_5',
-        voice_id: 'your-voice-id',
-        base_url: 'wss://api.elevenlabs.io/v1',
-        sample_rate: 24000,
-      },
-    },
-    asr: {
-      vendor: 'deepgram',
-      language: 'en-US',
-      params: {
-        api_key: 'your-deepgram-key',
-        model: 'nova-2',
-        language: 'en-US',
-      },
+const response = await client.sessions.startEphemeral({
+  agent: {
+    instructions: 'You are a helpful voice assistant.',
+    greeting: { mode: 'text', text: 'Hi there!' },
+    pipeline: {
+      mode: 'cascaded',
+      llm: { vendor: 'openai', style: 'openai', model: 'gpt-4o-mini',
+        credential: { mode: 'byok', fields: { api_key: 'your-openai-key' } } },
+      tts: { vendor: 'elevenlabs', credential: { mode: 'byok', fields: { api_key: 'your-elevenlabs-key' } },
+        params: { model_id: 'eleven_flash_v2_5', voice_id: 'your-voice-id' } },
+      asr: { vendor: 'deepgram', model: 'nova-2', language: 'en-US', credential: { mode: 'managed' } },
     },
   },
+  transport: { type: 'rtc', channel: 'my-room', token, uid: '1', subscribe_uids: ['100'] },
+  lifecycle: { idle_timeout_ms: 120000 },
 });
 
-console.log('Agent ID:', response.agent_id);
+console.log('Session ID', response.agent_session_id);
 ```
 
 The agentkit approach is preferred — it handles token generation, vendor serialization, and state management for you.

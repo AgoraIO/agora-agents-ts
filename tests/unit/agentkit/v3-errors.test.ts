@@ -53,22 +53,22 @@ describe("v3 error taxonomy", () => {
     it("rejects invalid input locally with V3ValidationError before any request", async () => {
         const { client, fetch } = setup(async () => json({}));
         const cases: Array<() => unknown> = [
-            () => client.v3.agents.get({ id: " " }),
-            () => client.v3.agents.get({ id: ".." }),
+            () => client.agents.get({ id: " " }),
+            () => client.agents.get({ id: ".." }),
             () =>
-                client.v3.sessions.start({
+                client.sessions.start({
                     agent_id: "a",
                     transport: { type: "rtc", channel: "", subscribe_uids: ["1"] },
                 }),
             () =>
-                client.v3.sessions.start({
+                client.sessions.start({
                     agent_id: "a",
                     idempotencyKey: "has space",
                     transport: { type: "rtc", channel: "c", subscribe_uids: ["1"] },
                 }),
-            () => client.v3.agents.list({}, { headers: { "X-Studio-Project": "1" } }),
-            () => client.v3.agents.list({}, { headers: { "Idempotency-Key": "k" } }),
-            () => client.v3.agents.list({}, { customerSecret: "x" } as never),
+            () => client.agents.list({}, { headers: { "X-Studio-Project": "1" } }),
+            () => client.agents.list({}, { headers: { "Idempotency-Key": "k" } }),
+            () => client.agents.list({}, { customerSecret: "x" } as never),
         ];
         for (const run of cases) {
             const error = await settle(run);
@@ -85,7 +85,7 @@ describe("v3 error taxonomy", () => {
     it("wraps invalid authorization overrides with the original error as cause and no secret in the message", async () => {
         const { client, fetch } = setup(async () => json({}));
         const error = (await settle(() =>
-            client.v3.agents.list({}, { headers: { Authorization: "Bearer leaked-value" } }),
+            client.agents.list({}, { headers: { Authorization: "Bearer leaked-value" } }),
         )) as V3ValidationError;
         expect(error).toBeInstanceOf(V3ValidationError);
         expect(error.cause).toBeInstanceOf(Error);
@@ -135,7 +135,7 @@ describe("v3 error taxonomy", () => {
         const { client, fetch } = setup(async () => {
             throw failure;
         });
-        const error = (await settle(() => client.v3.agents.get({ id: "a" }, { maxRetries: 0 }))) as V3ConnectionError;
+        const error = (await settle(() => client.agents.get({ id: "a" }, { maxRetries: 0 }))) as V3ConnectionError;
         expect(error).toBeInstanceOf(V3ConnectionError);
         expect(error).toBeInstanceOf(AgoraV3Error);
         expect(error).not.toBeInstanceOf(V3TimeoutError);
@@ -161,7 +161,7 @@ describe("v3 error taxonomy", () => {
                 ),
         );
         const error = (await settle(() =>
-            client.v3.agents.create({ agent_name: "A" }, { timeoutInSeconds: 0.01 }),
+            client.agents.create({ agent_name: "A" }, { timeoutInSeconds: 0.01 }),
         )) as V3TimeoutError;
         expect(error).toBeInstanceOf(V3TimeoutError);
         expect(error).toBeInstanceOf(V3ConnectionError);
@@ -183,7 +183,7 @@ describe("v3 error taxonomy", () => {
                 }),
         );
         const controller = new AbortController();
-        const pending = settle(() => client.v3.agents.create({ agent_name: "A" }, { abortSignal: controller.signal }));
+        const pending = settle(() => client.agents.create({ agent_name: "A" }, { abortSignal: controller.signal }));
         controller.abort();
         const error = (await pending) as V3ConnectionError;
         expect(error).toBeInstanceOf(V3ConnectionError);
@@ -196,7 +196,7 @@ describe("v3 error taxonomy", () => {
         const { client } = setup(async () =>
             json({ detail: "Agent agent-9 was not found", reason: "AgentNotFound" }, 404, { "X-Extra": "1" }),
         );
-        const error = (await settle(() => client.v3.agents.get({ id: "agent-9" }, { maxRetries: 0 }))) as V3Error;
+        const error = (await settle(() => client.agents.get({ id: "agent-9" }, { maxRetries: 0 }))) as V3Error;
         expect(error).toBeInstanceOf(V3Error);
         expect(error).toBeInstanceOf(AgoraV3Error);
         expect(error).not.toBeInstanceOf(PreconditionFailedError);
@@ -218,7 +218,7 @@ describe("v3 error taxonomy", () => {
             async () =>
                 new Response("<html>bad gateway</html>", { status: 502, headers: { "Content-Type": "text/html" } }),
         );
-        const textError = (await settle(() => html.client.v3.agents.create({ agent_name: "A" }))) as V3Error;
+        const textError = (await settle(() => html.client.agents.create({ agent_name: "A" }))) as V3Error;
         expect(textError).toBeInstanceOf(V3Error);
         expect(textError.statusCode).toBe(502);
         expect(textError.body).toBe("<html>bad gateway</html>");
@@ -233,7 +233,7 @@ describe("v3 error taxonomy", () => {
                     headers: { "Content-Type": "application/json", "Agora-Request-Id": "req-2" },
                 }),
         );
-        const decodeError = (await settle(() => broken.client.v3.agents.create({ agent_name: "A" }))) as V3Error;
+        const decodeError = (await settle(() => broken.client.agents.create({ agent_name: "A" }))) as V3Error;
         expect(decodeError).toBeInstanceOf(V3Error);
         expect(decodeError).not.toBeInstanceOf(V3ConnectionError);
         expect(decodeError.statusCode).toBe(503);
@@ -248,7 +248,7 @@ describe("v3 error taxonomy", () => {
         ];
         const { client } = setup(async () => replies.shift() ?? json({}));
         const error = (await settle(() =>
-            client.v3.agents.update({ id: "a", ifMatch: '"old"' }),
+            client.agents.update({ id: "a", ifMatch: '"old"' }),
         )) as PreconditionFailedError;
         expect(error).toBeInstanceOf(PreconditionFailedError);
         expect(error).toBeInstanceOf(V3Error);
@@ -278,7 +278,7 @@ describe("v3 error taxonomy", () => {
         const page = { data: { count: 0, list: [] }, has_more: true, next_cursor: "same" };
         const loop = setup(async () => json(page));
         const cursor = await settle(async () => {
-            for await (const _ of loop.client.v3.agents.listAll()) {
+            for await (const _ of loop.client.agents.listAll()) {
             }
         });
         expect(cursor).toBeInstanceOf(V3Error);
@@ -286,7 +286,7 @@ describe("v3 error taxonomy", () => {
 
         const start = setup(async () => json({ status: "RUNNING" }, 201));
         const invalid = await settle(() =>
-            start.client.v3.sessions.start({
+            start.client.sessions.start({
                 agent_id: "a",
                 transport: { type: "rtc", channel: "c", subscribe_uids: ["1"] },
             }),
@@ -303,7 +303,7 @@ describe("v3 error taxonomy", () => {
                     headers: { "Content-Type": "text/html", "Agora-Request-Id": "req-4" },
                 }),
         );
-        const error = (await settle(() => client.v3.agents.get({ id: "a" }))) as V3Error;
+        const error = (await settle(() => client.agents.get({ id: "a" }))) as V3Error;
         expect(error).toBeInstanceOf(V3Error);
         expect(error).not.toBeInstanceOf(V3ConnectionError);
         expect(error.category).toBe("api");
@@ -313,9 +313,9 @@ describe("v3 error taxonomy", () => {
         expect(error.message).toBe("v3 response is not valid JSON (200)");
 
         const empty = setup(async () => new Response(null, { status: 204 }));
-        await expect(empty.client.v3.sessions.stop({ agentSessionId: "s" })).resolves.toBeUndefined();
+        await expect(empty.client.sessions.stop({ agentSessionId: "s" })).resolves.toBeUndefined();
         const blank = setup(async () => new Response("", { status: 200 }));
-        await expect(blank.client.v3.sessions.stop({ agentSessionId: "s" })).resolves.toBeUndefined();
+        await expect(blank.client.sessions.stop({ agentSessionId: "s" })).resolves.toBeUndefined();
     });
 
     it("folds the AgentKit v3 errors into V3ValidationError without renaming them", async () => {
@@ -348,7 +348,7 @@ describe("v3 error taxonomy", () => {
         expect(errors[3]?.[0]).toBeInstanceOf(NumberNotFoundError);
         expect(unsupported.fields).toEqual(["sal"]);
         const session = new AgentSession({ client, backend: {} as never, appId: "app", name: "s" } as never);
-        expect(() => session.raw).toThrow(UnsupportedSessionOperationError);
+        expect(session.raw).toBe(client.sessions);
     });
 
     it("sets cause only when given, as a non-enumerable own property", () => {
@@ -388,7 +388,7 @@ describe("v3 error taxonomy", () => {
         expect(new V3ValidationError("x")).not.toBeInstanceOf(AppError);
     });
 
-    it("leaves v2 (Fern) error behavior unchanged", async () => {
+    it("uses Platform connection errors on the direct sessions resource", async () => {
         const client = new AgoraClient({
             area: Area.US,
             appId: "app",
@@ -397,8 +397,8 @@ describe("v3 error taxonomy", () => {
                 throw new TypeError("fetch failed");
             },
         });
-        const error = await settle(() => client.agents.stop({ appid: "app", agentId: "x" }, { maxRetries: 0 }));
-        expect(error).toBeInstanceOf(AgoraError);
-        expect(error).not.toBeInstanceOf(AgoraV3Error);
+        const error = await settle(() => client.sessions.stop({ agentSessionId: "x" }, { maxRetries: 0 }));
+        expect(error).toBeInstanceOf(V3ConnectionError);
+        expect(error).toBeInstanceOf(AgoraV3Error);
     });
 });

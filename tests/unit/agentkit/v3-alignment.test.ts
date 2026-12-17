@@ -45,7 +45,7 @@ describe("engineering public contract", () => {
         { headers: { "X-Consumer-Username": "company" } },
     ])("rejects unauthorized request overrides before fetch", async (options) => {
         const { client, fetch } = setup();
-        await expect(client.v3.agents.get({ id: "a" }, options)).rejects.toThrow();
+        await expect(client.agents.get({ id: "a" }, options)).rejects.toThrow();
         expect(fetch).not.toHaveBeenCalled();
     });
     it.each([
@@ -59,20 +59,20 @@ describe("engineering public contract", () => {
         "password",
     ])("rejects obsolete per-call credential %s", async (key) => {
         const { client, fetch } = setup();
-        await expect(client.v3.agents.get({ id: "a" }, { [key]: "old" } as any)).rejects.toThrow("not supported");
+        await expect(client.agents.get({ id: "a" }, { [key]: "old" } as any)).rejects.toThrow("not supported");
         expect(fetch).not.toHaveBeenCalled();
     });
-    it("prevents unsupported Bearer overrides on inherited legacy resources too", async () => {
+    it("prevents unsupported Bearer overrides on session requests", async () => {
         const { client, fetch } = setup();
         for (const options of [{ headers: { Authorization: "Bearer secret" }, maxRetries: 0 }]) {
-            await expect(client.agents.get({ appid: "app", agentId: "running" }, options)).rejects.toThrow();
+            await expect(client.sessions.get({ agentSessionId: "running" }, options)).rejects.toThrow();
         }
         expect(fetch).not.toHaveBeenCalled();
     });
     it("uses the public default with generated token authentication", async () => {
         const fetch = vi.fn(async () => reply({}));
         const client = new AgoraClient({ area: Area.US, appId: "a".repeat(32), appCertificate: "b".repeat(32), fetch });
-        await client.v3.agents.get({ id: "a" });
+        await client.agents.get({ id: "a" });
         expect(req(fetch).url).toBe(
             `https://preview.ai.agora.io/conversational-ai/v1/projects/${"a".repeat(32)}/agents/a`,
         );
@@ -197,7 +197,7 @@ describe("engineering public contract", () => {
     });
     it("normalizes rollout responses and keeps raw headers", async () => {
         const { client } = setup([reply({ agent_session_id: "s", created_at: 42, status: "running" }, 201)]);
-        const result = await client.v3.sessions
+        const result = await client.sessions
             .start({ agent_id: "saved", transport: { type: "rtc", channel: "r", uid: "1", subscribe_uids: ["2"] } })
             .withRawResponse();
         expect(result.data).toEqual({ agent_session_id: "s", create_ts: 42, status: "RUNNING" });
@@ -256,7 +256,7 @@ describe("engineering public contract", () => {
         try {
             const fetch = vi.fn(async () => reply({}));
             const client = new AgoraClient({ area: Area.US, appId: "app", authToken: "token", fetch, ...extra });
-            await client.v3.agents.get({ id: "a" });
+            await client.agents.get({ id: "a" });
             expect(req(fetch).url).toBe("https://preview.ai.agora.io/conversational-ai/v1/projects/app/agents/a");
         } finally {
             vi.unstubAllEnvs();
@@ -267,7 +267,7 @@ describe("engineering public contract", () => {
         try {
             const fetch = vi.fn(async () => reply({}));
             const client = new AgoraClient({ area: Area.US, appId: "app", authToken: "token", fetch });
-            await client.v3.agents.get({ id: "a" });
+            await client.agents.get({ id: "a" });
             expect(req(fetch).url).toBe("https://env.example/conversational-ai/v1/projects/app/agents/a");
             const explicit = new AgoraClient({
                 area: Area.US,
@@ -276,7 +276,7 @@ describe("engineering public contract", () => {
                 fetch,
                 v3: { baseUrl: " https://opt.example " },
             });
-            await explicit.v3.agents.get({ id: "a" });
+            await explicit.agents.get({ id: "a" });
             expect(req(fetch, 1).url).toBe("https://opt.example/conversational-ai/v1/projects/app/agents/a");
         } finally {
             vi.unstubAllEnvs();
@@ -293,7 +293,7 @@ describe("engineering public contract", () => {
                 fetch,
                 v3: { baseUrl: "" },
             });
-            await client.v3.agents.get({ id: "a" });
+            await client.agents.get({ id: "a" });
             expect(req(fetch).url).toBe("https://env.example/conversational-ai/v1/projects/app/agents/a");
         } finally {
             vi.unstubAllEnvs();
@@ -401,7 +401,7 @@ describe("campaign resource", () => {
     });
     it("exposes eight operations with exact paths, conditional/idempotency headers and empty action bodies", async () => {
         const { client, fetch } = setup();
-        expect(client.campaigns).toBe(client.v3.campaigns);
+        expect(client.campaigns).toBe(client.campaigns);
         await client.campaigns.create({
             name: "Campaign",
             agent_id: "saved",

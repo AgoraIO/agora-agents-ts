@@ -57,11 +57,11 @@ describe("AgoraClient configured base URL", () => {
 
         client.nextRegion();
         await client.selectBestDomain();
-        await client.agents.stop({ appid: "test-app-id", agentId: "test-agent-id" });
+        await client.sessions.stop({ agentSessionId: "test-session-id" });
 
         expect(fetchMock).toHaveBeenCalledOnce();
         expect(fetchMock.mock.calls[0]?.[0]).toBe(
-            "https://api-test.agora.io/cn/api/conversational-ai-agent/v2/projects/test-app-id/agents/test-agent-id/leave",
+            "https://preview.ai.agora.io/conversational-ai/v1/projects/test-app-id/sessions/test-session-id/stop",
         );
     });
 

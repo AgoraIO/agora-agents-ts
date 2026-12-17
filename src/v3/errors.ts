@@ -1,7 +1,7 @@
 /**
  * Structured error taxonomy for the v3 preview API.
  *
- * Every error raised by a `client.v3.*` operation, and by the AgentKit paths that
+ * Every error raised by a `client.*` operation, and by the AgentKit paths that
  * call it, is an {@link AgoraV3Error} in exactly one {@link V3ErrorCategory}:
  *
  * - `validation`    {@link V3ValidationError}: input rejected locally before any request.

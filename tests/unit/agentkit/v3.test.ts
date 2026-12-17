@@ -53,49 +53,49 @@ const body = (fetch: ReturnType<typeof vi.fn>, index = 0) => JSON.parse(request(
 describe("v3 preview", () => {
     it("shares transport/auth, injects project, encodes paths and exposes raw headers", async () => {
         const { client, fetch } = setup([response(saved())]);
-        const result = await client.v3.agents.get({ id: "a/b" }).withRawResponse();
+        const result = await client.agents.get({ id: "a/b" }).withRawResponse();
         expect(result.data.agent_id).toBe("agent-1");
         expect(result.rawResponse.headers.get("etag")).toBe('"v1"');
         const r = request(fetch);
         expect(r.url).toBe("https://staging.test/conversational-ai/v1/projects/app/agents/a%2Fb");
         expect(new Headers(r.init.headers).get("authorization")).toBe("Basic aWQ6c2VjcmV0");
         expect(new Headers(r.init.headers).get("x-test-context")).toBe("test");
-        expect(() => client.v3.agents.get({ id: " " })).toThrow("must not be empty");
+        expect(() => client.agents.get({ id: " " })).toThrow("must not be empty");
     });
     it("pages through results and rejects repeated cursors", async () => {
         const { client, fetch } = setup([response(page([number()], "next")), response(page([number("num-2")]))]);
         const results = [];
-        for await (const n of client.v3.numbers.listAll({ limit: 100 })) results.push(n.number_id);
+        for await (const n of client.numbers.listAll({ limit: 100 })) results.push(n.number_id);
         expect(results).toEqual(["num-1", "num-2"]);
         expect(request(fetch, 1).url).toContain("cursor=next");
         const broken = setup([response(page([], "same")), response(page([], "same"))]);
         await expect(async () => {
-            for await (const _ of broken.client.v3.agents.listAll()) {
+            for await (const _ of broken.client.agents.listAll()) {
             }
         }).rejects.toThrow("cursor");
     });
     it("implements every resource operation with the right method and headers", async () => {
         const { client, fetch } = setup();
-        await client.v3.agents.create({ agent_name: "A" });
-        await client.v3.agents.list();
-        await client.v3.agents.get({ id: "a" });
-        await client.v3.agents.update({ id: "a", ifMatch: '"1"', instructions: null });
-        await client.v3.agents.delete({ id: "a" });
-        await client.v3.secrets.create({ name: "s", secrets: { key: "value" } });
-        await client.v3.secrets.list();
-        await client.v3.secrets.get({ name: "s" });
-        await client.v3.secrets.update({ name: "s", secrets: { key: null } });
-        await client.v3.secrets.replace({ name: "s", ifMatch: '"1"', secrets: { key: "new" } });
-        await client.v3.secrets.delete({ name: "s", ifMatch: '"1"' });
-        await client.v3.secrets.setKey({ name: "s", key: "k", value: "new", ifNoneMatch: "*" });
-        await client.v3.secrets.deleteKey({ name: "s", key: "k" });
-        await client.v3.numbers.create({ number: "+12025550123" });
-        await client.v3.numbers.list();
-        await client.v3.numbers.get({ id: "n" });
-        await client.v3.numbers.update({ id: "n", ifMatch: '"1"', inbound: { agent: null } });
-        await client.v3.numbers.delete({ id: "n" });
-        await client.v3.sessions.list({ status: "RUNNING", started_after: 1 });
-        await client.v3.sessions.get({ agentSessionId: "session" });
+        await client.agents.create({ agent_name: "A" });
+        await client.agents.list();
+        await client.agents.get({ id: "a" });
+        await client.agents.update({ id: "a", ifMatch: '"1"', instructions: null });
+        await client.agents.delete({ id: "a" });
+        await client.secrets.create({ name: "s", secrets: { key: "value" } });
+        await client.secrets.list();
+        await client.secrets.get({ name: "s" });
+        await client.secrets.update({ name: "s", secrets: { key: null } });
+        await client.secrets.replace({ name: "s", ifMatch: '"1"', secrets: { key: "new" } });
+        await client.secrets.delete({ name: "s", ifMatch: '"1"' });
+        await client.secrets.setKey({ name: "s", key: "k", value: "new", ifNoneMatch: "*" });
+        await client.secrets.deleteKey({ name: "s", key: "k" });
+        await client.numbers.create({ number: "+12025550123" });
+        await client.numbers.list();
+        await client.numbers.get({ id: "n" });
+        await client.numbers.update({ id: "n", ifMatch: '"1"', inbound: { agent: null } });
+        await client.numbers.delete({ id: "n" });
+        await client.sessions.list({ status: "RUNNING", started_after: 1 });
+        await client.sessions.get({ agentSessionId: "session" });
         expect(fetch).toHaveBeenCalledTimes(20);
         expect(fetch.mock.calls.map((_, i) => request(fetch, i).init.method)).toEqual([
             "POST",
@@ -125,13 +125,13 @@ describe("v3 preview", () => {
     });
     it("does not retry creates or conflicting writes and exposes latest", async () => {
         const { client, fetch } = setup([response({ reason: "PreconditionFailed" }, 412), response(saved())]);
-        const error = await client.v3.agents.update({ id: "a", ifMatch: "stale" }).catch((e) => e);
+        const error = await client.agents.update({ id: "a", ifMatch: "stale" }).catch((e) => e);
         expect(error).toBeInstanceOf(PreconditionFailedError);
         expect(error.requestId).toBe("req-test");
         expect(fetch).toHaveBeenCalledTimes(1);
         expect(await error.latest()).toMatchObject({ agent_id: "agent-1" });
         const create = setup([response({ reason: "Internal" }, 500)]);
-        await expect(create.client.v3.agents.create({ agent_name: "A" })).rejects.toMatchObject({ statusCode: 500 });
+        await expect(create.client.agents.create({ agent_name: "A" })).rejects.toMatchObject({ statusCode: 500 });
         expect(create.fetch).toHaveBeenCalledTimes(1);
     });
     it("deploys immutable variables, credentials, messages and cascaded modules", async () => {
@@ -519,7 +519,7 @@ describe("v3 preview", () => {
     });
     it("retains per-call auth and headers when loading latest without write conditions", async () => {
         const { client, fetch } = setup([response({ reason: "PreconditionFailed" }, 412), response(saved())]);
-        const error = await client.v3.agents
+        const error = await client.agents
             .update(
                 { id: "a", ifMatch: "stale" },
                 {
@@ -609,7 +609,7 @@ describe("configuration lifecycle", () => {
         expect(stored).toBeInstanceOf(SavedAgent);
         expect(stored).toBeInstanceOf(DeployedAgent);
         expect(stored.id).toBe("agent-1");
-        expect(stored.raw).toBe(client.v3.agents);
+        expect(stored.raw).toBe(client.agents);
         const updated = await stored.update(persistedConfig.withGreeting("Updated"));
         expect(updated.id).toBe(stored.id);
         expect(body(fetch, 3).agent_name).toBe(stored.name);
@@ -630,8 +630,8 @@ describe("configuration lifecycle", () => {
             response(saved()),
             response(saved()),
         ]);
-        expect(client.secrets).toBe(client.v3.secrets);
-        expect(client.numbers).toBe(client.v3.numbers);
+        expect(client).not.toHaveProperty("v3");
+        expect(client.agents).not.toHaveProperty("start");
         await client.secrets.create({ name: "keys", secrets: { key: "secret" } });
         await client.numbers.create({ number: "+12025550123", sip_trunk: { hostname: "sip.example" } });
         const config = new Agent({ client });
@@ -762,8 +762,8 @@ describe("configuration lifecycle", () => {
             () => session.getAllTurns(),
         ])
             await expect(call()).rejects.toBeInstanceOf(UnsupportedSessionOperationError);
-        expect(() => session.raw).toThrow(UnsupportedSessionOperationError);
-        expect(() => session.rawAgentManagement).toThrow(UnsupportedSessionOperationError);
+        expect(session.raw).toBe(client.sessions);
+        expect(session).not.toHaveProperty("rawAgentManagement");
         expect(fetch).toHaveBeenCalledTimes(1);
         await session.stop();
     });

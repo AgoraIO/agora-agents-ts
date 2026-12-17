@@ -35,10 +35,10 @@ describe("Basic authentication", () => {
         `Basic ${Buffer.from(" :secret").toString("base64")}`,
     ])("rejects malformed Basic overrides on both transports", async (value) => {
         const { client, fetch } = setup();
-        await expect(client.v3.sessions.list({}, { authorization: value })).rejects.toThrow();
+        await expect(client.sessions.list({}, { authorization: value })).rejects.toThrow();
         await expect(
-            client.agents.get(
-                { appid: appId, agentId: "running" },
+            client.sessions.get(
+                { agentSessionId: "running" },
                 { headers: { Authorization: value }, maxRetries: 0 },
             ),
         ).rejects.toThrow();
@@ -47,15 +47,15 @@ describe("Basic authentication", () => {
     it("preserves valid Unicode credentials and colons in the secret", async () => {
         const { client, fetch } = setup();
         const value = `Basic ${Buffer.from("客户:秘密:second").toString("base64")}`;
-        await client.v3.sessions.list({}, { authorization: value });
+        await client.sessions.list({}, { authorization: value });
         expect(new Headers(fetch.mock.calls[0][1]?.headers).get("authorization")).toBe(value);
     });
 
-    it("authenticates Platform and legacy resources without an App Certificate", async () => {
+    it("authenticates session resources without an App Certificate", async () => {
         const { client, fetch } = setup();
         expect(client.authMode).toBe("basic");
-        await client.v3.sessions.list();
-        await client.agents.get({ appid: appId, agentId: "running" });
+        await client.sessions.list();
+        await client.sessions.get({ agentSessionId: "running" });
         await client.stopAgent("running");
         for (const [, init] of fetch.mock.calls)
             expect(new Headers(init?.headers).get("authorization")).toBe(authorization);
@@ -74,12 +74,12 @@ describe("Basic authentication", () => {
                 .createSession(options)
                 .start();
             await new Agent({ client }).createEphemeralSession(options).start();
-            await new Agent({ client, pipelineId: "studio-agent" }).createSession(options).start();
+            await new Agent({ client }).createSession(options).start();
             expect(fetch).toHaveBeenCalledTimes(3);
             for (const [, init] of fetch.mock.calls) {
                 expect(new Headers(init?.headers).get("authorization")).toBe(authorization);
                 const body = JSON.parse(init?.body as string);
-                const token = body.transport?.token ?? body.properties?.token;
+                const token = body.transport.token;
                 if (certificate) expect(token).toMatch(/^007/);
                 else expect(token).toBe("provided-rtc-token");
             }
@@ -99,8 +99,8 @@ describe("Basic authentication", () => {
     });
     it("supports Basic request overrides through the existing public authorization option", async () => {
         const { client, fetch } = setup();
-        await client.v3.sessions.list({}, { authorization });
-        await client.agents.get({ appid: appId, agentId: "running" }, { headers: { Authorization: authorization } });
+        await client.sessions.list({}, { authorization });
+        await client.sessions.get({ agentSessionId: "running" }, { headers: { Authorization: authorization } });
         for (const [, init] of fetch.mock.calls)
             expect(new Headers(init?.headers).get("authorization")).toBe(authorization);
     });

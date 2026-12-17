@@ -32,7 +32,7 @@ export class UnsupportedFieldError extends V3ValidationError {
 /** A phone number given by E.164 value is not registered in the project. A {@link V3ValidationError}. */
 export class NumberNotFoundError extends V3ValidationError {
     constructor(number: string, appid: string) {
-        super(`Number ${number} not found in project ${appid}; create it first with client.v3.numbers.create()`);
+        super(`Number ${number} not found in project ${appid}; create it first with client.numbers.create()`);
         this.name = "NumberNotFoundError";
     }
 }
@@ -534,13 +534,13 @@ export async function deployAgent(
     const agentId = options.agentId;
     let response: WithRawResponse<V3.AgentResponse>;
     if (agentId !== undefined) {
-        const current = await client.v3.agents.get({ id: agentId }).withRawResponse();
+        const current = await client.agents.get({ id: agentId }).withRawResponse();
         // Redeploying without an explicit name keeps the stored name instead of a generated placeholder.
         const desired = options.name === undefined ? { ...body, agent_name: current.data.agent_name } : body;
-        response = await client.v3.agents
+        response = await client.agents
             .update({ ...redeployPatch(current.data, desired), id: agentId, ifMatch: etag(current) })
             .withRawResponse();
-    } else response = await client.v3.agents.create(body).withRawResponse();
+    } else response = await client.agents.create(body).withRawResponse();
     return new SavedAgent(client, response.data, etag(response));
 }
 export interface AssignNumberOptions {
@@ -552,7 +552,7 @@ export interface AssignNumberOptions {
 export class SavedAgent {
     readonly id: string;
     readonly name: string;
-    readonly raw: AgoraClient["v3"]["agents"];
+    readonly raw: AgoraClient["agents"];
     constructor(
         private readonly client: AgoraClient,
         data: V3.AgentResponse,
@@ -560,10 +560,10 @@ export class SavedAgent {
     ) {
         this.id = data.agent_id;
         this.name = data.agent_name;
-        this.raw = client.v3.agents;
+        this.raw = client.agents;
     }
     static async get(client: AgoraClient, agentId: string): Promise<SavedAgent> {
-        const response = await client.v3.agents.get({ id: agentId }).withRawResponse();
+        const response = await client.agents.get({ id: agentId }).withRawResponse();
         return new SavedAgent(client, response.data, etag(response));
     }
     createSession(options: SessionOptions): AgentSession {
@@ -591,7 +591,7 @@ export class SavedAgent {
     /** Scan project number pages and return numbers assigned to this stored agent. */
     async listNumbers(): Promise<V3.NumberResponse[]> {
         const assigned: V3.NumberResponse[] = [];
-        for await (const number of this.client.v3.numbers.listAll({ limit: 100 })) {
+        for await (const number of this.client.numbers.listAll({ limit: 100 })) {
             if (number.inbound?.agent === this.id) assigned.push(number);
         }
         return assigned;
@@ -617,7 +617,7 @@ export class SavedAgent {
         else if (number.startsWith("+")) {
             const normalize = (v: string) => v.replace(/[\s().-]/g, "");
             let found: V3.NumberResponse | undefined;
-            for await (const candidate of this.client.v3.numbers.listAll({ limit: 100 }))
+            for await (const candidate of this.client.numbers.listAll({ limit: 100 }))
                 if (candidate.number && normalize(candidate.number) === normalize(number)) {
                     found = candidate;
                     break;
@@ -627,9 +627,9 @@ export class SavedAgent {
         } else id = number;
         if (!id) throw new V3ValidationError("Number assignment requires a number_id");
         for (let attempt = 0; ; attempt++) {
-            const current = await this.client.v3.numbers.get({ id }).withRawResponse();
+            const current = await this.client.numbers.get({ id }).withRawResponse();
             try {
-                return await this.client.v3.numbers.update({
+                return await this.client.numbers.update({
                     id,
                     ifMatch: etag(current),
                     inbound: {

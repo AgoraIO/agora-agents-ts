@@ -1,6 +1,15 @@
 ---
+title: Stored-agent API transport
+description: Public routing, token and Basic authentication, supported configuration mappings, and update semantics.
+---
+
+# Stored-agent API transport
+
+Start with [Saving agents](./saved-agents.md) for the configuration → session or saved-agent workflow. This guide covers the advanced transport, configuration mapping, and rollout limits for SDK preview `3.0.0-alpha.4`.
 
 ## Migrating from v2
+
+The client exposes `client.agents`, `client.sessions`, `client.secrets`, `client.numbers`, `client.campaigns`. Use `agents` for saved configurations and `sessions` for individual runs.
 
 Calling `createSession` on an inline agent now creates an ephemeral session. The same method on a saved agent starts a session by agent ID. Neither path falls back to v2. Choose one explicit RTC subscriber. Wildcards and multiple subscribers are unsupported.
 
@@ -13,19 +22,11 @@ For low-level clients, replace the join request with one of the following projec
 
 Move channel, token, agent UID and remote UIDs into RTC transport as `channel`, `token`, `uid` and `subscribe_uids`. Move provider settings into `agent.pipeline` and use milliseconds for `lifecycle.idle_timeout_ms`. Saved BYOK credentials require secret references. Inline agents can supply provider credentials directly.
 
-Persist the returned `agent_session_id` separately from the saved agent ID. Read status after a restart with `await client.v3.sessions.get({ agentSessionId: sessionId })`. Session updates replace the full messages or LLM parameters supplied. Include the initial system message to retain instructions.
+Persist the returned `agent_session_id` separately from the saved agent ID. Read status after a restart with `await client.sessions.get({ agentSessionId: sessionId })`. Session updates replace the full messages or LLM parameters supplied. Include the initial system message to retain instructions.
 
 RTC sessions support token authentication. For phone calls, numbers and campaigns configure Basic authentication with `appId, customerId, customerSecret` from the project and Agora Console RESTful API keys. The SDK enforces this policy before HTTP. Use a registered number ID for `from` and an E.164 destination for `to`. Omit RTC settings. Campaigns require a saved agent.
 
 The provisional contract supports cascaded pipelines. Realtime and MLLM builders and conversation controls remain pending confirmation. They cannot currently run on Platform sessions. Audit preset and pipeline IDs, speech controls, history and turn retrieval before switching.
-
-title: Stored-agent API transport
-description: Public routing, token and Basic authentication, supported configuration mappings, and update semantics.
----
-
-# Stored-agent API transport
-
-Start with [Saving agents](./saved-agents.md) for the configuration → session or saved-agent workflow. This guide covers the advanced transport, configuration mapping, and rollout limits for SDK preview `3.0.0-alpha.4`.
 
 ## Retrieve an existing session
 
@@ -54,7 +55,7 @@ const client = new AgoraClient({
 });
 ```
 
-The public default is `https://preview.ai.agora.io/conversational-ai/v1/projects/{appid}`. The SDK supplies the path and project. Optional `v3.baseUrl` or `AGORA_AGENTS_V3_BASE_URL` changes the origin; the explicit option wins. A blank or whitespace-only value counts as unset, and surrounding whitespace is ignored. API naming in the advanced `client.v3` namespace is retained for compatibility even though the public wire path is `v1`.
+The public default is `https://preview.ai.agora.io/conversational-ai/v1/projects/{appid}`. The SDK supplies the path and project. Optional `v3.baseUrl` or `AGORA_AGENTS_V3_BASE_URL` changes the origin; the explicit option wins. A blank or whitespace-only value counts as unset, and surrounding whitespace is ignored.
 
 Use app credentials for fresh ConvoAI REST tokens, supply `authToken`, or configure `customerId` and `customerSecret` for HTTP Basic authentication. Basic credentials and an explicit `authToken` are mutually exclusive; an optional App Certificate still enables RTC token signing. Do not supply internal gateway headers or `X-Studio-Region`; they are rejected before network calls. Normal custom headers, timeout, cancellation, and custom fetch remain available. See the [release notes](../../changelog.md) for current regional availability. Preview availability is release guidance rather than an SDK region restriction; existing inline-session regional routing remains intact.
 
@@ -115,7 +116,7 @@ Names are not unique. `save()` without an ID creates another agent; persist the 
 
 ASR interaction language follows existing builder precedence and remains separate from provider `params.language`. AssemblyAI, Google, Microsoft, Sarvam, and Speechmatics retain their vendor language in `params.language` as required by the Platform, including when turn detection overrides the block-level language. Sarvam TTS sends `model: "bulbul:v3"` by default; `model` or `additionalParams.model` can override it. Unknown or unrepresentable settings produce `UnsupportedFieldError.fields` before transport; the SDK never silently drops them.
 
-Builder start-of-speech settings map to `type: "vad"`, with `interrupt_duration_ms` (120–1200 ms, default 160) and `prefix_padding_ms` (0–5000 ms, default 800) carried over from `vad_config`. Semantic start-of-speech (`type: "semantic"`) accepts the same two fields: speech shorter than `interrupt_duration_ms` is ignored, and `prefix_padding_ms` of audio from before the detected start is kept so speech is not clipped. Semantic start-of-speech is not representable in the builder's turn-detection config; set it with `client.v3.agents.create`/`update` using `V3.AgentRequest_SemanticTurnStart`. `Agent.save()` validates these ranges before transport; the low-level resource methods send the body as given and leave validation to the server.
+Builder start-of-speech settings map to `type: "vad"`, with `interrupt_duration_ms` (120–1200 ms, default 160) and `prefix_padding_ms` (0–5000 ms, default 800) carried over from `vad_config`. Semantic start-of-speech (`type: "semantic"`) accepts the same two fields: speech shorter than `interrupt_duration_ms` is ignored, and `prefix_padding_ms` of audio from before the detected start is kept so speech is not clipped. Semantic start-of-speech is not representable in the builder's turn-detection config; set it with `client.agents.create`/`update` using `V3.AgentRequest_SemanticTurnStart`. `Agent.save()` validates these ranges before transport; the low-level resource methods send the body as given and leave validation to the server.
 
 On ephemeral startup, existing `parameters.opt_out` maps to session retention; `farewell_config` maps to graceful-stop settings; `audio_scenario` maps to RTC audio scenario; builder labels map to session labels. Explicit session options take precedence. These session-only settings are not saved as agent fields. SAL/voiceprint is deferred. RTM/data-channel and metrics/error-message switches are unsupported. Optional RTC `geofence` accepts `area` (`global`, `north_america`, `europe`, `asia`, `india`, `japan`) and `exclude_area` only with `global`; the excluded area cannot be `global`. This corrected field depends on backend rollout. Existing builder geofence maps into transport during ephemeral startup and is not saved. RTC accepts matching numeric/string UID types and omitted UID or UID `0` for auto-selection, with exactly one nonzero, non-wildcard subscriber; servers awaiting rollout may reject string UIDs.
 

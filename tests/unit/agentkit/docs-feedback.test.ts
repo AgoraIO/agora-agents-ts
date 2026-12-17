@@ -207,7 +207,7 @@ describe("Platform docs feedback", () => {
                 analysis: { status: "completed", complete_ts: 2, result: { resolved: true } },
             }),
         );
-        const info = await client.v3.sessions.get({ agentSessionId: "session" });
+        const info = await client.sessions.get({ agentSessionId: "session" });
         expect(info.analysis?.result).toEqual({ resolved: true });
         for (const keys of [["llm"], [{ key: "llm", create_ts: 1, update_ts: 2 }]]) {
             fetch.mockResolvedValueOnce(response({ name: "models", keys, create_ts: 1, update_ts: 2 }));
@@ -303,7 +303,7 @@ it("rejects PSTN operations before HTTP with RTC-only credentials", async () => 
     const hint = /customerId and customerSecret/;
     await expect(new Agent({ client }).call(phone).start()).rejects.toThrow(hint);
     await expect(
-        client.v3.sessions.start({ agent_id: "saved", transport: { type: "telephony", ...phone } }),
+        client.sessions.start({ agent_id: "saved", transport: { type: "telephony", ...phone } }),
     ).rejects.toThrow(hint);
     await expect(client.numbers.list()).rejects.toThrow(hint);
     await expect(client.campaigns.list()).rejects.toThrow(hint);

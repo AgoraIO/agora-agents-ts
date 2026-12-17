@@ -4,12 +4,12 @@ import { V3Client, V3ConfigurationError, type V3Options, V3Transport } from "./v
 import type { AgoraArea } from "./agentkit/area.js";
 import { generateConvoAIToken } from "./agentkit/token.js";
 import type { BaseClientOptions, BaseRequestOptions } from "./BaseClient.js";
-import { AgoraClient as BaseAgoraClient } from "./Client.js";
+import { normalizeClientOptions } from "./BaseClient.js";
 import { BasicAuth } from "./core/auth/BasicAuth.js";
 import { validateBasicCredentials, validatePublicAuthorization } from "./core/auth/publicAuthorization.js";
 import { Area, CNAPIPath, GlobalAPIPath, Pool } from "./core/domain/index.js";
 import { isInternalHeader } from "./core/publicHeaders.js";
-import { AgoraError } from "./errors/index.js";
+import { V3Error } from "./v3/errors.js";
 
 const API_BASE_URL_ENV = "AGORA_AGENTS_API_BASE_URL";
 
@@ -140,20 +140,8 @@ export declare namespace AgoraClient {
  * ```
  *
  */
-export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends BaseAgoraClient {
+export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends V3Client {
     protected readonly _pool: Pool;
-    public readonly v3: V3Client;
-    public get campaigns(): V3Client["campaigns"] {
-        return this.v3.campaigns;
-    }
-    /** Project secrets shared with the advanced resource client. */
-    public get secrets(): V3Client["secrets"] {
-        return this.v3.secrets;
-    }
-    /** Registered project numbers shared with the advanced resource client. */
-    public get numbers(): V3Client["numbers"] {
-        return this.v3.numbers;
-    }
     /** Agora App ID */
     public readonly appId: string;
     /** Agora App Certificate (used for RTC token signing) */
@@ -208,7 +196,7 @@ export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends BaseAgoraC
                 if (isInternalHeader(name)) throw new Error(`${name} is an internal header and is not supported`);
             return originalFetch(input, init);
         };
-        super({
+        const transportOptions = normalizeClientOptions({
             ...rest,
             fetch: authenticatedFetch,
             username: "",
@@ -216,11 +204,6 @@ export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends BaseAgoraC
             authorization,
             baseUrl: () => pool.getCurrentURL(),
         });
-        this._pool = pool;
-        this.appId = appId;
-        this.appCertificate = appCertificate;
-        this.authMode = authMode;
-        this.area = options.area as TArea;
         // A blank option or environment value (e.g. `AGORA_AGENTS_V3_BASE_URL=` in
         // a .env file) means "unset" and surrounding whitespace is ignored,
         // matching the Go and Python SDKs.
@@ -246,16 +229,21 @@ export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends BaseAgoraC
                     "v3.baseUrl must be an HTTP(S) origin without credentials, path, query or fragment",
                 );
         }
-        this.v3 = new V3Client(
+        super(
             new V3Transport(
-                this._options,
-                this.appId,
+                transportOptions,
+                appId,
                 () => v3Base ?? "https://preview.ai.agora.io",
                 () => authorization().replace(/^agora token=(.+)$/, 'agora token="$1"'),
                 options.v3?.headers,
                 authMode === "basic",
             ),
         );
+        this._pool = pool;
+        this.appId = appId;
+        this.appCertificate = appCertificate;
+        this.authMode = authMode;
+        this.area = options.area as TArea;
     }
 
     /**
@@ -307,21 +295,10 @@ export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends BaseAgoraC
      * await client.stopAgent(agentId);
      */
     public async stopAgent(agentId: string): Promise<void> {
-        let headers: Record<string, string> | undefined;
-        if (this.authMode === "app-credentials") {
-            const token = generateConvoAIToken({
-                appId: this.appId,
-                appCertificate: this.appCertificate!,
-                channelName: "stop",
-                uid: 0,
-            });
-            headers = { Authorization: `agora token=${token}` };
-        }
-
         try {
-            await this.agents.stop({ appid: this.appId, agentId }, { headers });
+            await this.sessions.stop({ agentSessionId: agentId });
         } catch (error) {
-            if (error instanceof AgoraError && error.statusCode === 404) {
+            if (error instanceof V3Error && error.statusCode === 404) {
                 return; // Agent already stopped — treat as success
             }
             throw error;
