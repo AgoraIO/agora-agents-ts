@@ -570,6 +570,17 @@ describe("v3 preview", () => {
 });
 
 describe("configuration lifecycle", () => {
+    it("keeps the fetched configuration deeply read-only without another request", async () => {
+        const { client, fetch } = setup([response(saved({ messages: [{ role: "user", content: "Hi" }] }))]);
+        const loaded = await SavedAgent.get(client, "agent-1");
+        expect(Reflect.set(loaded, "data", {})).toBe(false);
+        expect(Reflect.set(loaded.data, "agent_name", "Changed")).toBe(false);
+        expect(Reflect.set(loaded.data.messages!, 0, {})).toBe(false);
+        expect(Reflect.set(loaded.data.messages![0], "content", "Changed")).toBe(false);
+        expect(loaded.data.messages![0].content).toBe("Hi");
+        expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
     it("forks one immutable configuration into a running session or a saved handle", async () => {
         const { client, fetch } = setup([
             response({ agent_session_id: "running-1", status: "RUNNING", create_ts: 1 }),
@@ -610,6 +621,8 @@ describe("configuration lifecycle", () => {
         expect(stored.raw).toBe(client.agents);
         const updated = await stored.update(persistedConfig.withGreeting("Updated"));
         expect(updated.id).toBe(stored.id);
+        expect(updated.data.greeting).toEqual({ mode: "text", text: "Updated" });
+        expect(stored.data.greeting).toBeUndefined();
         expect(body(fetch, 3).agent_name).toBe(stored.name);
         expect(body(fetch, 3).greeting).toEqual({ mode: "text", text: "Updated" });
         expect(new Headers(request(fetch, 3).init.headers).get("if-match")).toBe('"v1"');

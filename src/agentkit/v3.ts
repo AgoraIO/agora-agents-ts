@@ -547,7 +547,24 @@ export interface AssignNumberOptions {
     /** Full inbound policy, including end_call. Named duration options take precedence. */
     callPolicy?: V3.InboundCallPolicy;
 }
+type DeepReadonly<T> = { readonly [K in keyof T]: DeepReadonly<T[K]> };
+
+function freezeJson<T>(value: T): DeepReadonly<T> {
+    if (value !== null && typeof value === "object") {
+        for (const child of Object.values(value)) freezeJson(child);
+        Object.freeze(value);
+    }
+    return value;
+}
+
 export class SavedAgent {
+    readonly #snapshot: DeepReadonly<V3.AgentResponse>;
+
+    /** Read-only response from save, get or update. Access never sends a request. */
+    get data(): DeepReadonly<V3.AgentResponse> {
+        return this.#snapshot;
+    }
+
     readonly id: string;
     readonly name: string;
     readonly raw: AgoraClient["agents"];
@@ -556,6 +573,7 @@ export class SavedAgent {
         data: V3.AgentResponse,
         public readonly etag: string,
     ) {
+        this.#snapshot = freezeJson(structuredClone(data));
         this.id = data.agent_id;
         this.name = data.agent_name;
         this.raw = client.agents;

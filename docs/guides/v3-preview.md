@@ -38,7 +38,9 @@ const loaded = await SavedAgent.get(client, saved.id);
 console.log(loaded.id, loaded.name, loaded.etag);
 ```
 
-The returned handle exposes the ID, name and ETag. For the full readable configuration, use `await client.agents.get({ id: saved.id })`. Write-only credentials are omitted.
+Read the configuration returned by the server from the handle, for example `loaded.data.instructions`. The snapshot stays in memory and reading it sends no request. Objects and arrays are recursively frozen. Write-only credentials are omitted.
+
+Saving, loading and updating each return a new handle. Earlier snapshots stay unchanged. Call `await SavedAgent.get(client, saved.id)` to fetch the latest version.
 
 ## Retrieve an existing session
 
