@@ -36,6 +36,13 @@ pnpm-lock.yaml
 # Hand-maintained additive v3 preview, pending shared Fern generation
 src/v3/
 
+# Fetcher timeout fixes: abort with a TimeoutError (Node 22 undici rejects with
+# the abort reason) and always clear the timeout timer. Upstream to Fern.
+src/core/fetcher/signals.ts
+src/core/fetcher/makeRequest.ts
+src/core/fetcher/Fetcher.ts
+tests/unit/fetcher/timeout.test.ts
+
 # Shared public gateway-header policy is handwritten.
 src/core/publicHeaders.ts
 
