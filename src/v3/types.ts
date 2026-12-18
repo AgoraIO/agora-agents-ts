@@ -371,7 +371,17 @@ export type SessionResponse = {
     analysis?: SessionAnalysis | null;
 };
 export type SessionStartResponse = { agent_session_id: string; create_ts: number; status: "STARTING" | "RUNNING" };
-export type SessionStopResponse = Record<string, unknown>;
+export type SessionStopResponse = {
+    agent_session_id: string;
+    agent_name?: string;
+    agent_id?: string | null;
+    status: "idle" | "starting" | "running" | "stopping" | "stopped" | "failed";
+    create_ts: number;
+    start_ts?: number | null;
+    stop_ts: number | null;
+    labels?: { [key: string]: string };
+    failure: CampaignFailure | null;
+};
 export type SessionSummary = {
     agent_session_id?: string;
     start_ts?: number;

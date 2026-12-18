@@ -70,7 +70,7 @@ describe("preview review regressions", () => {
                 await releaseRead.promise;
                 return reply({ agent_session_id: "session-1", status: restart ? "FAILED" : "RUNNING", start_ts: 1 });
             }
-            if (String(input).endsWith("/stop")) return reply({});
+            if (String(input).endsWith(":stop")) return reply({});
             return reply({ agent_session_id: `session-${++starts}`, status: "RUNNING", create_ts: 1 });
         });
         const session = inline(clientFor(fetch)).createSession(options);
@@ -89,7 +89,7 @@ describe("preview review regressions", () => {
         const stopStarted = deferred<void>();
         const releaseStop = deferred<void>();
         const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-            if (String(input).endsWith("/stop")) {
+            if (String(input).endsWith(":stop")) {
                 stopStarted.resolve();
                 await releaseStop.promise;
                 return reply({});
@@ -115,7 +115,7 @@ describe("preview review regressions", () => {
         const releaseStop = deferred<void>();
         const releaseRead = deferred<void>();
         const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-            if (String(input).endsWith("/stop")) {
+            if (String(input).endsWith(":stop")) {
                 stopStarted.resolve();
                 await releaseStop.promise;
                 return reply({});
@@ -142,7 +142,7 @@ describe("preview review regressions", () => {
 
     it("allows status refresh after a finished stop request returns TaskConflict", async () => {
         const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-            if (String(input).endsWith("/stop")) return reply({ reason: "TaskConflict" }, 409);
+            if (String(input).endsWith(":stop")) return reply({ reason: "TaskConflict" }, 409);
             if (init?.method === "GET") return reply({ agent_session_id: "session", status: "STOPPED", start_ts: 1 });
             return reply({ agent_session_id: "session", status: "RUNNING", create_ts: 1 });
         });
@@ -183,7 +183,7 @@ describe("preview review regressions", () => {
         let starts = 0;
         let stops = 0;
         const fetch = vi.fn(async (input: RequestInfo | URL) => {
-            if (String(input).endsWith("/stop")) {
+            if (String(input).endsWith(":stop")) {
                 ++stops;
                 return reply({});
             }

@@ -188,10 +188,10 @@ export class SessionLifecycleResource {
     stop(
         request: { appid?: string; agentSessionId: string },
         options?: BaseRequestOptions,
-    ): HttpResponsePromise<Record<string, never>> {
+    ): HttpResponsePromise<Schema.SessionStopResponse> {
         return this.transport.request(
             "POST",
-            `/sessions/${segment(request.agentSessionId)}/stop`,
+            `/sessions/${segment(request.agentSessionId)}:stop`,
             request.appid,
             undefined,
             {},

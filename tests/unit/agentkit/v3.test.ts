@@ -896,7 +896,7 @@ describe("configuration lifecycle", () => {
         expect(info).not.toHaveProperty("agent_id");
         expect(request(fetch, 2).url).toMatch(/\/sessions\/session%2Fa$/);
         await session.stop();
-        expect(request(fetch, 3).url).toMatch(/\/sessions\/session%2Fa\/stop$/);
+        expect(request(fetch, 3).url).toMatch(/\/sessions\/session%2Fa:stop$/);
         expect(request(fetch, 3).init.body).toBeUndefined();
         expect(session.status).toBe("stopped");
         expect(started).toHaveBeenCalledOnce();

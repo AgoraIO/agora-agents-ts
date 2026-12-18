@@ -4086,8 +4086,75 @@ export const contract: Record<string, any> = {
         title: "SessionStartResponse",
     },
     SessionStopResponse: {
-        properties: {},
-        additionalProperties: false,
+        properties: {
+            agent_session_id: {
+                type: "string",
+                pattern: "^[a-z0-9]{32}$",
+                title: "Agent Session Id",
+            },
+            agent_name: {
+                type: "string",
+            },
+            agent_id: {
+                anyOf: [
+                    {
+                        type: "string",
+                        format: "uuid",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+            },
+            status: {
+                type: "string",
+                enum: ["idle", "starting", "running", "stopping", "stopped", "failed"],
+            },
+            create_ts: {
+                type: "integer",
+            },
+            start_ts: {
+                anyOf: [
+                    {
+                        type: "integer",
+                        minimum: 0.0,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Start Ts",
+            },
+            stop_ts: {
+                anyOf: [
+                    {
+                        type: "integer",
+                        minimum: 0.0,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Stop Ts",
+            },
+            labels: {
+                type: "object",
+                additionalProperties: {
+                    type: "string",
+                },
+            },
+            failure: {
+                anyOf: [
+                    {
+                        $ref: "#/components/schemas/CampaignFailure",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+            },
+        },
+        required: ["agent_session_id", "status", "create_ts", "stop_ts", "failure"],
         type: "object",
         title: "SessionStopResponse",
     },
