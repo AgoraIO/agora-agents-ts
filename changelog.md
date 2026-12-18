@@ -43,6 +43,116 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - Saved-agent and ephemeral-session preview APIs support cascaded pipelines only. Removed realtime/MLLM from the preview contract and reject unsupported MLLM requests before HTTP. Existing inline MLLM sessions remain supported.
 
+## [v2.21.0] — 2026-12-17
+
+### Added
+
+- **Rime Prism speech-to-speech** — Added `RimePrism` speech-to-speech MLLM (Rime Prism), served through Agora's preview endpoint. It sends `mllm.vendor: "rime"` and requires `apiKey`, throwing if it is missing, empty, or whitespace-only. It defaults `voice` to `aurora`, `url` to the Rime Prism realtime endpoint `wss://prism.api.rime.ai/v1/realtime` (`RIME_PRISM_URL`), and `turnDetection` to `{ mode: "server_vad" }`. `instructions` is optional and is sent as the first `mllm.messages` entry with role `system`, ahead of any `messages`. Optional fields: `messages`, `greetingMessage`, `failureMessage`, `params` (other Rime Prism session fields; typed options win), `tools`, and `mcpServers`. Prism waits for the caller to finish speaking: short backchannels such as "mm-hm" do not cut its reply, while an explicit interruption does. Each Rime API key supports one concurrent session.
+- **Rime Prism routing** — A session uses the preview endpoint with `agora-feature: avatar-actions` whenever the resolved request has `mllm.vendor` set to `rime`, so no extra setup is needed. This applies to the whole session lifecycle and to hand-written configs. `RimeTTS` (`tts.vendor: "rime"`) stays on production.
+- **`mllm_direct_audio` session parameter** — `withParameters({ mllm_direct_audio: true })` streams caller audio straight to the speech-to-speech model for lower latency (about 250–300 ms lower in our measurements). It applies only with server VAD (`turn_detection.mode: "server_vad"`), mono audio, SAL off, and no SIP. It is set when the agent joins; an update cannot change it. The SDK never sets it automatically.
+- **Gradium two-voice TTS** — `GradiumTTS` accepts `speakers`, a list of `GradiumSpeaker` (`{ name, voiceId }`), sent in order as `tts.params.speakers`. The LLM tags each turn with the speaker's name in braces, for example `{Harper} Hi! {Nolan} Hello.`; a tag sets the voice until the next tag, and each reply starts with the first speaker. The constructor throws when `speakers` is empty, when a `name` or `voiceId` is blank, when two names match (case-sensitive), when a name contains `{` or `}`, or when `voiceId` is also set.
+- **Gradium two-voice routing** — A session uses the preview endpoint with `agora-feature: avatar-actions` whenever the resolved request has `tts.vendor` set to `gradium` and a non-empty `tts.params.speakers` list, so no extra setup is needed. This applies to the whole session lifecycle and to hand-written configs. Single-voice Gradium stays on production with no feature header.
+- **New public identifiers** — `RimePrism`, `RimePrismOptions`, `RIME_PRISM_URL`, `GradiumSpeaker`, `PreviewFeatures.RimePrism` (`avatar-actions`), and `PreviewFeatures.GradiumSpeakers` (`avatar-actions`). `MllmVendor` now includes `rime`, and `SessionParamsInput` includes `mllm_direct_audio`.
+
+## [v2.20.0] — 2026-12-16
+
+### Added
+
+- **Gemini Live 1 preview model** — `GeminiLive` now supports `models/gemini-live-1` (`GeminiLiveModels.Live1`, Gemini Live 1). It is a preview model: it routes to the preview endpoint with `agora-feature: gemini` and accepts `thinkingLevel` (`low`, `medium`, `high`), sent as `mllm.params.thinking_level` and omitted when unset.
+- **Gemini Live Duplex 1 preview model** — New `GeminiLiveDuplex` MLLM vendor for the Gemini Live Duplex 1 full-duplex voice model, which only works through the Gemini Interactions API and so does not run on `GeminiLive`. It sends `mllm.vendor: "gemini_duplex"`, `mllm.url` (default `wss://generativelanguage.googleapis.com/v1beta/interactions/live`), and `mllm.params.model` (default `models/gemini-live-duplex-1`, `GeminiLiveDuplexModels.LiveDuplex1`). Options: `apiKey`, `model`, `url`, `voice`, `language`, `instructions`, `thinkingLevel`, `googleSearch` (sent as `params.google_search`, omitted when unset), `greetingMessage`, `failureMessage`, `additionalParams`, `turnDetection`, `mcpServers`, `tools`. `mllm.turn_detection` is always `{ mode: "server_vad" }`, and any other `turnDetection` mode throws. Limits: English (en-US) only, server VAD only, no conversation history or text input, prebuilt voices only. Sessions route to the preview endpoint with `agora-feature: gemini` for every call. `new GeminiLive({ model: "models/gemini-live-duplex-1" })` throws and points to `GeminiLiveDuplex`.
+- **New public identifiers** — `GeminiLiveDuplex`, `GeminiLiveDuplexOptions`, `GeminiLiveDuplexModel`, `GeminiLiveDuplexModels`, `GEMINI_LIVE_DUPLEX_URL`. `MllmVendor` now includes `gemini_duplex`.
+
+## [v2.19.0] — 2026-12-16
+
+### Added
+
+- **Speko ASR and TTS** — Global AgentKit helpers `SpekoSTT` and `SpekoTTS` support Speko credentials and additional provider parameters. ASR language follows the agent's turn detection. TTS takes an output sample rate and supports skip patterns.
+- **Speko LLM** — The global `SpekoLLM` helper uses Speko's OpenAI-compatible endpoint and defaults to model `auto` with reasoning effort `none`. The endpoint, model, and reasoning effort can be overridden.
+
+## [v2.18.0] — 2026-12-15
+
+### Added
+
+- **Soniox Omnio** — Added `SonioxOmnio` speech-to-speech MLLM (Soniox Omnio), served through Agora's preview endpoint. It sends `mllm.vendor: "soniox"` and requires `apiKey`, throwing if it is missing, empty, or whitespace-only. It defaults `url` to `wss://interactions-rt.soniox.com/v1/interactions-websocket`, `model` to `omnio-v1`, and `voice` to `Emma`; an empty or whitespace-only value uses the default. Optional fields: `instructions` (sent as the first `mllm.messages` entry with role `system`), `messages`, `greetingMessage`, `failureMessage`, `singleLanguage`, `initialLanguage`, `languageHints`, `speed` (0.7–1.3; Soniox rejects other values), `params` (other Soniox Omnio session fields, sent unchanged), `tools`, and `mcpServers`. Omnio decides the end of turn itself, so there is no `turnDetection` or `inputAudioTranscription` option, neither field is sent, and setting either in `params` throws.
+- **Soniox preview routing** — A session uses the preview endpoint with `agora-feature: avatar-actions` whenever the resolved request has `mllm.vendor` set to `soniox`, whatever the model. This applies to the whole session lifecycle and to hand-written configs.
+- **New public identifiers** — `SonioxOmnio`, `SonioxOmnioOptions`, `SonioxOmnioModel`, `SONIOX_OMNIO_URL`, `SonioxOmnioModels` (`V1: 'omnio-v1'`), and `PreviewFeatures.SonioxOmnio` (`avatar-actions`). `MllmVendor` now includes `soniox`.
+
+## [v2.17.0] — 2026-12-14
+
+### Added
+
+- **Fish Audio Realtime-1 Mini (preview)** — New `FishAudioRealtime` MLLM vendor class. It requires `apiKey` and `voice` (a Fish voice ID) and throws if either is missing or empty. It defaults `url` to `wss://api.fish.audio/v1/realtime` and `model` to `realtime-1-mini`. Caller transcripts are on by default; Fish transcribes with its own model, and caller transcripts arrive once per completed turn. It also accepts the optional fields `OpenAIRealtime` supports (`instructions`, `greetingMessage`, `failureMessage`, `messages`, `params`, `inputModalities`, `outputModalities`, `tools`, `mcpServers`, `turnDetection`).
+- **Fish sends `vendor: openai`** — Fish speaks the OpenAI Realtime protocol, so `FishAudioRealtime` delegates to `OpenAIRealtime` and the REST body is unchanged: `mllm.vendor` is `openai`, with top-level `api_key`, `url`, and `params` containing `model`, `voice`, and `input_audio_transcription`. `new OpenAIRealtime({ url: 'wss://api.fish.audio/v1/realtime', model: 'realtime-1-mini', ... })` is equivalent and keeps working.
+- **Fish preview routing** — A session uses the preview endpoint with `agora-feature: fish-audio` when the resolved request has `mllm.vendor` set to `openai`, `mllm.url` set to exactly `wss://api.fish.audio/v1/realtime`, and `mllm.params.model` set to `realtime-1-mini`. Routing is based on the request body, so a custom `url` or another model stays on production.
+- **Gemini ASR preview models** — `GeminiSTT` models `gemini-transcribe-live-1` and `gemini-transcribe-1` (available as `GeminiSTTModels.TranscribeLive1` and `GeminiSTTModels.Transcribe1`) route to the preview endpoint with `agora-feature: gemini`. The default `gemini-3.5-transcribe-live` and all other model IDs stay on production.
+- **Whole-lifecycle routing** — Preview routing applies for the whole session lifecycle (start, say, interrupt, history, stop) and to hand-written configs.
+- **New public identifiers** — `FishAudioRealtime`, `FishAudioRealtimeOptions`, `FISH_AUDIO_REALTIME_URL`, `FishAudioRealtimeModels` (`Mini: 'realtime-1-mini'`), `PreviewFeatures.FishAudio` (`fish-audio`), `GeminiSTTModels.TranscribeLive1`, and `GeminiSTTModels.Transcribe1`.
+
+### Known limitations
+
+- **`client.stopAgent()` targets production only** — It does not reach agents started on the preview endpoint. Stop preview agents with `session.stop()`, or with `createPreviewRoute(client, [PreviewFeatures.FishAudio]).agents.stop(...)` when you only have the agent ID.
+
+## [v2.16.1] — 2026-12-03
+
+### Fixed
+
+- **ConvoAI tokens expired after 1 second with agora-token 2.0.7** — `agora-token` 2.0.7 changed `ConvoAITokenBuilder.buildToken` to `(appId, appCertificate, channelName, account, tokenExpire, privilegeExpire)`. `generateConvoAIToken` still passed the older role argument, so fresh installs signed tokens with `tokenExpire = 1` and ConvoAI REST calls failed with `401 TokenExpired`. The SDK now requires `agora-token` `^2.0.7` and uses the new signature.
+
+## [v2.16.0] — 2026-12-03
+
+### Added
+
+- **Gemini Live preview models** — `GeminiLive` now supports `gemini-4-live` (`GeminiLiveModels.Live4`) and `gemini-4-live-translate` (`GeminiLiveModels.Live4Translate`). Model IDs are sent as written, without a `models/` prefix. They follow the GA Gemini 3.8 path exactly and send the same start body as `models/gemini-3.8-live` apart from the model, including `advanced_features.enable_mllm`, the default URL and `Puck` voice, and the SDK default `parameters.audio_scenario`. `Fola` is an accepted voice.
+- **`gemini-4-live` thinking level** — `gemini-4-live` accepts `thinkingLevel` (`low`, `medium`, `high`), sent as `mllm.params.thinking_level` exactly as for `models/gemini-3.8-live-extended-thinking`. Without a level the field is omitted.
+- **Gemini preview routing** — Routing is chosen by model name only. Sessions using these models, including hand-written configs, use the preview endpoint with `agora-feature: gemini` for the full session lifecycle. Other Gemini Live models keep production routing.
+- `GEMINI_LIVE_MODEL_TABLE` maps each Gemini Live model to `{ preview, extendedThinking? }` and supports alias rows. It drives the Gemini 3.8 builder path, preview routing, and `GEMINI_PREVIEW_MLLM_MODELS`.
+- `translateTo` and `echoTargetLanguage` send `params.translate_to` and `params.echo_target_language` whenever set. `gemini-4-live-translate` uses them.
+
+### Changed
+
+- The earlier Gemini Live preview code-name model IDs are removed with no aliases. Use `gemini-4-live` or `gemini-4-live-translate`.
+- Preview routing now targets `https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent`. The legacy `https://partner.ai.agora.io/preview/api/conversational-ai-agent` preview environment is deprecated.
+
+### Fixed
+
+- **MLLM metrics over RTM** — Every MLLM session (Gemini Live GA and preview models, OpenAI Realtime, GPT Live, Azure OpenAI Realtime, Vertex AI, xAI Grok, Qwen Omni) now enables MLLM with `advanced_features.enable_mllm: true` and no longer sends `mllm.enable`. When `mllm.enable` was present in the start body, alone or together with `advanced_features.enable_mllm`, the backend never delivered RTM `message.metrics` (ttfb); audio and transcripts were unaffected, so the loss was silent. `enable_mllm` is merged with any caller `advanced_features` such as `enable_rtm` or `enable_tools`, and overrides a caller `enable_mllm: false` for MLLM sessions. A `mllm.enable` set by a custom vendor or hand-written config is dropped. Cascading ASR + LLM + TTS sessions never get `enable_mllm`. This is currently a known Conversational AI API bug, reported to the API team; the SDK may return to `mllm.enable` once it is fixed. Only Gemini Live was verified.
+
+## [v2.15.0] — 2026-11-19
+
+### Breaking Changes
+
+- **Hume TTS support removed** — Hume retired its legacy TTS API on 2026-11-13. As a result, Agents SDK removes support for Hume TTS in AgentKit. Applications using Hume TTS must migrate to another supported TTS provider.
+
+### Added
+
+- **ElevenLabs ASR** — Added the global `ElevenLabsSTT` provider with typed API keys and additional parameters for Engine v2.16.
+- **Fish Audio ASR** — Added the global `FishAudioSTT` provider with typed API keys and additional parameters.
+- **Qwen ASR** — Added the mainland China `QwenSTT` provider with typed options and regional scope checks. Generated ASR types and public exports support all three providers. Recognition language follows the agent's turn-detection configuration.
+
+### Fixed
+
+- **Multi-language turn detection** — `turnDetection.language` rejected multiple languages, although the API supports them. It now accepts one language or a non-empty list, such as `["en-US", "es-ES"]`. AgentKit sends a list to `asr.language` and `turn_detection.language` as a comma-separated string, without duplicates. When the list has more than one language and `config.end_of_speech.mode` is unset, AgentKit sends `end_of_speech.mode: "vad"`. New exported types: `TurnDetectionLanguages` and `SemanticEndOfSpeechLanguage`.
+- **Semantic end-of-speech languages** — Semantic end of speech supports one English or Chinese language only (`en-US`, `en-IN`, `zh-CN`, `zh-HK`, `zh-TW`). With a list or any other language, the service silently used VAD instead, so the setting had no effect. TypeScript now reports these configs as compile errors, and AgentKit throws at runtime. Use one English or Chinese language, or set `end_of_speech.mode: "vad"`.
+
+## [v2.14.0] — 2026-11-11
+
+### Added
+
+- **Soniox TTS** — Added the global `SonioxTTS` AgentKit provider with typed streaming speech options, speed validation, additional parameters, and skip patterns. Only `apiKey` is required; omitted options use provider defaults.
+- **MiniMax Duplex TTS** — Added the mainland China `MiniMaxDuplexTTS` provider with typed voice, audio, pronunciation, and voice modification settings. BYOK credentials, a model, and `voiceSetting.voice_id` are required; fractional voice multipliers and explicit `false` values are preserved.
+- **StepFun ASR** — Added the mainland China `StepFunSTT` provider with `apiKey` and additional parameters. Generated ASR/TTS types and public exports support all three new providers.
+
+### Changed
+
+- **Avatar sample-rate validation** — MiniMax Duplex sessions now validate the nested `audio_setting.sample_rate` against avatar requirements.
+
+## [v2.13.1] — 2026-11-06
+
+### Added
+
+- `generateClientToken`, exported from the package root, for front-end token routes. It grants RTC and RTM only, with no ConvoAI service, so client tokens cannot authenticate ConvoAI REST calls. `uid` accepts a numeric UID or a string user account.
+- `generateConvoAIToken` accepts a string user account as `uid` as well as a numeric UID.
+
 ## [v2.13.0] — 2026-10-29
 
 ### Added

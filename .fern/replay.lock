@@ -84,14 +84,38 @@ generations:
     cli_version: unknown
     generator_versions:
       fernapi/fern-typescript-node-sdk: 3.31.1
-current_generation: 3b5bbcaa3c38c8726212de28cfda5941ff46a6a9
+  - commit_sha: a2430dfbef2b7009b298c0d94edc41e2bb5c673d
+    tree_hash: 5b1c28e755be599c8ea4f3bad0e55a6a5a11d445
+    timestamp: 2026-10-29T07:59:21.017Z
+    cli_version: unknown
+    generator_versions:
+      fernapi/fern-typescript-node-sdk: 3.31.1
+  - commit_sha: 9fa79bab05f4d3d45caad0c835bfc13c16e86891
+    tree_hash: f981f82aae2e0e4dc07efe1bd3374a62102a726a
+    timestamp: 2026-11-15T12:45:31.106Z
+    cli_version: unknown
+    generator_versions:
+      fernapi/fern-typescript-node-sdk: 3.31.1
+  - commit_sha: 0beacd2f792de2dac037e691edeccc153c4ceced
+    tree_hash: 01cf3da5ebaae77974355d6df7f7c9d50cb9cf1a
+    timestamp: 2026-11-19T08:47:52.587Z
+    cli_version: unknown
+    generator_versions:
+      fernapi/fern-typescript-node-sdk: 3.31.1
+  - commit_sha: 61e78d3f1fade57f3ba09b5fac467b4470a5989e
+    tree_hash: f62198f7d9606cab84e89ea1b4e73d4a0fd8997f
+    timestamp: 2026-11-30T06:17:13.341Z
+    cli_version: unknown
+    generator_versions:
+      fernapi/fern-typescript-node-sdk: 3.31.1
+current_generation: 61e78d3f1fade57f3ba09b5fac467b4470a5989e
 patches:
   - id: patch-fee3d812
     content_hash: sha256:a682f317c80be32b9fa689ae5d3584b7c9b1b2ada52a1560dcf51b0f3f82fbb7
     original_commit: fee3d8126a03bf95cb09c6b33ab2c32911ce8cf2
     original_message: "fix: update Anam avatar configuration to require avatar_id instead of persona_id"
     original_author: seymourtang <tangxianmeng@live.com>
-    base_generation: 3b5bbcaa3c38c8726212de28cfda5941ff46a6a9
+    base_generation: 61e78d3f1fade57f3ba09b5fac467b4470a5989e
     files:
       - pnpm-workspace.yaml
     patch_content: |
@@ -118,7 +142,7 @@ patches:
     original_commit: 8078c202c81fd5caf258ed5af174dc15d255ccdc
     original_message: "feat: implement internal fixed base URL support in AgoraClient"
     original_author: seymourtang <tangxianmeng@live.com>
-    base_generation: 3b5bbcaa3c38c8726212de28cfda5941ff46a6a9
+    base_generation: 61e78d3f1fade57f3ba09b5fac467b4470a5989e
     files:
       - tests/unit/AgoraPoolClient.test.ts
     patch_content: |
@@ -342,7 +366,7 @@ patches:
     original_commit: bf6e10d79516d17968d12c7aef0da2e40602a51f
     original_message: "refactor: update AgoraClient to use configurable API base URL"
     original_author: seymourtang <tangxianmeng@live.com>
-    base_generation: 3b5bbcaa3c38c8726212de28cfda5941ff46a6a9
+    base_generation: 61e78d3f1fade57f3ba09b5fac467b4470a5989e
     files:
       - tests/unit/AgoraPoolClient.test.ts
     patch_content: |
@@ -562,17 +586,17 @@ patches:
         });
     user_owned: true
   - id: patch-d83a891b
-    content_hash: sha256:3d688dc59f724ae72a26c05afa2995dd6c1505611399f3d2cef59f8d31f7c1e5
+    content_hash: sha256:d75f213deb9e7a4b5305a7b7060c6238fc443b911c0639a186089800ee9eedfe
     original_commit: d83a891bf5068e57afc8b3bcfb7e1ed8d15e8d6f
     original_message: "fix(vendors): send Speechmatics STT key instead of api_key"
     original_author: digitallysavvy <hermes.frangoudis@gmail.com>
-    base_generation: 3b5bbcaa3c38c8726212de28cfda5941ff46a6a9
+    base_generation: 61e78d3f1fade57f3ba09b5fac467b4470a5989e
     files:
       - src/api/resources/agents/client/Client.ts
       - src/api/types/SpeechmaticsAsrParams.ts
     patch_content: |
       diff --git a/src/api/resources/agents/client/Client.ts b/src/api/resources/agents/client/Client.ts
-      index 32c8f89..bdc1773 100644
+      index b3a0350..599973a 100644
       --- a/src/api/resources/agents/client/Client.ts
       +++ b/src/api/resources/agents/client/Client.ts
       @@ -8,6 +8,29 @@ import * as environments from "../../../../environments.js";
@@ -605,7 +629,7 @@ patches:
        export declare namespace AgentsClient {
            export interface Options extends BaseClientOptions {}
        
-      @@ -86,6 +109,7 @@ export class AgentsClient {
+      @@ -122,6 +145,7 @@ export class AgentsClient {
                requestOptions?: AgentsClient.RequestOptions,
            ): Promise<core.WithRawResponse<Agora.StartAgentsResponse>> {
                const { appid, ..._body } = request;
@@ -613,7 +637,7 @@ patches:
                const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
                    this._options?.headers,
                    mergeOnlyDefinedHeaders({
-      @@ -106,7 +130,7 @@ export class AgentsClient {
+      @@ -142,7 +166,7 @@ export class AgentsClient {
                    contentType: "application/json",
                    queryParameters: requestOptions?.queryParams,
                    requestType: "json",
@@ -753,6 +777,42 @@ patches:
              *                         mode: "semantic"
              *                     }
              *                 }
+             *             }
+             *         }
+             *     })
+             *
+             * @example
+             *     await client.agents.start({
+             *         appid: "appid",
+             *         name: "speko_agent",
+             *         properties: {
+             *             channel: "channel_name",
+             *             token: "<RTC_TOKEN>",
+             *             agent_rtc_uid: "1001",
+             *             remote_rtc_uids: ["1002"],
+             *             asr: {
+             *                 vendor: "speko",
+             *                 params: {
+             *                     api_key: "<SPEKO_API_KEY>"
+             *                 },
+             *                 vendor: "speko"
+             *             },
+             *             tts: {
+             *                 vendor: "speko",
+             *                 params: {
+             *                     api_key: "<SPEKO_API_KEY>",
+             *                     sample_rate: 24000
+             *                 }
+             *             },
+             *             llm: {
+             *                 url: "https://router.speko.dev/v1/chat/completions",
+             *                 api_key: "<SPEKO_API_KEY>",
+             *                 params: {
+             *                     model: "auto",
+             *                     reasoning_effort: "none"
+             *                 },
+             *                 vendor: "custom",
+             *                 style: "openai"
              *             }
              *         }
              *     })
@@ -1577,7 +1637,7 @@ patches:
     original_commit: 1c1e48ba9d7d8d45ed083dc87de9fa8cf6dcea65
     original_message: "feat(asr): add GeminiTranscribe STT"
     original_author: digitallysavvy <hermes.frangoudis@gmail.com>
-    base_generation: 3b5bbcaa3c38c8726212de28cfda5941ff46a6a9
+    base_generation: 61e78d3f1fade57f3ba09b5fac467b4470a5989e
     files:
       - tests/tsconfig.json
       - tests/unit/AgoraPoolClient.test.ts
@@ -1915,19 +1975,19 @@ patches:
         }
     user_owned: true
   - id: patch-d7de22fa
-    content_hash: sha256:1a6c590c0b1515065b544ab6f245e374fde3c04e2d171fb8ca4eae98f365e2aa
+    content_hash: sha256:6ca63aa70f18edba19acbc7ce1d6a1a00a7e3a5f7e86ceea79c5f237e87e076e
     original_commit: d7de22fa6a20444593c9bc750df26332beed090d
     original_message: "fix: address v2.8.0 release review findings"
     original_author: digitallysavvy <hermes.frangoudis@gmail.com>
-    base_generation: 3b5bbcaa3c38c8726212de28cfda5941ff46a6a9
+    base_generation: 61e78d3f1fade57f3ba09b5fac467b4470a5989e
     files:
       - src/api/resources/agents/client/requests/StartAgentsRequest.ts
     patch_content: |+
       diff --git a/src/api/resources/agents/client/requests/StartAgentsRequest.ts b/src/api/resources/agents/client/requests/StartAgentsRequest.ts
-      index 0f1f382..6cb8f36 100644
+      index e9a36d0..3fcc74d 100644
       --- a/src/api/resources/agents/client/requests/StartAgentsRequest.ts
       +++ b/src/api/resources/agents/client/requests/StartAgentsRequest.ts
-      @@ -164,7 +164,7 @@ export namespace StartAgentsRequest {
+      @@ -200,7 +200,7 @@ export namespace StartAgentsRequest {
                    enable_rtm?: boolean;
                    /** Enable Selective Attention Locking (SAL). When enabled, configure the `sal` field to set up speaker recognition or locking modes. */
                    enable_sal?: boolean;
@@ -1986,6 +2046,42 @@ patches:
          *                         mode: "semantic"
          *                     }
          *                 }
+         *             }
+         *         }
+         *     }
+         *
+         * @example
+         *     {
+         *         appid: "appid",
+         *         name: "speko_agent",
+         *         properties: {
+         *             channel: "channel_name",
+         *             token: "<RTC_TOKEN>",
+         *             agent_rtc_uid: "1001",
+         *             remote_rtc_uids: ["1002"],
+         *             asr: {
+         *                 vendor: "speko",
+         *                 params: {
+         *                     api_key: "<SPEKO_API_KEY>"
+         *                 },
+         *                 vendor: "speko"
+         *             },
+         *             tts: {
+         *                 vendor: "speko",
+         *                 params: {
+         *                     api_key: "<SPEKO_API_KEY>",
+         *                     sample_rate: 24000
+         *                 }
+         *             },
+         *             llm: {
+         *                 url: "https://router.speko.dev/v1/chat/completions",
+         *                 api_key: "<SPEKO_API_KEY>",
+         *                 params: {
+         *                     model: "auto",
+         *                     reasoning_effort: "none"
+         *                 },
+         *                 vendor: "custom",
+         *                 style: "openai"
          *             }
          *         }
          *     }
@@ -2790,7 +2886,7 @@ patches:
     original_commit: b142ce7171699b149d70cf7730955b8a3d477639
     original_message: "chore: finalize v2.8.0 release packaging"
     original_author: digitallysavvy <hermes.frangoudis@gmail.com>
-    base_generation: 3b5bbcaa3c38c8726212de28cfda5941ff46a6a9
+    base_generation: 61e78d3f1fade57f3ba09b5fac467b4470a5989e
     files:
       - tsconfig.cjs.json
       - tsconfig.esm.json
@@ -2878,7 +2974,7 @@ patches:
     original_commit: 6a978eadc3b8ce1008a284274830ccf4de5e8704
     original_message: "fix: keep generated SDK checks green"
     original_author: seymourtang <tangxianmeng@live.com>
-    base_generation: 3b5bbcaa3c38c8726212de28cfda5941ff46a6a9
+    base_generation: 61e78d3f1fade57f3ba09b5fac467b4470a5989e
     files:
       - tsconfig.esm.json
     patch_content: |
@@ -2911,6 +3007,7 @@ patches:
             "include": ["src"],
             "exclude": ["src/**/__tests__/**"]
         }
+    user_owned: true
 dismissals:
   - patch_id: patch-49d85678
     original_commit: 49d8567869e02d0a32eefe43222ca9d2edbb627f
@@ -2933,7 +3030,15 @@ dismissals:
       - sha256:090d0188bfd564e49e7a89bbf53568e3dceec6826c8b33ff0ee7cdfa5ee2aa0e
     dismissed_at: 2026-09-24T03:44:15.407Z
     via: forget
+  - patch_id: patch-486047e8
+    original_commit: 486047e8eb7a5007c41bf7f8946660abc3401228
+    original_message: "chore: prepare v2.13.1 release"
+    content_hashes:
+      - sha256:0688fba8cc4122041b74a028cc0d73417e879d3a4ebe2930ce5479562070bbd2
+    dismissed_at: 2026-11-15T12:59:20.082Z
+    via: resolve
 forgotten_hashes:
   - sha256:e9af44e820182df6ca13e5a967b5f3f531727ea9e50081bc26d0aaa0149914a2
   - sha256:3496d94bb82b0ca0d69c32fa67dda76b476ffc8f653fa589c821a927321bd4f4
   - sha256:090d0188bfd564e49e7a89bbf53568e3dceec6826c8b33ff0ee7cdfa5ee2aa0e
+  - sha256:0688fba8cc4122041b74a028cc0d73417e879d3a4ebe2930ce5479562070bbd2

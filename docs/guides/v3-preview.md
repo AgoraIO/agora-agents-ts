@@ -38,6 +38,12 @@ Define function tools and MCP servers directly on the model. Remove the old adva
 
 Audit preset and pipeline IDs, speech controls, history and turn retrieval before switching.
 
+### Provider changes since v2.21
+
+Gradium supports ordered `speakers` in `pipeline.tts.params`. Choose either a single voice or a speaker list. Confirm access on the configured gateway before using multiple speakers. The SDK does not switch gateways automatically.
+
+Rime Prism speech-to-speech (`rime`), `parameters.mllm_direct_audio` and the v2 `agora-feature: avatar-actions` routing rule have no equivalent in the current Platform contract. Use v2.21 for those features until Platform support is confirmed. Rime TTS is a separate provider option.
+
 ## Move behavioral instructions to the agent
 
 Use `withInstructions(text)` for both saved and ephemeral agents. Each call returns a new agent and replaces its full prompt. Compose shared rules and model-specific guidance into one string before calling it.

@@ -451,6 +451,7 @@ export type {
     GeminiTTSOptions,
     GenericTTSOptions,
     GoogleTTSOptions,
+    GradiumSpeaker,
     GradiumTTSOptions,
     MicrosoftTTSOptions,
     MiniMaxTTSOptions,

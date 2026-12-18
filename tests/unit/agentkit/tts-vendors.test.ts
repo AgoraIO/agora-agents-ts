@@ -262,6 +262,77 @@ describe("TTS vendor helpers", () => {
         );
     });
 
+    test("serializes Gradium speakers in order", () => {
+        expect(
+            new GradiumTTS({
+                apiKey: "gradium-key",
+                speakers: [
+                    { name: "Nolan", voiceId: "voice-nolan" },
+                    { name: "Harper", voiceId: "voice-harper" },
+                ],
+            }).toConfig(),
+        ).toEqual({
+            vendor: "gradium",
+            params: {
+                api_key: "gradium-key",
+                speakers: [
+                    { name: "Nolan", voice_id: "voice-nolan" },
+                    { name: "Harper", voice_id: "voice-harper" },
+                ],
+            },
+        });
+    });
+
+    test("Gradium speakers win over additionalParams speakers", () => {
+        const config = new GradiumTTS({
+            apiKey: "gradium-key",
+            speakers: [{ name: "Harper", voiceId: "voice-harper" }],
+            additionalParams: { speakers: [{ name: "Other", voice_id: "other" }], output_format: "pcm" },
+        }).toConfig();
+        expect(config.params).toEqual({
+            output_format: "pcm",
+            api_key: "gradium-key",
+            speakers: [{ name: "Harper", voice_id: "voice-harper" }],
+        });
+        expect(
+            new GradiumTTS({
+                apiKey: "gradium-key",
+                additionalParams: { speakers: [{ name: "Raw", voice_id: "raw" }] },
+            }).toConfig().params,
+        ).toEqual({ api_key: "gradium-key", speakers: [{ name: "Raw", voice_id: "raw" }] });
+    });
+
+    test("rejects invalid Gradium speakers", () => {
+        const apiKey = "gradium-key";
+        const harper = { name: "Harper", voiceId: "voice-harper" };
+        expect(() => new GradiumTTS({ apiKey, speakers: [] })).toThrow("GradiumTTS speakers must be a non-empty list");
+        expect(() => new GradiumTTS({ apiKey, voiceId: "voice", speakers: [harper] })).toThrow(
+            "GradiumTTS accepts voiceId or speakers, not both",
+        );
+        expect(() => new GradiumTTS({ apiKey, speakers: [harper, { name: "  ", voiceId: "v" }] })).toThrow(
+            "GradiumTTS speakers[1] requires name",
+        );
+        expect(() => new GradiumTTS({ apiKey, speakers: [{ voiceId: "v" } as never] })).toThrow(
+            "GradiumTTS speakers[0] requires name",
+        );
+        expect(() => new GradiumTTS({ apiKey, speakers: [{ name: "Nolan", voiceId: "" }] })).toThrow(
+            "GradiumTTS speakers[0] requires voiceId",
+        );
+        expect(() => new GradiumTTS({ apiKey, speakers: [harper, { name: "Harper", voiceId: "other" }] })).toThrow(
+            'GradiumTTS speaker name "Harper" is duplicated',
+        );
+        expect(() => new GradiumTTS({ apiKey, speakers: [{ name: "{Harper}", voiceId: "v" }] })).toThrow(
+            'GradiumTTS speaker name "{Harper}" must not contain { or }',
+        );
+        expect(() => new GradiumTTS({ apiKey, speakers: [{ name: "Nol}an", voiceId: "v" }] })).toThrow(
+            "must not contain { or }",
+        );
+        // Names are case-sensitive.
+        expect(
+            () => new GradiumTTS({ apiKey, speakers: [harper, { name: "harper", voiceId: "voice-2" }] }),
+        ).not.toThrow();
+    });
+
     test("rejects invalid managed and BYOK TTS shapes at runtime", () => {
         expect(() => new GradiumTTS({ apiKey: "" })).toThrow("GradiumTTS requires apiKey");
         expect(() => new MistralTTS({ apiKey: "" })).toThrow("MistralTTS requires apiKey");

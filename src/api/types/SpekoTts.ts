@@ -3,10 +3,10 @@
 import type * as Agora from "../index.js";
 
 /**
- * Hume AI Text-to-Speech configuration (Beta).
+ * Speko Text-to-Speech configuration.
  */
-export interface HumeAiTts {
-    params: Agora.HumeAiTtsParams;
+export interface SpekoTts {
+    params: Agora.SpekoTtsParams;
     /** Controls whether the TTS module skips bracketed content when reading LLM response text. */
     skip_patterns?: number[];
 }

@@ -105,6 +105,7 @@ export type {
     GoogleTTSOptions,
     GoogleTts,
     GoogleTtsParams,
+    GradiumSpeaker,
     GradiumTTSOptions,
     GradiumTts,
     GradiumTtsParams,

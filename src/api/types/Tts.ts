@@ -8,10 +8,10 @@ export type Tts =
     | Agora.Tts.Microsoft
     | Agora.Tts.Elevenlabs
     | Agora.Tts.Minimax
+    | Agora.Tts.MinimaxDuplex
     | Agora.Tts.Murf
     | Agora.Tts.Cartesia
     | Agora.Tts.Openai
-    | Agora.Tts.Humeai
     | Agora.Tts.Rime
     | Agora.Tts.Fishaudio
     | Agora.Tts.Google
@@ -27,7 +27,9 @@ export type Tts =
     | Agora.Tts.Gradium
     | Agora.Tts.Mistral
     | Agora.Tts.Typecast
-    | Agora.Tts.Smallestai;
+    | Agora.Tts.Smallestai
+    | Agora.Tts.Soniox
+    | Agora.Tts.Speko;
 
 export namespace Tts {
     export interface Tencent extends Agora.TencentTts {
@@ -50,6 +52,10 @@ export namespace Tts {
         vendor: "minimax";
     }
 
+    export interface MinimaxDuplex extends Agora.MinimaxDuplexTts {
+        vendor: "minimax_duplex";
+    }
+
     export interface Murf extends Agora.MurfTts {
         vendor: "murf";
     }
@@ -60,10 +66,6 @@ export namespace Tts {
 
     export interface Openai extends Agora.OpenAiTts {
         vendor: "openai";
-    }
-
-    export interface Humeai extends Agora.HumeAiTts {
-        vendor: "humeai";
     }
 
     export interface Rime extends Agora.RimeTts {
@@ -128,5 +130,13 @@ export namespace Tts {
 
     export interface Smallestai extends Agora.SmallestAiTts {
         vendor: "smallestai";
+    }
+
+    export interface Soniox extends Agora.SonioxTts {
+        vendor: "soniox";
+    }
+
+    export interface Speko extends Agora.SpekoTts {
+        vendor: "speko";
     }
 }
