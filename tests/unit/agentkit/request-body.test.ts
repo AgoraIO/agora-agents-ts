@@ -1665,8 +1665,8 @@ describe("MLLM vendor coverage", () => {
                 turnDetection: { mode: "server_vad" },
             }).areaScope,
         ).toBe("global");
-        expect(() => new AzureOpenAIRealtime({ apiKey: "key", url: "wss://example.com" } as never)).toThrow(
-            "AzureOpenAIRealtime requires turnDetection",
+        expect(new AzureOpenAIRealtime({ apiKey: "key", url: "wss://example.com" }).toConfig()).not.toHaveProperty(
+            "turn_detection",
         );
     });
 
@@ -1892,10 +1892,8 @@ test("GPT Live keeps MCP on mllm and main parameters outside vendor params", () 
     const properties = new Agent({ client: TEST_AGENT_CLIENT })
         .withInstructions("Be brief")
         .withMllm(new OpenAIGPTLive({ apiKey: "test", toolEnabled: true, mcpServers: servers }))
-        .withTools()
         .toProperties({ ...SESSION_OPTS });
     expect(properties.llm).toBeUndefined();
-    expect(properties.advanced_features?.enable_tools).toBe(true);
     expect(properties.mllm).toMatchObject({ enable: true, mcp_servers: servers });
     expect(properties.mllm?.params).not.toHaveProperty("mcp_servers");
     expect(properties.mllm?.params).not.toHaveProperty("silence_config");

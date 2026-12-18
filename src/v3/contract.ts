@@ -2610,6 +2610,9 @@ export const contract: Record<string, any> = {
                         $ref: "#/components/schemas/CascadedPipelineInput",
                     },
                     {
+                        $ref: "#/components/schemas/RealtimePipeline",
+                    },
+                    {
                         type: "null",
                     },
                 ],
@@ -2877,8 +2880,7 @@ export const contract: Record<string, any> = {
         properties: {
             mode: {
                 type: "string",
-                const: "cascaded",
-                title: "Mode",
+                enum: ["cascaded", "realtime"],
             },
             avatar: {
                 anyOf: [
@@ -2939,6 +2941,9 @@ export const contract: Record<string, any> = {
                         type: "null",
                     },
                 ],
+            },
+            mllm: {
+                $ref: "#/components/schemas/Mllm",
             },
         },
         additionalProperties: false,
@@ -3917,6 +3922,21 @@ export const contract: Record<string, any> = {
             llm: {
                 $ref: "#/components/schemas/SessionModulePatch",
                 title: "Llm",
+            },
+            mllm: {
+                type: "object",
+                additionalProperties: false,
+                properties: {
+                    params: {
+                        $ref: "#/components/schemas/MllmParams",
+                    },
+                    messages: {
+                        type: "array",
+                        items: {
+                            $ref: "#/components/schemas/Message",
+                        },
+                    },
+                },
             },
         },
         additionalProperties: false,
@@ -5246,6 +5266,9 @@ export const contract: Record<string, any> = {
                         $ref: "#/components/schemas/AgentRequest_CascadedPipelineInput",
                     },
                     {
+                        $ref: "#/components/schemas/AgentRequest_RealtimePipeline",
+                    },
+                    {
                         type: "null",
                     },
                 ],
@@ -6052,17 +6075,8 @@ export const contract: Record<string, any> = {
         additionalProperties: false,
         properties: {
             mode: {
-                anyOf: [
-                    {
-                        const: "cascaded",
-                        type: "string",
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
-                default: null,
-                title: "Mode",
+                type: "string",
+                enum: ["cascaded", "realtime"],
             },
             avatar: {
                 anyOf: [
@@ -6129,6 +6143,10 @@ export const contract: Record<string, any> = {
                     },
                 ],
                 default: null,
+            },
+            mllm: {
+                type: "object",
+                additionalProperties: true,
             },
         },
         title: "CascadedPipelinePatch",
@@ -8940,5 +8958,332 @@ export const contract: Record<string, any> = {
         type: "object",
         required: ["status", "skip_reason", "complete_ts", "result", "error"],
         title: "SessionAnalysis",
+    },
+    RealtimeTurnDetection: {
+        oneOf: [
+            {
+                $ref: "#/components/schemas/RealtimeServerVad",
+            },
+            {
+                $ref: "#/components/schemas/RealtimeSemanticVad",
+            },
+            {
+                $ref: "#/components/schemas/RealtimeAgoraVad",
+            },
+        ],
+    },
+    RealtimeServerVad: {
+        type: "object",
+        required: ["type"],
+        properties: {
+            type: {
+                type: "string",
+                const: "server_vad",
+            },
+            threshold: {
+                type: "number",
+                minimum: 0,
+                maximum: 1,
+            },
+            prefix_padding_ms: {
+                type: "integer",
+                minimum: 0,
+            },
+            silence_duration_ms: {
+                type: "integer",
+                minimum: 0,
+            },
+            idle_timeout_ms: {
+                type: "integer",
+                minimum: 0,
+            },
+            start_of_speech_sensitivity: {
+                type: "string",
+                enum: ["START_SENSITIVITY_HIGH", "START_SENSITIVITY_LOW"],
+            },
+            end_of_speech_sensitivity: {
+                type: "string",
+                enum: ["END_SENSITIVITY_HIGH", "END_SENSITIVITY_LOW"],
+            },
+        },
+    },
+    RealtimeSemanticVad: {
+        type: "object",
+        required: ["type"],
+        properties: {
+            type: {
+                type: "string",
+                const: "semantic_vad",
+            },
+            eagerness: {
+                type: "string",
+                enum: ["auto", "low", "medium", "high"],
+            },
+        },
+    },
+    RealtimeAgoraVad: {
+        type: "object",
+        required: ["type"],
+        properties: {
+            type: {
+                type: "string",
+                const: "agora_vad",
+            },
+            threshold: {
+                type: "number",
+                minimum: 0,
+                maximum: 1,
+            },
+            interrupt_duration_ms: {
+                type: "integer",
+                minimum: 0,
+            },
+            prefix_padding_ms: {
+                type: "integer",
+                minimum: 0,
+            },
+            silence_duration_ms: {
+                type: "integer",
+                minimum: 0,
+            },
+        },
+    },
+    MllmParams: {
+        type: "object",
+        additionalProperties: true,
+        properties: {
+            voice: {
+                type: "string",
+            },
+            language: {
+                type: "string",
+            },
+            input_audio_transcription: {
+                type: "object",
+                properties: {
+                    model: {
+                        type: "string",
+                    },
+                    language: {
+                        type: "string",
+                    },
+                    prompt: {
+                        type: "string",
+                    },
+                },
+            },
+            transcribe_user: {
+                type: "boolean",
+            },
+            transcribe_agent: {
+                type: "boolean",
+            },
+            transcription_mode: {
+                type: "string",
+            },
+            thinking_level: {
+                type: "string",
+            },
+            media_resolution: {
+                type: "string",
+            },
+            affective_dialog: {
+                type: "boolean",
+            },
+            proactive_audio: {
+                type: "boolean",
+            },
+            temperature: {
+                type: "number",
+            },
+            speed: {
+                type: "number",
+            },
+            max_tokens: {
+                type: "integer",
+                minimum: 1,
+            },
+            max_output_tokens: {
+                oneOf: [
+                    {
+                        type: "integer",
+                        minimum: 1,
+                    },
+                    {
+                        type: "string",
+                        const: "inf",
+                    },
+                ],
+            },
+            sample_rate: {
+                type: "integer",
+                minimum: 1,
+            },
+            project_id: {
+                type: "string",
+            },
+            location: {
+                type: "string",
+            },
+            translate_to: {
+                type: "string",
+            },
+            echo_target_language: {
+                type: "boolean",
+            },
+        },
+    },
+    Mllm: {
+        type: "object",
+        required: ["vendor", "credential"],
+        properties: {
+            vendor: {
+                type: "string",
+                enum: ["openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai"],
+            },
+            model: {
+                type: "string",
+            },
+            credential: {
+                $ref: "#/components/schemas/PublicByokCredential",
+            },
+            url: {
+                type: "string",
+            },
+            params: {
+                $ref: "#/components/schemas/MllmParams",
+            },
+            turn_detection: {
+                $ref: "#/components/schemas/RealtimeTurnDetection",
+            },
+            input_modalities: {
+                type: "array",
+                items: {
+                    type: "string",
+                    enum: ["text", "audio"],
+                },
+            },
+            output_modalities: {
+                type: "array",
+                items: {
+                    type: "string",
+                    enum: ["text", "audio"],
+                },
+            },
+            tools: {
+                type: "array",
+                maxItems: 32,
+                items: {
+                    $ref: "#/components/schemas/FunctionTool",
+                },
+            },
+            mcp_servers: {
+                type: "array",
+                items: {
+                    $ref: "#/components/schemas/McpServer",
+                },
+            },
+        },
+    },
+    RealtimePipeline: {
+        type: "object",
+        required: ["mode", "mllm"],
+        properties: {
+            mode: {
+                type: "string",
+                const: "realtime",
+            },
+            mllm: {
+                $ref: "#/components/schemas/Mllm",
+            },
+            avatar: {
+                anyOf: [
+                    {
+                        $ref: "#/components/schemas/AvatarInput",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+            },
+        },
+        additionalProperties: false,
+    },
+    AgentRequest_Mllm: {
+        type: "object",
+        required: ["vendor", "credential"],
+        properties: {
+            vendor: {
+                type: "string",
+                enum: ["openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai"],
+            },
+            model: {
+                type: "string",
+            },
+            credential: {
+                $ref: "#/components/schemas/AgentRequest_PublicByokCredential",
+            },
+            url: {
+                type: "string",
+            },
+            params: {
+                $ref: "#/components/schemas/MllmParams",
+            },
+            turn_detection: {
+                $ref: "#/components/schemas/RealtimeTurnDetection",
+            },
+            input_modalities: {
+                type: "array",
+                items: {
+                    type: "string",
+                    enum: ["text", "audio"],
+                },
+            },
+            output_modalities: {
+                type: "array",
+                items: {
+                    type: "string",
+                    enum: ["text", "audio"],
+                },
+            },
+            tools: {
+                type: "array",
+                maxItems: 32,
+                items: {
+                    $ref: "#/components/schemas/FunctionTool",
+                },
+            },
+            mcp_servers: {
+                type: "array",
+                items: {
+                    $ref: "#/components/schemas/McpServer",
+                },
+            },
+        },
+    },
+    AgentRequest_RealtimePipeline: {
+        type: "object",
+        required: ["mode", "mllm"],
+        properties: {
+            mode: {
+                type: "string",
+                const: "realtime",
+            },
+            mllm: {
+                $ref: "#/components/schemas/AgentRequest_Mllm",
+            },
+            avatar: {
+                anyOf: [
+                    {
+                        $ref: "#/components/schemas/AgentRequest_AvatarInput",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                default: null,
+            },
+        },
+        additionalProperties: false,
     },
 };

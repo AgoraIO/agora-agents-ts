@@ -234,7 +234,7 @@ export type PublicAgentInput = {
     messages?: Array<Message> | null;
     greeting?: TextGreeting | null;
     variables?: { [key: string]: VariableDefinition } | null;
-    pipeline?: CascadedPipelineInput | null;
+    pipeline?: CascadedPipelineInput | RealtimePipeline | null;
     filler_words?: FillerWords | null;
 };
 export type PublicByokCredential = { mode: "byok"; fields?: { [key: string]: string } };
@@ -261,13 +261,14 @@ export type ResolvedAvatar = {
     params?: { [key: string]: JsonValue } | null;
 };
 export type ResolvedCascadedPipeline = {
-    mode: "cascaded";
+    mode: "cascaded" | "realtime";
     avatar?: ResolvedAvatar | null;
     turn_detection?: TurnDetection | null;
     asr?: ResolvedAsr | null;
     tts?: ResolvedTts | null;
     llm?: ResolvedLlm | null;
     silence_config?: SilenceConfig | null;
+    mllm?: Mllm;
 };
 export type ResolvedCredential = { mode: "managed" | "byok" };
 export type ResolvedLlm = {
@@ -356,7 +357,10 @@ export type SessionData = { count: number; list: Array<SessionSummary> };
 export type SessionList = { data: SessionData; has_more: boolean; next_cursor: string | null };
 export type SessionModulePatch = { params?: { [key: string]: JsonValue } };
 export type SessionPatch = { transport?: SessionTransportPatch; agent?: SessionAgentPatch };
-export type SessionPipelinePatch = { llm?: SessionModulePatch };
+export type SessionPipelinePatch = {
+    llm?: SessionModulePatch;
+    mllm?: { params?: MllmParams; messages?: Array<Message> };
+};
 export type SessionResponse = {
     agent_session_id?: string;
     agent_name?: string;
@@ -455,7 +459,7 @@ export type AgentRequest_AgentCreateInput = {
     messages?: Array<AgentRequest_Message> | null;
     greeting?: AgentRequest_TextGreeting | null;
     variables?: { [key: string]: AgentRequest_VariableDefinition } | null;
-    pipeline?: AgentRequest_CascadedPipelineInput | null;
+    pipeline?: AgentRequest_CascadedPipelineInput | AgentRequest_RealtimePipeline | null;
     filler_words?: AgentRequest_FillerWords | null;
 };
 export type AgentRequest_AgentPatch = {
@@ -506,13 +510,14 @@ export type AgentRequest_CascadedPipelineInput = {
     silence_config?: AgentRequest_SilenceConfig | null;
 };
 export type AgentRequest_CascadedPipelinePatch = {
-    mode?: "cascaded" | null;
+    mode?: "cascaded" | "realtime";
     avatar?: AgentRequest_AvatarPatch | null;
     turn_detection?: AgentRequest_CascadedTurnDetectionPatch | null;
     asr?: AgentRequest_AsrPatch | null;
     tts?: AgentRequest_TtsPatch | null;
     llm?: AgentRequest_LlmPatch | null;
     silence_config?: AgentRequest_SilenceConfigPatch | null;
+    mllm?: { [key: string]: unknown };
 };
 export type AgentRequest_CascadedTurnDetectionPatch = {
     speech_threshold?: number | number | null;
@@ -729,6 +734,76 @@ export type SessionAnalysis = {
     complete_ts: number | null;
     result: { [key: string]: string | number | number | boolean | null } | null;
     error: string | null;
+};
+export type RealtimeTurnDetection = RealtimeServerVad | RealtimeSemanticVad | RealtimeAgoraVad;
+export type RealtimeServerVad = {
+    type: "server_vad";
+    threshold?: number;
+    prefix_padding_ms?: number;
+    silence_duration_ms?: number;
+    idle_timeout_ms?: number;
+    start_of_speech_sensitivity?: "START_SENSITIVITY_HIGH" | "START_SENSITIVITY_LOW";
+    end_of_speech_sensitivity?: "END_SENSITIVITY_HIGH" | "END_SENSITIVITY_LOW";
+};
+export type RealtimeSemanticVad = { type: "semantic_vad"; eagerness?: "auto" | "low" | "medium" | "high" };
+export type RealtimeAgoraVad = {
+    type: "agora_vad";
+    threshold?: number;
+    interrupt_duration_ms?: number;
+    prefix_padding_ms?: number;
+    silence_duration_ms?: number;
+};
+export type MllmParams = {
+    voice?: string;
+    language?: string;
+    input_audio_transcription?: { model?: string; language?: string; prompt?: string };
+    transcribe_user?: boolean;
+    transcribe_agent?: boolean;
+    transcription_mode?: string;
+    thinking_level?: string;
+    media_resolution?: string;
+    affective_dialog?: boolean;
+    proactive_audio?: boolean;
+    temperature?: number;
+    speed?: number;
+    max_tokens?: number;
+    max_output_tokens?: number | "inf";
+    sample_rate?: number;
+    project_id?: string;
+    location?: string;
+    translate_to?: string;
+    echo_target_language?: boolean;
+    [key: string]: unknown;
+};
+export type Mllm = {
+    vendor: "openai" | "azure" | "gemini" | "vertexai" | "openai_gpt_live" | "xai";
+    model?: string;
+    credential: PublicByokCredential;
+    url?: string;
+    params?: MllmParams;
+    turn_detection?: RealtimeTurnDetection;
+    input_modalities?: Array<"text" | "audio">;
+    output_modalities?: Array<"text" | "audio">;
+    tools?: Array<FunctionTool>;
+    mcp_servers?: Array<McpServer>;
+};
+export type RealtimePipeline = { mode: "realtime"; mllm: Mllm; avatar?: AvatarInput | null };
+export type AgentRequest_Mllm = {
+    vendor: "openai" | "azure" | "gemini" | "vertexai" | "openai_gpt_live" | "xai";
+    model?: string;
+    credential: AgentRequest_PublicByokCredential;
+    url?: string;
+    params?: MllmParams;
+    turn_detection?: RealtimeTurnDetection;
+    input_modalities?: Array<"text" | "audio">;
+    output_modalities?: Array<"text" | "audio">;
+    tools?: Array<FunctionTool>;
+    mcp_servers?: Array<McpServer>;
+};
+export type AgentRequest_RealtimePipeline = {
+    mode: "realtime";
+    mllm: AgentRequest_Mllm;
+    avatar?: AgentRequest_AvatarInput | null;
 };
 
 export type {

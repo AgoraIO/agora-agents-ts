@@ -6,6 +6,8 @@ description: Use global or Chinese mainland MLLM providers for end-to-end audio 
 
 # MLLM Flow (Multimodal)
 
+For v3, use OpenAI Realtime, Azure OpenAI, Gemini Live, Vertex AI, OpenAI GPT Live or xAI. Qwen Omni is outside this platform contract. Gemini 4 Live and Gemini Live Translate require RTC and preview access.
+
 In MLLM mode, a single multimodal model handles audio input and output end-to-end — no separate STT or TTS step. AgentKit supports global OpenAI Realtime, Azure OpenAI Realtime, Gemini Live, Vertex AI, and xAI Grok providers, plus Qwen Omni for Chinese mainland deployments.
 
 ## When to use MLLM
@@ -20,7 +22,7 @@ Call `agent.withMllm(vendor)` — that's it. MLLM mode is enabled automatically 
 
 `AzureOpenAIRealtime` is a global MLLM (`GlobalMllmVendor`). `QwenOmni` is a Chinese mainland MLLM (`CNMllmVendor`). As with the other explicit vendor helpers, `client.area` controls Agora REST routing but does not prevent you from selecting a provider explicitly.
 
-All MLLM helpers accept inline REST `tools` and `mcpServers`: OpenAI Realtime, Azure OpenAI Realtime, Gemini Live, Vertex AI, xAI Grok, GPT Live, and CN Qwen Omni. Call `.withTools()` on the agent whenever either option is configured.
+All MLLM helpers accept inline REST `tools` and `mcpServers`: OpenAI Realtime, Azure OpenAI Realtime, Gemini Live, Vertex AI, xAI Grok, GPT Live, and CN Qwen Omni.
 
 ## Limitations
 
@@ -216,8 +218,7 @@ const agent = new Agent({ client })
     model: 'gpt-4o-realtime-preview',
     tools: [lookupOrder],
     mcpServers: [supportMcp],
-  }))
-  .withTools();
+  }));
 ```
 
 The same `tools` and `mcpServers` options can be passed unchanged to `QwenOmni` for an Alibaba Cloud CN MLLM session. For the cascading Alibaba Cloud flow, `AliyunLLM` accepts the same options and emits them under top-level `llm`. Template placeholders are evaluated by the service. Inline tool headers allow `{{template_variables.<name>}}` and `{{tool_call_id}}`, but not `{{args.*}}`.
@@ -264,5 +265,3 @@ You do not need to call `withLlm()`, `withTts()`, or `withStt()` — doing so ha
 
 - [Cascading Flow](./cascading-flow.md) — if you need separate STT, LLM, and TTS vendors
 - [Vendors](../concepts/vendors.md) — full MLLM vendor options
-
-MLLM builders remain available pending confirmation of runtime support in the Platform API.

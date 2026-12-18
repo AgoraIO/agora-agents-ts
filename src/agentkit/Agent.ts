@@ -31,7 +31,6 @@ import type {
 } from "./region-vendors.js";
 import { generateConvoAIToken } from "./token.js";
 import type {
-    AdvancedFeatures,
     AvatarConfig,
     CallOptions,
     FillerWordsConfig,
@@ -133,7 +132,7 @@ export interface AgentOptions<TArea extends AgoraArea = AgoraArea> {
     /**
      * Published AI Studio pipeline ID to use as this agent's base configuration.
      * Explicit Agent config such as .withLlm(), .withTts(), .withStt(),
-     * advancedFeatures, and other builder options may send fields in
+     * and other builder options may send fields in
      * `properties` that override the saved pipeline settings.
      */
     pipelineId?: string;
@@ -149,8 +148,6 @@ export interface AgentOptions<TArea extends AgoraArea = AgoraArea> {
     sal?: SalConfig;
     /** Avatar configuration */
     avatar?: AvatarConfig;
-    /** Advanced features */
-    advancedFeatures?: AdvancedFeatures;
     /**
      * Greeting message.
      */
@@ -194,7 +191,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     private _turnDetection?: TurnDetectionConfig;
     private _sal?: SalConfig;
     private _avatar?: AvatarConfig;
-    private _advancedFeatures?: AdvancedFeatures;
     private _instructions?: string;
     private _messages?: AgentOptions["messages"];
     private _greeting?: string;
@@ -219,9 +215,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         }
         if (options.avatar) {
             this._avatar = options.avatar;
-        }
-        if (options.advancedFeatures) {
-            this._advancedFeatures = options.advancedFeatures;
         }
         if ("parameters" in options) {
             throw new TypeError(
@@ -295,35 +288,19 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     /**
      * Returns a new Agent with the specified MLLM vendor.
      *
-     * MLLM vendors handle real-time audio end-to-end, bypassing the standard
-     * ASR → LLM → TTS pipeline. Calling this method automatically sets
-     * `mllm.enable: true`, so `withLlm()`, `withTts()`, and `withStt()`
-     * are not needed.
-     *
-     * Note: avatars are not supported with MLLM. The avatar publisher requires
-     * the cascading ASR + LLM + TTS pipeline. Combining `withMllm()` and
-     * `withAvatar()` throws at `toProperties()` / `session.start()`.
-     *
+     * This selects a realtime pipeline. Omit the separate ASR, LLM and TTS stages.
      * @param vendor - MLLM vendor instance (e.g., new VertexAI({ model: '...', projectId: '...', ... }))
      */
     withMllm(vendor: GlobalMllmVendor | CNMllmVendor): Agent<TTSSampleRate, TArea> {
         const newAgent = this._clone();
         newAgent._mllm = { ...vendor.toConfig(), enable: true };
-        if (newAgent._advancedFeatures?.enable_mllm !== undefined) {
-            const advancedFeatures = { ...newAgent._advancedFeatures };
-            delete advancedFeatures.enable_mllm;
-            newAgent._advancedFeatures = Object.keys(advancedFeatures).length > 0 ? advancedFeatures : undefined;
-        }
         return newAgent;
     }
 
     /**
      * Returns a new Agent with the specified Avatar vendor.
      *
-     * ⚠️ IMPORTANT: avatars are only supported with the cascading
-     * ASR + LLM + TTS pipeline. They are not supported with MLLM
-     * (`withMllm()`); combining the two throws at `toProperties()` /
-     * `session.start()`.
+     * Check avatar availability for the selected realtime provider.
      *
      * Different avatar vendors require specific TTS sample rates:
      * - HeyGen / LiveAvatar: Requires 24,000 Hz (24kHz)
@@ -426,26 +403,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Returns a new Agent with the specified advanced features configuration.
-     *
-     * Use this to enable features like RTM and others.
-     */
-    withAdvancedFeatures(features: AdvancedFeatures): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._advancedFeatures = features;
-        return newAgent;
-    }
-
-    /**
-     * Returns a new Agent with MCP and inline REST tool invocation enabled or disabled.
-     */
-    withTools(enabled = true): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._advancedFeatures = { ...newAgent._advancedFeatures, enable_tools: enabled };
-        return newAgent;
-    }
-
-    /**
      * Returns a new Agent with the specified filler words configuration.
      *
      * Filler words are played while the agent waits for the LLM to respond.
@@ -534,13 +491,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Get the advanced features configuration.
-     */
-    get advancedFeatures(): AdvancedFeatures | undefined {
-        return this._advancedFeatures;
-    }
-
-    /**
      * Get the filler words configuration.
      */
     get fillerWords(): FillerWordsConfig | undefined {
@@ -569,7 +519,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             silence: this._silence && { ...this._silence },
             sal: this._sal,
             avatar: this._avatar,
-            advancedFeatures: this._advancedFeatures,
             greeting: this._greeting,
             fillerWords: this._fillerWords,
             greetingOptions: this._greetingOptions,
@@ -735,7 +684,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             mllm: toGeneratedMllm(this._mllm),
             sal: this._sal,
             avatar: this._avatar,
-            advanced_features: this._advancedFeatures,
         };
 
         if (isMllmMode) {
@@ -830,7 +778,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         newAgent._turnDetection = this._turnDetection;
         newAgent._sal = this._sal;
         newAgent._avatar = this._avatar;
-        newAgent._advancedFeatures = this._advancedFeatures;
         newAgent._instructions = this._instructions;
         newAgent._messages = this._messages;
         newAgent._greeting = this._greeting;

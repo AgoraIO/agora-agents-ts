@@ -43,7 +43,6 @@ const agent = new Agent({ client }).withGreeting('Hello! How can I help?').withI
 | `turnDetection` | `TurnDetectionConfig` | Interaction language and voice activity detection settings |
 | `sal` | `SalConfig` | Selective Attention Locking configuration |
 | `avatar` | `AvatarConfig` | Avatar configuration (prefer `withAvatar()` for type safety) |
-| `advancedFeatures` | `AdvancedFeatures` | Enable MLLM mode, AI-VAD, etc. |
 | `fillerWords` | `FillerWordsConfig` | Filler words while waiting for LLM |
 
 ## Builder methods
@@ -61,8 +60,6 @@ Each method returns a new `Agent` instance with the updated configuration. Vendo
 | `withInstructions` | `withInstructions(text: string): Agent<TTSSampleRate, TArea>` | Set the agent’s behavioral instructions. |
 | `withGreeting` | `withGreeting(text: string): Agent<TTSSampleRate, TArea>` | Text spoken when a participant joins. |
 | `withSal` | `withSal(config: SalConfig): Agent<TTSSampleRate, TArea>` | Set SAL configuration |
-| `withAdvancedFeatures` | `withAdvancedFeatures(features: AdvancedFeatures): Agent<TTSSampleRate, TArea>` | Set advanced features |
-| `withTools` | `withTools(enabled?: boolean): Agent<TTSSampleRate, TArea>` | Enable or disable MCP tool invocation |
 | `withFillerWords` | `withFillerWords(fillerWords: FillerWordsConfig): Agent<TTSSampleRate, TArea>` | Set filler words configuration |
 
 ## Creating a session

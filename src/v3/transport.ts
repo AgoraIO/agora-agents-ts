@@ -104,14 +104,74 @@ export class V3Transport {
             const pstnError =
                 "PSTN operations require Basic authentication. Keep appId and configure customerId and customerSecret from Agora Console RESTful API keys. An App Certificate or token alone cannot be used.";
             if (pstn && !this.basicAuth) throw new V3ConfigurationError(pstnError);
-            // Reject removed preview pipelines even for JavaScript/untyped callers.
-            for (const pipeline of [
-                bodySnapshot?.pipeline,
-                bodySnapshot?.agent?.pipeline,
-                bodySnapshot?.agent?.overrides?.pipeline,
-            ]) {
-                if (pipeline && typeof pipeline === "object" && (pipeline.mode === "realtime" || "mllm" in pipeline))
-                    throw new V3ValidationError("MLLM is not supported by the preview API");
+            const runtime = bodySnapshot?.agent?.overrides?.pipeline;
+            if (
+                Object.keys(runtime?.mllm?.params ?? {}).some((key) =>
+                    [
+                        "model",
+                        "api_key",
+                        "credential",
+                        "adc_credentials_string",
+                        "location",
+                        "project_id",
+                        "translate_to",
+                        "echo_target_language",
+                        "url",
+                        "base_url",
+                        "api_base_url",
+                        "endpoint",
+                    ].includes(key.toLowerCase()),
+                )
+            )
+                throw new V3ValidationError("Immutable realtime parameter");
+            if (runtime?.llm && runtime?.mllm) throw new V3ValidationError("Choose either llm or mllm");
+            for (const pipeline of [bodySnapshot?.pipeline, bodySnapshot?.agent?.pipeline]) {
+                if (method !== "POST" || (!pipeline?.mllm && pipeline?.mode !== "realtime")) continue;
+                const stage = pipeline.mllm;
+                if (
+                    pipeline.mode !== "realtime" ||
+                    !["openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai"].includes(stage?.vendor) ||
+                    stage?.credential?.mode !== "byok" ||
+                    ["asr", "tts", "llm", "turn_detection", "silence_config"].some((key) => key in pipeline)
+                )
+                    throw new V3ValidationError("Invalid realtime pipeline");
+                const keys = Object.keys(stage.credential.fields ?? {});
+                if (
+                    keys.length !== 1 ||
+                    !(keys[0] === "api_key" || (stage.vendor === "vertexai" && keys[0] === "adc_credentials_string"))
+                )
+                    throw new V3ValidationError("Expected one MLLM provider credential");
+                if (stage.vendor === "azure" && !stage.url)
+                    throw new V3ValidationError("Azure requires a realtime endpoint");
+                if (stage.url) {
+                    let endpoint: URL;
+                    try {
+                        endpoint = new URL(stage.url);
+                    } catch {
+                        throw new V3ValidationError("Invalid realtime endpoint");
+                    }
+                    if (
+                        ["gemini", "vertexai"].includes(stage.vendor) ||
+                        endpoint.protocol !== "wss:" ||
+                        endpoint.port ||
+                        endpoint.username ||
+                        endpoint.password
+                    )
+                        throw new V3ValidationError("Invalid realtime endpoint");
+                }
+                if (typeof stage.credential.fields[keys[0]] !== "string" || !stage.credential.fields[keys[0]])
+                    throw new V3ValidationError("Empty MLLM credential");
+            }
+            if (path === "/agents" || path.startsWith("/agents/")) {
+                const fields = bodySnapshot?.pipeline?.mllm?.credential?.fields ?? {};
+                for (const value of Object.values(fields)) {
+                    if (
+                        value !== null &&
+                        (typeof value !== "string" ||
+                            !/^\$secrets\.[A-Za-z0-9_]{1,64}\.[A-Za-z0-9_]{1,64}$/.test(value))
+                    )
+                        throw new V3ValidationError("Saved MLLM credentials require a secret reference");
+                }
             }
             const querySnapshot = JSON.parse(JSON.stringify({ ...query, ...capturedOptions.queryParams }));
             requestOptions = capturedOptions;
@@ -166,8 +226,12 @@ export class V3Transport {
                 }
             };
             const timeoutMs = (requestOptions.timeoutInSeconds ?? this.options.timeoutInSeconds ?? 60) * 1000;
+            const base = this.baseUrl().replace(/\/+$/, "");
+            const prefix = ["agents.api.agora.io", "jp.agents.api.agora.io"].includes(new URL(base).hostname)
+                ? ""
+                : "/conversational-ai";
             const response = await fetcher<T>({
-                url: `${this.baseUrl().replace(/\/+$/, "")}/conversational-ai/v1/projects/${segment(appid)}${path}`,
+                url: `${base}${prefix}/v1/projects/${segment(appid)}${path}`,
                 method,
                 contentType: "application/json",
                 requestType: "json",

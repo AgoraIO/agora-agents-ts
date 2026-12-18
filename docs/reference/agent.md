@@ -43,7 +43,6 @@ new Agent<TTSSampleRate extends number = number, TArea extends AgoraArea = Agora
 | `turnDetection` | `TurnDetectionConfig` | `undefined` | Interaction language and voice activity detection settings |
 | `sal` | `SalConfig` | `undefined` | Selective Attention Locking configuration |
 | `avatar` | `AvatarConfig` | `undefined` | Avatar configuration |
-| `advancedFeatures` | `AdvancedFeatures` | `undefined` | Enable MLLM mode, AI-VAD, etc. |
 | `fillerWords` | `FillerWordsConfig` | `undefined` | Filler words while waiting for LLM |
 
 
@@ -104,14 +103,6 @@ Sets the agent greeting. Choose `each_join` (default) or `first_join` and an opt
 
 Set SAL (Selective Attention Locking) configuration.
 
-### `withAdvancedFeatures(features: AdvancedFeatures): Agent<TTSSampleRate, TArea>`
-
-Set advanced features (e.g. `enable_rtm`).
-
-### `withTools(enabled = true): Agent<TTSSampleRate, TArea>`
-
-Enable or disable MCP and inline REST tool invocation by setting `advanced_features.enable_tools`.
-
 ### `withFillerWords(fillerWords: FillerWordsConfig): Agent<TTSSampleRate, TArea>`
 
 Configure [filler words](../guides/agent-builder-features.md#filler-words) to play while waiting for the LLM. A supplied trigger defaults to `fixed_time`. Generated content uses the agent’s LLM and requires instructions.
@@ -130,7 +121,6 @@ Configure [filler words](../guides/agent-builder-features.md#filler-words) to pl
 | `instructions` | `string \| undefined` | System prompt |
 | `greeting` | `string \| undefined` | Greeting message |
 | `sal` | `SalConfig \| undefined` | SAL configuration |
-| `advancedFeatures` | `AdvancedFeatures \| undefined` | Advanced features |
 | `fillerWords` | `FillerWordsConfig \| undefined` | Filler words configuration |
 | `config` | `AgentOptions<TArea>` | Full read-only configuration snapshot |
 
@@ -179,7 +169,7 @@ const session = agent.createSession({
 
 `preset` is session-scoped because the Agora start/join API applies project-specific settings per session, not per reusable `Agent` definition. Most applications should leave it unset.
 
-`pipelineId` can be set on `new Agent({ pipelineId })` as a reusable AI Studio base configuration, or on `agent.createSession(...)` for a session-specific override. AgentKit sends it as the top-level `/join` field `pipeline_id`; it is not included inside `properties`. Explicit Agent config such as `.withLlm()`, `.withTts()`, `.withStt()`, `.withMllm()`, `advancedFeatures`, and other builder options may send fields in `properties` that override the saved pipeline settings.
+`pipelineId` can be set on `new Agent({ pipelineId })` as a reusable AI Studio base configuration, or on `agent.createSession(...)` for a session-specific override. AgentKit sends it as the top-level `/join` field `pipeline_id`; it is not included inside `properties`. Explicit Agent config such as `.withLlm()`, `.withTts()`, `.withStt()`, `.withMllm()`, and other builder options may send fields in `properties` that override the saved pipeline settings.
 
 When you omit credentials for supported Agora-managed global models, AgentKit sends the matching Agora-managed configuration automatically:
 

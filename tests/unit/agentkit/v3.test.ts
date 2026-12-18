@@ -1,3 +1,10 @@
+import {
+    AzureOpenAIRealtime,
+    GeminiLive,
+    OpenAIGPTLive,
+    VertexAI,
+    XaiGrok,
+} from "../../../src/agentkit/vendors/mllm.js";
 import { describe, expect, it, vi } from "vitest";
 import { buildV3Agent, saveAgent, savePatch } from "../../../src/agentkit/v3.js";
 import {
@@ -270,22 +277,34 @@ describe("v3 preview", () => {
         expect(body(fetch, 1).pipeline.llm.params.instructions).toBe("Provider-specific setting");
         expect(body(fetch, 1).pipeline).not.toHaveProperty("asr");
     });
-    it("rejects realtime saved and ephemeral configurations before HTTP", () => {
-        const { client, fetch } = setup();
-        const config = new Agent({ client }).withMllm(new OpenAIRealtime({ apiKey: "inline", model: "gpt-realtime" }));
-        expect(() => config.save()).toThrow("mllm");
-        expect(() =>
-            config.withVariable("name", { type: "str" }).createSession({ channel: "room", remoteUids: ["2"] }),
-        ).toThrow("mllm");
-        expect(() => config.createSession({ channel: "room", remoteUids: ["2"], idempotencyKey: "key" })).toThrow(
-            "mllm",
+    it("saves references and starts inline realtime on the configured gateway", async () => {
+        const { client, fetch } = setup([
+            response(saved(), 201),
+            response({ agent_session_id: "running-1", status: "RUNNING", create_ts: 1 }),
+        ]);
+        const agent = new Agent({ client }).withMllm(
+            new OpenAIRealtime({
+                apiKey: "inline",
+                model: "gpt-realtime",
+                turnDetection: { mode: "server_vad", server_vad_config: { threshold: 0.5 } },
+            }),
         );
-        expect(() =>
-            config
-                .withMllm(new OpenAIRealtime({ apiKey: secretRef("prod", "key") }))
-                .createSession({ channel: "room", remoteUids: ["2"] }),
-        ).toThrow("mllm");
-        expect(fetch).not.toHaveBeenCalled();
+        await agent.withMllm(new OpenAIRealtime({ apiKey: secretRef("prod", "key") })).save({ name: "test" });
+        expect(body(fetch).pipeline.mllm.credential.fields.api_key).toEqual("$secrets.prod.key");
+        await agent.createSession({ channel: "room", token: "rtc", agentUid: "1", remoteUids: ["2"] }).start();
+        expect(body(fetch, 1).agent.pipeline).toMatchObject({
+            mode: "realtime",
+            mllm: {
+                vendor: "openai",
+                model: "gpt-realtime",
+                credential: { mode: "byok", fields: { api_key: "inline" } },
+                turn_detection: { type: "server_vad", threshold: 0.5 },
+            },
+        });
+        expect(body(fetch, 1).agent.pipeline.mllm).not.toHaveProperty("enable");
+        expect(String(fetch.mock.calls[1][0])).toContain(
+            "staging.test/conversational-ai/v1/projects/app/sessions/ephemeral",
+        );
     });
     it("clears static phrases and keeps explicit false when switching filler modes", () => {
         const { client } = setup();
@@ -477,16 +496,13 @@ describe("v3 preview", () => {
         const agent = new Agent({
             client,
             pipelineId: "old",
-            advancedFeatures: { enable_rtm: true },
         });
         expect(() => agent.save()).toThrow(UnsupportedFieldError);
         expect(fetch).not.toHaveBeenCalled();
         try {
             agent.save();
         } catch (e) {
-            expect((e as UnsupportedFieldError).fields).toEqual(
-                expect.arrayContaining(["pipelineId", "advancedFeatures"]),
-            );
+            expect((e as UnsupportedFieldError).fields).toEqual(expect.arrayContaining(["pipelineId"]));
         }
     });
     it("clears readable nested fields but excludes response metadata on update", async () => {
@@ -1000,5 +1016,66 @@ describe("configuration lifecycle", () => {
         await expect(session.stop()).rejects.toMatchObject({ statusCode: 404, body: { reason: "TaskNotFound" } });
         expect(session.status).toBe("error");
         expect(fetch).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe("realtime profiles", () => {
+    it("maps all BYOK vendors without moving the request to another gateway", async () => {
+        const apiKey = secretRef("prod", "key");
+        const fetch = vi.fn(async () => response(saved(), 201));
+        const client = new AgoraClient({
+            appId: "app",
+            area: Area.US,
+            customerId: "id",
+            customerSecret: "secret",
+            fetch,
+            v3: { baseUrl: "https://jp.agents.api.agora.io" },
+        });
+        for (const vendor of [
+            new OpenAIRealtime({
+                apiKey,
+                tools: [
+                    {
+                        type: "function",
+                        function: {
+                            name: "lookup",
+                            description: "Lookup",
+                            parameters: { type: "object", properties: {} },
+                        },
+                        server: { method: "GET", url: "https://example.com" },
+                    },
+                ],
+                mcpServers: [{ name: "catalog", endpoint: "https://example.com/mcp" }],
+            }),
+            new AzureOpenAIRealtime({ apiKey, url: "wss://example.com/realtime" }),
+            new GeminiLive({ apiKey, model: "gemini-3.1-flash-live-preview" }),
+            new VertexAI({ apiKey, model: "live", projectId: "p", location: "us-central1" }),
+            new VertexAI({ adcCredentialsString: apiKey, model: "live", projectId: "p", location: "us-central1" }),
+            new OpenAIGPTLive({ apiKey }),
+            new XaiGrok({ apiKey }),
+        ]) {
+            await new Agent({ client }).withMllm(vendor).save({ name: "test" });
+            const [url, init] = fetch.mock.calls.at(-1) as unknown as [string, RequestInit];
+            expect(String(url)).toBe("https://jp.agents.api.agora.io/v1/projects/app/agents");
+            const stage = JSON.parse(init.body as string).pipeline.mllm;
+            expect(stage.vendor).toBe(vendor.toConfig().vendor);
+            expect(Object.values(stage.credential.fields)).toEqual([apiKey]);
+            expect(JSON.stringify(stage.params ?? {})).not.toContain(apiKey);
+            if (["gemini", "vertexai"].includes(stage.vendor)) expect(stage).not.toHaveProperty("url");
+            if (stage.vendor === "openai") {
+                expect(stage.tools[0]).toMatchObject({ name: "lookup", execution: { mode: "sync" } });
+                expect(stage.mcp_servers[0].transport).toBe("streamable_http");
+            }
+        }
+    });
+    it("preserves the inactive profile during save", () => {
+        const previous = saved({
+            pipeline: { mode: "cascaded", llm: { vendor: "openai" }, tts: { vendor: "minimax" } },
+        });
+        const pipeline = {
+            mode: "realtime",
+            mllm: { vendor: "openai", credential: { mode: "byok", fields: { api_key: "$secrets.prod.key" } } },
+        } as const;
+        expect(savePatch(previous, { agent_name: "test", pipeline }).pipeline).toEqual(pipeline);
     });
 });

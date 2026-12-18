@@ -1,7 +1,7 @@
 ---
 sidebar_position: 5
 title: Agent Builder Features
-description: Configure SAL, advanced features, filler words, and more.
+description: Configure tools, filler words, and more.
 ---
 
 # Agent Builder Features
@@ -15,77 +15,15 @@ Every example assumes an `AgoraClient` is created first and passed to `new Agent
 | Feature | Method | Description |
 |---|---|---|
 | `sal` | `withSal(config)` | Selective Attention Locking — speaker recognition and noise suppression |
-| `advancedFeatures` | `withAdvancedFeatures(features)` | Enable MLLM, RTM, SAL, tools |
-| `tools` | `withTools(enabled)` | Enable MCP and inline REST tool invocation |
 | `llm.tools` | LLM vendor `tools` option | Define inline synchronous REST function-calling tools |
 | `pipeline.silence_config` | `withSilence` | Prompt the participant after silence |
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
 | `maxHistory` | LLM vendor option | Maximum recent messages in context, excluding agent instructions |
 | `fillerWords` | `withFillerWords(config)` | Filler words while waiting for LLM |
 
-## SAL (Selective Attention Locking)
+## Tool configuration
 
-SAL helps the agent focus on the primary speaker and suppress background noise. Enable it via `advancedFeatures` and configure with `withSal`:
-
-```typescript
-import {
-  AgoraClient,
-  Area,
-  Agent,
-  OpenAI,
-  ElevenLabsTTS,
-  DeepgramSTT,
-} from 'agora-agents';
-
-const client = new AgoraClient({
-  area: Area.US,
-  appId: 'your-app-id',
-  appCertificate: 'your-app-certificate',
-});
-
-const agent = new Agent({ client })
-  .withInstructions('You are a helpful assistant.').withLlm(new OpenAI({
-    apiKey: 'your-key',
-    url: 'https://api.openai.com/v1/chat/completions',
-    model: 'gpt-4o-mini',
-  }))
-  .withTts(new ElevenLabsTTS({ key: 'your-key', modelId: 'eleven_flash_v2_5', voiceId: 'your-voice-id', baseUrl: 'wss://api.elevenlabs.io/v1', sampleRate: 24000 }))
-  .withStt(new DeepgramSTT({ apiKey: 'your-key', model: 'nova-2', language: 'en-US' }))
-  .withAdvancedFeatures({ enable_sal: true })
-  .withSal({
-    sal_mode: 'locking',
-    sample_urls: { 'primary-speaker': 'https://example.com/voiceprint.pcm' },
-  });
-```
-
-`sal_mode` can be `'locking'` (speaker lock) or `'recognition'` (voiceprint recognition).
-
-## Advanced Features
-
-Enable MLLM, RTM, SAL, or tools:
-
-```typescript
-import { AgoraClient, Area, Agent } from 'agora-agents';
-
-const client = new AgoraClient({
-  area: Area.US,
-  appId: 'your-app-id',
-  appCertificate: 'your-app-certificate',
-});
-
-// MLLM mode (see mllm-flow guide) — withMllm() enables it automatically
-const mllmAgent = new Agent({ client })
-  .withMllm(/* ... */);
-
-// RTM signaling for custom data delivery
-const rtmAgent = new Agent({ client })
-  .withAdvancedFeatures({ enable_rtm: true });
-
-// Enable tool invocation for both MCP servers and inline LLM REST tools.
-// This must be enabled when either tool definition is configured.
-const toolsAgent = new Agent({ client })
-  .withTools();
-```
+Pass inline function tools and MCP servers to the LLM or realtime vendor. AgentKit sends them with the model. The platform enables client signaling automatically. SAL has a dedicated configuration helper, but the current v3 contract has no SAL field.
 
 ## Silence handling
 
@@ -165,7 +103,6 @@ const client = new AgoraClient({
 const agent = new Agent({ client });
 
 agent.sal;            // SalConfig | undefined
-agent.advancedFeatures;
 agent.fillerWords;
 agent.config;         // Full read-only snapshot
 ```
@@ -198,7 +135,6 @@ const agent = new Agent({ client })
   }))
   .withTts(new ElevenLabsTTS({ key: 'your-key', modelId: 'eleven_flash_v2_5', voiceId: 'your-voice-id', baseUrl: 'wss://api.elevenlabs.io/v1', sampleRate: 24000 }))
   .withStt(new DeepgramSTT({ apiKey: 'your-key', model: 'nova-2', language: 'en-US' }))
-  .withAdvancedFeatures({ enable_rtm: true })
   .withSilence({ timeoutMs: 8000, action: 'speak', content: 'I\'m listening.' })
   .withFillerWords({
     trigger: { responseWaitMs: 1500 },

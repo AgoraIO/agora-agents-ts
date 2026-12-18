@@ -181,7 +181,6 @@ export type SalConfig = StartAgentsRequest.Properties.Sal;
 export type SalMode = StartAgentsRequest.Properties.Sal.SalMode;
 
 /** Advanced features configuration */
-export type AdvancedFeatures = StartAgentsRequest.Properties.AdvancedFeatures;
 
 /** Silence configuration */
 export interface SilenceConfig {
@@ -280,7 +279,10 @@ export type McpServersItem = McpServer & Record<string, unknown>;
 export type AgentConfig = StartAgentsRequest.Properties;
 
 /** Agent configuration update (for runtime updates) */
-export type AgentConfigUpdate = UpdateAgentsRequest.Properties & { messages?: import("../v3/types.js").Message[] };
+export type AgentConfigUpdate = Omit<UpdateAgentsRequest.Properties, "mllm"> & {
+    mllm?: import("../v3/types.js").SessionPipelinePatch["mllm"];
+    messages?: import("../v3/types.js").Message[];
+};
 
 // =============================================================================
 // Session Types

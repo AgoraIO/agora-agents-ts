@@ -191,7 +191,7 @@ If you want to bring your own vendor credentials instead of using Agora-managed 
 
 ## MLLM (Realtime / Multimodal)
 
-The current preview supports cascaded pipelines only. MLLM builders remain available pending confirmation of the runtime API. The example below cannot start a session yet.
+Saved agents and ephemeral sessions support cascaded and BYOK realtime pipelines. Gemini 4 Live and Gemini Live Translate require preview access and RTC.
 
 
 Use `withMllm()` for OpenAI Realtime, Gemini Live, Vertex AI, or xAI Grok — no STT, LLM, or TTS vendor needed. MLLM mode is enabled automatically.
@@ -229,7 +229,7 @@ Use `models/gemini-3.8-live` without `thinkingLevel` for the lower-latency model
 
 See the [MLLM Flow guide](./docs/guides/mllm-flow.md) for full examples with Gemini Live, Vertex AI, and xAI Grok.
 
-> Avatars are not supported with MLLM. The avatar publisher requires the cascading ASR + LLM + TTS pipeline; combining `withMllm()` with `withAvatar()` throws at `Agent.toProperties()` and `AgentSession.start()`.
+
 
 ## Avatars
 

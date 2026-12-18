@@ -71,7 +71,11 @@ function leftovers(value: Map, allowed: string[], path: string, errors: string[]
         if (val !== undefined && !allowed.includes(key)) errors.push(`${path}.${key}`);
 }
 const moved = ["template_variables", "turn_detection"];
-export function toV3Module(config: object, kind: "asr" | "llm" | "tts" | "avatar", errors: string[] = []): Map {
+export function toV3Module(
+    config: object,
+    kind: "mllm" | "asr" | "llm" | "tts" | "avatar",
+    errors: string[] = [],
+): Map {
     const c = { ...config } as Map,
         params = { ...c.params };
     const path = `pipeline.${kind}`;
@@ -110,6 +114,16 @@ export function toV3Module(config: object, kind: "asr" | "llm" | "tts" | "avatar
         }
     }
     const allowed = {
+        mllm: [
+            "vendor",
+            "url",
+            "model",
+            "turn_detection",
+            "input_modalities",
+            "output_modalities",
+            "tools",
+            "mcp_servers",
+        ],
         asr: ["vendor", "url", "language", "model"],
         llm: [
             "vendor",
@@ -160,6 +174,10 @@ export function toV3Module(config: object, kind: "asr" | "llm" | "tts" | "avatar
                           : kind === "avatar" && c.vendor === "spatius"
                             ? { spatius_api_key: ["spatius_api_key", "api_key"] }
                             : { api_key: ["api_key", "key"] };
+    if (kind === "mllm" && c.vendor === "vertexai" && params.adc_credentials_string !== undefined) {
+        fields.adc_credentials_string = params.adc_credentials_string;
+        delete params.adc_credentials_string;
+    }
     if (Object.keys(aliases).length > 1 && c.api_key !== undefined) errors.push(`${path}.credential`);
     for (const [field, keys] of Object.entries(aliases)) {
         const values = keys.map((key) => params[key]).filter((value) => value !== undefined);
@@ -206,8 +224,14 @@ export function toV3Module(config: object, kind: "asr" | "llm" | "tts" | "avatar
         if (endpointAlias) delete params[endpointAlias];
     }
     const result = clean(Object.fromEntries(allowed.map((key) => [key, c[key]])));
+    if (result.tools)
+        result.tools = result.tools.map(({ function: fn, ...tool }: Map) => ({
+            execution: { mode: "sync" },
+            ...tool,
+            ...fn,
+        }));
     if (url !== undefined) result.url = url;
-    if ((kind === "llm" || kind === "asr") && params.model !== undefined) {
+    if ((kind === "mllm" || kind === "llm" || kind === "asr") && params.model !== undefined) {
         result.model = c.model ?? params.model;
         delete params.model;
     }
@@ -220,6 +244,13 @@ export function toV3Module(config: object, kind: "asr" | "llm" | "tts" | "avatar
     if (kind === "tts" && c.skip_patterns) {
         // The v2 numeric enum has no published mapping to the v3 names.
         errors.push(`${path}.skip_patterns`);
+    }
+    if (kind === "mllm") {
+        const turn = result.turn_detection;
+        if (turn?.mode) result.turn_detection = { ...turn[turn.mode + "_config"], type: turn.mode };
+        if (Object.keys(fields).length !== 1) errors.push("pipeline.mllm.credential");
+        if (["gemini", "vertexai"].includes(c.vendor) || !result.url) delete result.url;
+        if (c.vendor === "azure" && !result.url) errors.push("pipeline.mllm.url");
     }
     result.credential = Object.keys(fields).length ? { mode: "byok", fields } : { mode: "managed" };
     if (!Object.keys(fields).length) delete result.url;
@@ -355,12 +386,14 @@ export function buildV3Agent(
     name: string,
 ): V3.AgentCreateRequest {
     const errors: string[] = [];
-    for (const key of ["sal", "advancedFeatures", "pipelineId"] as const)
-        if (config[key] !== undefined) errors.push(key);
+    for (const key of ["sal", "pipelineId"] as const) if (config[key] !== undefined) errors.push(key);
     if ("parameters" in config) errors.push("parameters");
-    if (config.mllm !== undefined)
-        throw new UnsupportedFieldError(["mllm (not available for saved or ephemeral preview sessions)"]);
-    const pipeline: Map = { mode: "cascaded" };
+    const pipeline: Map = { mode: config.mllm ? "realtime" : "cascaded" };
+    if (config.mllm) {
+        if (config.stt || config.llm || config.tts || config.turnDetection || config.silence)
+            throw new UnsupportedFieldError(["realtime cannot include cascaded stages, turn detection or silence"]);
+        pipeline.mllm = toV3Module(config.mllm, "mllm", errors);
+    }
     for (const [key, kind] of [
         ["stt", "asr"],
         ["llm", "llm"],
@@ -443,6 +476,7 @@ function credentialFieldNames(kind: string, vendor?: string): string[] {
     if (kind === "asr" && vendor === "amazon") return ["access_key_id", "secret_access_key"];
     if (kind === "tts" && vendor === "amazon") return ["aws_access_key_id", "aws_secret_access_key"];
     if (kind === "llm" && vendor === "amazon") return ["api_key", "access_key", "secret_key"];
+    if (kind === "mllm" && vendor === "vertexai") return ["api_key", "adc_credentials_string"];
     if (kind === "asr" && vendor === "google") return ["adc_credentials_string"];
     if (kind === "tts" && vendor === "google") return ["credentials"];
     if (kind === "tts" && vendor === "sarvam") return ["api_subscription_key"];
@@ -458,11 +492,18 @@ function credentialFieldNames(kind: string, vendor?: string): string[] {
 /** Explicitly clear readable stale keys under standard JSON merge-patch semantics. */
 export function savePatch(previous: V3.AgentResponse, desired: V3.AgentCreateRequest): V3.AgentPatchRequest {
     const merge = (old: Map, next: Map, path = ""): Map => {
-        const module = /^pipeline\.(asr|llm|tts|avatar)$/.test(path);
+        const module = /^pipeline\.(asr|llm|mllm|tts|avatar)$/.test(path);
         const result: Map = { ...next };
         for (const [key, value] of Object.entries(old)) {
             // Resolved credentials contain read-only metadata; never echo or diff it.
             if (key === "credential" && module) continue;
+            if (
+                path === "pipeline" &&
+                (next.mode === "realtime"
+                    ? ["asr", "llm", "tts", "turn_detection", "silence_config"].includes(key)
+                    : key === "mllm")
+            )
+                continue;
             if (!(key in next)) result[key] = null;
             else if (object(value) && object(next[key]))
                 result[key] = merge(value, next[key], path ? `${path}.${key}` : key);

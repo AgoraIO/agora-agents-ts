@@ -126,7 +126,7 @@ MLLM (Multimodal LLM) vendors handle audio end-to-end — no separate STT or TTS
 | `XaiGrok`        | xAI Grok (`mllm.vendor`: `xai`) | `apiKey`, `url?`, `voice?`, `language?`, `sampleRate?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `turnDetection?`                     |
 | `QwenOmni`       | Alibaba Cloud Qwen Omni (CN)    | `apiKey`, `model`, `url`, `voice?`, `failureMessage?`, `turnDetection?` |
 
-Every MLLM helper accepts the common `tools?: LlmTool[]` and `mcpServers?: McpServer[]` options, including `OpenAIGPTLive` and CN `QwenOmni`. These serialize as top-level `mllm.tools` and `mllm.mcp_servers`; they are not provider `params`. Call `agent.withTools()` to enable invocation. When an MCP server omits `transport`, AgentKit supplies `streamable_http`.
+Every MLLM helper accepts the common `tools?: LlmTool[]` and `mcpServers?: McpServer[]` options, including `OpenAIGPTLive` and CN `QwenOmni`. These serialize as top-level `mllm.tools` and `mllm.mcp_servers`; they are not provider `params`. When an MCP server omits `transport`, AgentKit supplies `streamable_http`.
 
 For Alibaba Cloud, use `QwenOmni` for the realtime MLLM flow. The cascading `AliyunLLM` helper supports the same `tools` and `mcpServers` options under top-level `llm.tools` and `llm.mcp_servers`.
 

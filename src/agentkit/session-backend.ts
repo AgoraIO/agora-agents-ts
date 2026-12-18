@@ -186,7 +186,7 @@ export function sessionControls(client: AgoraClient): SessionBackend {
             if (!input || typeof input !== "object" || Array.isArray(input))
                 throw new V3ValidationError("Invalid session update");
             for (const key of Object.keys(input))
-                if (!["token", "messages", "llm"].includes(key))
+                if (!["token", "messages", "llm", "mllm"].includes(key))
                     throw new V3ValidationError(`Unsupported session update field: ${key}`);
             if (input.messages !== undefined && input.llm?.system_messages !== undefined)
                 throw new V3ValidationError("Provide messages or llm.system_messages, not both");
@@ -212,7 +212,9 @@ export function sessionControls(client: AgoraClient): SessionBackend {
                     throw new V3ValidationError("Invalid session messages");
                 overrides.messages = messages;
             }
-            for (const kind of ["llm"])
+            if (input.mllm !== undefined && input.llm !== undefined)
+                throw new V3ValidationError("Choose either llm or mllm");
+            for (const kind of ["llm", "mllm"])
                 if (input[kind] !== undefined) {
                     const module = input[kind];
                     if (
@@ -220,7 +222,8 @@ export function sessionControls(client: AgoraClient): SessionBackend {
                         typeof module !== "object" ||
                         Array.isArray(module) ||
                         Object.keys(module).some(
-                            (key) => !["params", ...(kind === "llm" ? ["system_messages"] : [])].includes(key),
+                            (key) =>
+                                !["params", ...(kind === "llm" ? ["system_messages"] : ["messages"])].includes(key),
                         )
                     )
                         throw new V3ValidationError(`Invalid ${kind} update`);
@@ -234,6 +237,10 @@ export function sessionControls(client: AgoraClient): SessionBackend {
                         )
                             throw new V3ValidationError("Runtime endpoint aliases are not mutable");
                         overrides.pipeline = { [kind]: { params: module.params } };
+                    }
+                    if (kind === "mllm" && module.messages !== undefined) {
+                        overrides.pipeline ??= { mllm: {} };
+                        overrides.pipeline.mllm.messages = module.messages;
                     }
                 }
             if (Object.keys(overrides).length) patch.agent = { overrides };

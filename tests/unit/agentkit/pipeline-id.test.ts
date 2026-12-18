@@ -233,9 +233,7 @@ describe("Agent pipelineId", () => {
 
     test("fluent builder clones preserve pipelineId", async () => {
         const { client, start } = createClient();
-        const agent = new Agent({ client, pipelineId: "studio-pipeline-id" }).withAdvancedFeatures({
-            enable_rtm: true,
-        });
+        const agent = new Agent({ client, pipelineId: "studio-pipeline-id" }).withInstructions("Hello");
 
         expect(agent.pipelineId).toBe("studio-pipeline-id");
 
@@ -250,6 +248,5 @@ describe("Agent pipelineId", () => {
 
         const request = getStartRequest(start);
         expect(request.pipeline_id).toBe("studio-pipeline-id");
-        expect(request.properties.advanced_features).toEqual({ enable_rtm: true });
     });
 });

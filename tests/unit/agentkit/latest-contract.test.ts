@@ -205,29 +205,20 @@ describe("latest public contract", () => {
         await expect(session.update({ ...update, llm: { system_messages: [] } })).rejects.toThrow();
         expect(fetch).toHaveBeenCalledTimes(2);
     });
-    it("rejects realtime updates on saved sessions before HTTP", async () => {
-        const { client, fetch } = setup([response(saved), response(started)]);
+    it("updates realtime sessions and rejects mixed runtime stages", async () => {
+        const { client, fetch } = setup([response(saved), response(started), response(started)]);
         const session = (await SavedAgent.get(client, "saved")).createSession({ channel: "room", remoteUids: ["2"] });
         await session.start();
-        await expect(session.update({ mllm: { params: { temperature: 0.4 } } })).rejects.toThrow("mllm");
-        expect(fetch).toHaveBeenCalledTimes(2);
-    });
-    it("rejects low-level realtime payloads before HTTP", async () => {
-        const { client, fetch } = setup();
-        for (const pipeline of [{ mode: "realtime" }, { mllm: { params: {} } }]) {
-            await expect(client.agents.create({ agent_name: "test", pipeline } as any)).rejects.toThrow("MLLM");
-            await expect(client.agents.update({ id: "agent", pipeline } as any)).rejects.toThrow("MLLM");
-            await expect(
-                client.sessions.startEphemeral({
-                    agent: { pipeline },
-                    transport: { type: "rtc", channel: "room", subscribe_uids: ["2"] },
-                } as any),
-            ).rejects.toThrow("MLLM");
-            await expect(
-                client.sessions.update({ agentSessionId: "session", agent: { overrides: { pipeline } } } as any),
-            ).rejects.toThrow("MLLM");
-        }
-        expect(fetch).not.toHaveBeenCalled();
+        const mllm = { params: { temperature: 0.4 }, messages: [] };
+        await session.update({ mllm });
+        expect(JSON.parse(fetch.mock.calls[2][1].body as string)).toEqual({
+            agent: { overrides: { pipeline: { mllm } } },
+        });
+        await expect(session.update({ mllm, llm: { params: {} } })).rejects.toThrow("mllm");
+        await expect(
+            client.agents.create({ agent_name: "test", pipeline: { mode: "realtime" } } as any),
+        ).rejects.toThrow("realtime");
+        expect(fetch).toHaveBeenCalledTimes(3);
     });
     it("exposes typed session PATCH errors without retries", async () => {
         const { client, fetch } = setup([response({ reason: "TaskConflict" }, 409)]);

@@ -134,7 +134,6 @@ export {
 } from "./token.js";
 // Clean type aliases
 export type {
-    AdvancedFeatures,
     // Agent configuration
     AgentConfig,
     AgentConfigUpdate,

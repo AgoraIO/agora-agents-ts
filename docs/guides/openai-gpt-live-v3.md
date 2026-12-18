@@ -10,51 +10,38 @@ let agent = new Agent({ client }).withInstructions("You are a helpful assistant.
     apiKey: openaiKey,
     voice: "cedar",
     toolEnabled: true,
-    greeting: "Hello! I'm GPT Live. How can I help you today?",
     outputIdleEndMs: 600,
     inputIdleEndMs: 1500,
     mcpServers: [{ name: "lookup", endpoint: "https://tools.example/mcp" }],
 }));
-agent = agent.withTools();
 ```
-
-Set MCP servers on `OpenAIGPTLive`; they serialize as `mllm.mcp_servers`. Enable `advanced_features.enable_tools` with the existing tools builder. To advertise graph tools to GPT Live, also set `toolEnabled` to true.
 
 ## Request placement
 
-GPT Live places MCP at `properties.mllm.mcp_servers` and the tool gate at `properties.advanced_features.enable_tools`.
+The following fragment shows a saved agent using an MCP server. Supply the key through a secret reference. An ephemeral session can also use the key directly.
 
 ```json
 {
-  "properties": {
+  "pipeline": {
+    "mode": "realtime",
     "mllm": {
-      "enable": true,
       "vendor": "openai_gpt_live",
-      "api_key": "<openai-key>",
-      "url": "wss://api.openai.com/v1/live/sessions",
-      "params": {
-        "model": "gpt-live-1",
-        "voice": "cedar",
-        "tool_enabled": true
-      },
+      "model": "gpt-live-1",
+      "credential": {"mode": "byok", "fields": {"api_key": "$secrets.prod.openai"}},
+      "params": {"voice": "cedar", "tool_enabled": true},
       "mcp_servers": [{
         "name": "lookup",
         "endpoint": "https://tools.example/mcp",
         "transport": "streamable_http"
       }]
-    },
-    "advanced_features": {"enable_tools": true}
+    }
   }
 }
 ```
 
-This fragment omits the normal name, channel, token and UID fields populated by the SDK session. GPT Live uses the client's configured regional production endpoint and does not require a preview feature header.
-
-The SDK omits `alphaSelector` by default. Set it only when a future preview contract requires an `OpenAI-Alpha` selector.
-
 ## Silence and backend rollout
 
-Use `withSilence` for cascaded agents. The SDK does not currently support starting GPT Live realtime pipelines through the v3 API.
+Use `withSilence` for cascaded agents. GPT Live handles endpointing internally.
 
 ## Preview-only options
 

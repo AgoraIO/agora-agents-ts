@@ -15,12 +15,6 @@ function requireString(value: unknown, field: string, vendor: string): asserts v
     }
 }
 
-function requireObject(value: unknown, field: string, vendor: string): asserts value is Record<string, unknown> {
-    if (value == null || typeof value !== "object" || Array.isArray(value)) {
-        throw new Error(`${vendor} requires ${field}`);
-    }
-}
-
 // =============================================================================
 // Google Gemini Live (MLLM)
 // =============================================================================
@@ -325,8 +319,8 @@ export interface AzureOpenAIRealtimeOptions extends BaseMllmOptions {
     outputModalities?: string[];
     /** Azure Realtime model parameters */
     params?: AzureOpenAIRealtimeParams;
-    /** Required MLLM turn detection configuration. Overrides top-level turn_detection. */
-    turnDetection: MllmTurnDetectionConfig;
+    /** Optional realtime turn detection. */
+    turnDetection?: MllmTurnDetectionConfig;
 }
 
 /**
@@ -350,7 +344,6 @@ export class AzureOpenAIRealtime extends BaseMLLM {
         super(options);
         requireString(options.apiKey, "apiKey", "AzureOpenAIRealtime");
         requireString(options.url, "url", "AzureOpenAIRealtime");
-        requireObject(options.turnDetection, "turnDetection", "AzureOpenAIRealtime");
         this.options = options;
     }
 
@@ -371,7 +364,7 @@ export class AzureOpenAIRealtime extends BaseMLLM {
             ...(hasParams && { params: mergedParams }),
             ...(maxHistory !== undefined && { max_history: maxHistory }),
             ...(outputModalities && { output_modalities: outputModalities }),
-            turn_detection: turnDetection,
+            ...(turnDetection && { turn_detection: turnDetection }),
             ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
             ...(this.tools !== undefined && { tools: this.tools }),
         };
@@ -509,7 +502,8 @@ export interface VertexAIOptions extends BaseMllmOptions {
     /** Google Cloud location/region */
     location: string;
     /** Application Default Credentials JSON string */
-    adcCredentialsString: string;
+    adcCredentialsString?: string;
+    apiKey?: string;
     /** Voice name (e.g., 'Aoede', 'Charon') */
     voice?: string;
     affectiveDialog?: boolean;
@@ -550,6 +544,8 @@ export class VertexAI extends BaseMLLM {
 
     constructor(options: VertexAIOptions) {
         super(options);
+        if (!!options.apiKey === !!options.adcCredentialsString)
+            throw new Error("VertexAI requires exactly one of apiKey or adcCredentialsString");
         this.options = options;
     }
 
@@ -581,7 +577,9 @@ export class VertexAI extends BaseMLLM {
                 model,
                 project_id: projectId,
                 location,
-                adc_credentials_string: adcCredentialsString,
+                ...(adcCredentialsString
+                    ? { adc_credentials_string: adcCredentialsString }
+                    : { api_key: this.options.apiKey }),
                 ...(voice && { voice }),
                 ...(affectiveDialog !== undefined && { affective_dialog: affectiveDialog }),
                 ...(proactiveAudio !== undefined && { proactive_audio: proactiveAudio }),

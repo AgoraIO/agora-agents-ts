@@ -115,7 +115,7 @@ new OpenAI(options: OpenAIOptions)
 | `params` | `Record<string, unknown>` | No | Additional LLM parameters (overrides `model` in params) |
 | `headers` | `Record<string, string>` | No | Custom HTTP headers forwarded to the LLM provider |
 | `templateVariables` | `Record<string, string>` | No | Template variables for messages |
-| `tools` | `LlmTool[]` | No | Inline synchronous REST function-calling tools; requires `agent.withTools(true)` |
+| `tools` | `LlmTool[]` | No | Inline synchronous REST function-calling tools |
 
 Omit `apiKey` to use Agora-managed credentials. Platform model availability is validated by the service, so newly supported models such as `gpt-5.6-luna` do not require an SDK allowlist update. Managed OpenAI uses the default endpoint and vendor `openai`; an explicit `vendor: 'openai'` is also accepted. Providing `apiKey` selects BYOK and requires `url`. For other OpenAI-compatible providers, set their `vendor` explicitly (for example, `xai`).
 
@@ -482,7 +482,7 @@ All global and CN MLLM helpers share these tool options. This includes `OpenAIRe
 | `tools` | `LlmTool[]` | No | Inline synchronous REST tools emitted as top-level `mllm.tools` |
 | `mcpServers` | `McpServer[]` | No | MCP servers emitted as top-level `mllm.mcp_servers`; omitted transport defaults to `streamable_http` |
 
-Call `agent.withTools()` when either option is configured. `tools` and `mcpServers` are not placed inside the provider-specific `params` object.
+`tools` and `mcpServers` are not placed inside the provider-specific `params` object.
 
 ### OpenAIRealtime
 
@@ -529,8 +529,8 @@ The SDK omits `params.alpha_selector` by default. Set `alphaSelector` only when 
 | `responsesModel` | `string` | `params.responses_model`. Tool delegate model; provider default gpt-5.6-sol. |
 | `interruptOnUserTurn` | `boolean` | `params.interrupt_on_user_turn`. Interrupt playback on caller speech; provider default false. |
 | `sessionParams` | `Record<string, unknown>` | `params.session_params`. Unmodelled v3 session fields. Cannot override model, delegation, audio, instructions, prompt or input. |
-| `mcpServers` | list | `mllm.mcp_servers`; MCP servers exposed to GPT Live. Requires `Agent.withTools()`. |
-| `tools` | `LlmTool[]` | `mllm.tools`; inline synchronous REST tools. Requires `Agent.withTools()`. |
+| `mcpServers` | list | `mllm.mcp_servers`; MCP servers exposed to GPT Live. |
+| `tools` | `LlmTool[]` | `mllm.tools`; inline synchronous REST tools. |
 | `failureMessage` | string | `mllm.failure_message` |
 | `inputModalities / outputModalities` | string lists | Agora outer `mllm.input_modalities` / `mllm.output_modalities` |
 | `params` | object | Additional snake_case provider parameters. |

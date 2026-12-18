@@ -7,7 +7,7 @@ description: Configure once, start a conversation or save the configuration, the
 
 `Agent` is an immutable configuration builder. Choose `createSession()` for an idle session that you start, or `await save()` for a saved configuration. Continue with the returned session or `SavedAgent` handle. Saving never starts a conversation.
 
-The current preview supports cascaded pipelines only. Saving, ephemeral sessions, and project provisioning are part of SDK preview `3.0.0-alpha.4`. Configure a client with app credentials, `authToken`, or `customerId`/`customerSecret` for Basic authentication; [public transport setup](./v3-preview.md#1-configure-client) needs no internal gateway headers.
+AgentKit supports cascaded and realtime pipelines. Saving, ephemeral sessions, and project provisioning are part of SDK preview `3.0.0-alpha.4`. Configure a client with app credentials, `authToken`, or `customerId`/`customerSecret` for Basic authentication; [public transport setup](./v3-preview.md#1-configure-client) needs no internal gateway headers.
 
 ```ts
 import { Agent, AgoraClient, Area, OpenAI, SavedAgent, secretRef } from 'agora-agents';
@@ -95,7 +95,7 @@ await fromSaved.update({
 });
 ```
 
-Use `llm.params` for cascaded models; each supplied params object **replaces** the current provider params, so include settings you want to retain. `messages` replaces the conversation message list; the existing `llm.system_messages` spelling also maps to that field for saved/ephemeral sessions. Endpoint aliases (`url`, `base_url`, `api_base_url`, `endpoint`) cannot change at runtime. The same `messages` option works with existing inline sessions, where the SDK maps it to `llm.system_messages`; legacy MLLM sessions retain their existing update behavior. Saved and ephemeral preview sessions reject MLLM updates. Updates require a running session and propagate backend errors.
+Use `llm.params` for cascaded models; each supplied params object **replaces** the current provider params, so include settings you want to retain. `messages` replaces the conversation message list; the existing `llm.system_messages` spelling also maps to that field for saved/ephemeral sessions. Endpoint aliases (`url`, `base_url`, `api_base_url`, `endpoint`) cannot change at runtime. Realtime sessions accept `mllm.params` and `mllm.messages`. Updates require a running session and propagate backend errors.
 
 ## Campaigns and advanced access
 

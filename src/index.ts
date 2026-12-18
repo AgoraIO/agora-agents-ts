@@ -2,7 +2,6 @@ export type { AgoraAuthMode } from "./AgoraPoolClient.js";
 export { AgoraClient } from "./AgoraPoolClient.js";
 export type { AgoraArea, AreaScope, GlobalArea } from "./agentkit/area.js";
 export type {
-    AdvancedFeatures,
     AgentConfig,
     AgentConfigUpdate,
     AgentMessage,

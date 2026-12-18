@@ -46,17 +46,17 @@ export interface BaseLlmOptions {
      * Omit for standard OpenAI / Anthropic / Gemini endpoints.
      */
     vendor?: string;
-    /** MCP server configurations enabling the agent to call tools from external services. Requires `withTools(true)`. */
+    /** MCP server configurations enabling the agent to call tools from external services. */
     mcpServers?: McpServersItem[];
-    /** Inline synchronous REST tools exposed to the LLM for function calling. Requires `withTools(true)`. */
+    /** Inline synchronous REST tools exposed to the LLM for function calling. */
     tools?: LlmTool[];
 }
 
 /** Tool configuration shared by all MLLM vendor helpers. */
 export interface BaseMllmOptions {
-    /** MCP servers exposed to the MLLM. Requires `Agent.withTools()`. */
+    /** MCP servers exposed to the MLLM. */
     mcpServers?: McpServer[];
-    /** Inline synchronous REST tools exposed to the MLLM. Requires `Agent.withTools()`. */
+    /** Inline synchronous REST tools exposed to the MLLM. */
     tools?: LlmTool[];
 }
 
