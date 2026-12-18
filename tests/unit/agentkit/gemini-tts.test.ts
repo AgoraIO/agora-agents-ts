@@ -49,8 +49,8 @@ describe.each([Area.US, Area.EU, Area.AP])("Gemini TTS production in %s", (area)
             .withTts(tts)
             .createSession({ name: "test", channel: "test", agentUid: "1", remoteUids: ["100"] });
         await session.start();
-        await expect(session.say("hello")).rejects.toThrow(/not supported|unsupported|unavailable/i);
-        await expect(session.interrupt()).rejects.toThrow(/not supported|unsupported|unavailable/i);
+        await session.say("hello");
+        await session.interrupt();
         await expect(session.think("think")).rejects.toThrow(/not supported|unsupported|unavailable/i);
         await session.update({});
         await expect(session.getHistory()).rejects.toThrow(/not supported|unsupported|unavailable/i);
@@ -61,7 +61,7 @@ describe.each([Area.US, Area.EU, Area.AP])("Gemini TTS production in %s", (area)
             { headers: { "x-request": "kept" } },
         );
         await session.stop();
-        expect(fetchMock.mock.calls).toHaveLength(5);
+        expect(fetchMock.mock.calls).toHaveLength(7);
         expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).agent.pipeline.tts).toEqual({
             vendor: "gemini",
             credential: { mode: "byok", fields: { api_key: "test-key" } },
@@ -73,7 +73,7 @@ describe.each([Area.US, Area.EU, Area.AP])("Gemini TTS production in %s", (area)
             expect(new Headers(init?.headers).get("x-custom")).toBe("kept");
         }
         await client.sessions.list({});
-        expect(String(fetchMock.mock.calls[5]?.[0]).startsWith("https://preview.ai.agora.io/conversational-ai/")).toBe(
+        expect(String(fetchMock.mock.calls[7]?.[0]).startsWith("https://preview.ai.agora.io/conversational-ai/")).toBe(
             true,
         );
         expect(client.getCurrentURL()).toBe(productionUrl);

@@ -114,6 +114,7 @@ export type {
     HeyGenAvatarConfig,
     HeyGenAvatarOptions,
     HeyGenSampleRate,
+    InjectOptions,
     Labels,
     LemonSliceOptions,
     LiveAvatarAvatarConfig,
@@ -185,6 +186,7 @@ export type {
     SayOptions,
     SensetimeAvatarConfig,
     SensetimeAvatarOptions,
+    SessionActionReceipt,
     SessionInfo,
     SessionListResponse,
     SessionOptions,
@@ -431,6 +433,7 @@ export type {
 } from "./v3/index.js";
 export {
     AgoraV3Error,
+    IdempotencyKeyConflictError,
     PreconditionFailedError,
     V3Client,
     V3ConfigurationError,

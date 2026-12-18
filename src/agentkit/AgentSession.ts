@@ -7,6 +7,7 @@
 
 import type { AgoraClient } from "../AgoraPoolClient.js";
 import { V3Error } from "../v3/errors.js";
+import { normalizeSessionStatus } from "../v3/session-lifecycle.js";
 import type { Agent } from "./Agent.js";
 import type { AgoraArea } from "./area.js";
 import type { PresetInput } from "./presets.js";
@@ -16,7 +17,9 @@ import type {
     ConversationHistory,
     ConversationTurns,
     GetTurnsOptions,
+    InjectOptions,
     SayOptions,
+    SessionActionReceipt,
     SessionInfo,
     ThinkOptions,
     ThinkResponse,
@@ -235,8 +238,12 @@ export class AgentSession {
         this._status = "stopping";
 
         try {
-            await this._backend.stop(this._agentId);
-            this._status = "stopped";
+            const stopped = await this._backend.stop(this._agentId);
+            const next =
+                stopped && typeof stopped === "object" && "status" in stopped
+                    ? normalizeSessionStatus(stopped.status)
+                    : undefined;
+            this._status = next === "stopping" ? "stopping" : next === "failed" ? "error" : "stopped";
             this._finishLifecycle(lifecycle);
             this._emit("stopped", { agentId: this._agentId, sessionId: this._agentId });
         } catch (error) {
@@ -248,28 +255,57 @@ export class AgentSession {
         }
     }
 
+    private _activeId(operation: string): string {
+        if (this._status !== "running" && this._status !== "starting") {
+            throw new Error(`Cannot ${operation} in ${this._status} state`);
+        }
+        if (!this._agentId) {
+            throw new Error("No session ID available");
+        }
+        return this._agentId;
+    }
+
     /**
-     * Send a message to be spoken by the agent.
+     * Speak literal text through the agent's voice without calling the LLM
+     * (`POST /sessions/{id}:speak`). Not supported for realtime pipelines.
+     * A receipt confirms dispatch; retrying after a timeout may repeat the line.
      *
-     * @param text - The text to speak
-     * @param options - Optional speak options
+     * @param text - 1–512 UTF-8 bytes of non-blank text
+     * @param options - Busy handling (`interrupt`, `queue` or `drop`) and interruption policy
      */
-    async say(text: string, options?: SayOptions): Promise<void> {
-        throw new UnsupportedSessionOperationError("say");
+    async say(text: string, options?: SayOptions): Promise<SessionActionReceipt> {
+        return this._backend.speak(this._activeId("say"), text, options);
+    }
+
+    /** Alias for {@link say}, matching `POST /sessions/{id}:speak`. */
+    async speak(text: string, options?: SayOptions): Promise<SessionActionReceipt> {
+        return this.say(text, options);
     }
 
     /**
-     * Interrupt the agent while speaking or thinking.
+     * Send one user message to the running conversation and speak the model's reply
+     * (`POST /sessions/{id}:inject`). A receipt confirms dispatch.
+     *
+     * @param text - Non-blank user message
+     * @param options - Busy handling (one policy or per-state rules) and interruption policy
      */
-    async interrupt(): Promise<void> {
-        throw new UnsupportedSessionOperationError("interrupt");
+    async inject(text: string, options?: InjectOptions): Promise<SessionActionReceipt> {
+        return this._backend.inject(this._activeId("inject"), text, options);
     }
 
     /**
-     * Inject a text instruction into the current session pipeline.
+     * Stop current speech or response generation without ending the session
+     * (`POST /sessions/{id}:interrupt`, no body). Use {@link stop} to end the session.
+     */
+    async interrupt(): Promise<SessionActionReceipt> {
+        return this._backend.interrupt(this._activeId("interrupt"));
+    }
+
+    /**
+     * The v2 think action has no Platform equivalent. Use {@link inject} to send a user message.
      */
     async think(text: string, options?: ThinkOptions): Promise<ThinkResponse> {
-        throw new UnsupportedSessionOperationError("think");
+        throw new UnsupportedSessionOperationError("think", "Use inject() to send a user message");
     }
 
     /**

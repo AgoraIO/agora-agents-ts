@@ -69,7 +69,7 @@ export function isOpenAIGPTLiveConfig(config: unknown): boolean {
 }
 
 /** GPT Live v3 options. */
-export interface OpenAIGPTLiveOptions extends BaseMllmOptions {
+export interface OpenAIGPTLiveOptions extends Omit<BaseMllmOptions, "headers"> {
     apiKey: string;
     /** Full WebSocket URL, used verbatim except OpenAI's legacy /v1/live route. */
     url?: string;
@@ -92,8 +92,11 @@ export interface OpenAIGPTLiveOptions extends BaseMllmOptions {
     path?: string;
     /** Optional OpenAI-Alpha selector for preview contracts. Omitted by default. */
     alphaSelector?: string;
-    /** Extra provider request headers as a JSON string; protocol headers win. */
-    headers?: string;
+    /**
+     * A JSON object string is sent as the provider parameter `params.headers` (protocol headers win).
+     * An object is sent as non-sensitive WebSocket metadata in `pipeline.mllm.headers`.
+     */
+    headers?: string | Record<string, string>;
     /** Assistant silence boundary in ms; provider default 600. Zero disables inference. */
     outputIdleEndMs?: number;
     /** Caller silence boundary in ms; provider default 1500. */
@@ -120,7 +123,7 @@ export interface OpenAIGPTLiveOptions extends BaseMllmOptions {
 
 export class OpenAIGPTLive extends BaseMLLM {
     constructor(private readonly options: OpenAIGPTLiveOptions) {
-        super(options);
+        super({ ...options, headers: typeof options.headers === "object" ? options.headers : undefined });
         if (!options.apiKey) throw new Error("OpenAIGPTLive requires apiKey");
     }
 
@@ -134,7 +137,7 @@ export class OpenAIGPTLive extends BaseMLLM {
             ...(o.baseUrl !== undefined && { base_url: o.baseUrl }),
             ...(o.path !== undefined && { path: o.path }),
             ...(o.alphaSelector !== undefined && { alpha_selector: o.alphaSelector }),
-            ...(o.headers !== undefined && { headers: o.headers }),
+            ...(typeof o.headers === "string" && { headers: o.headers }),
             ...(o.outputIdleEndMs !== undefined && { output_idle_end_ms: o.outputIdleEndMs }),
             ...(o.inputIdleEndMs !== undefined && { input_idle_end_ms: o.inputIdleEndMs }),
             ...(o.outputSilencePeak !== undefined && { output_silence_peak: o.outputSilencePeak }),
@@ -202,8 +205,7 @@ export class OpenAIGPTLive extends BaseMLLM {
             ...(o.failureMessage !== undefined && { failure_message: o.failureMessage }),
             ...(o.inputModalities !== undefined && { input_modalities: o.inputModalities }),
             ...(o.outputModalities !== undefined && { output_modalities: o.outputModalities }),
-            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
-            ...(this.tools !== undefined && { tools: this.tools }),
+            ...this.sharedConfig,
         };
     }
 }
@@ -289,8 +291,7 @@ export class OpenAIRealtime extends BaseMLLM {
             ...(outputModalities && { output_modalities: outputModalities }),
             ...(this.options.failureMessage && { failure_message: this.options.failureMessage }),
             ...(turnDetection && { turn_detection: turnDetection }),
-            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
-            ...(this.tools !== undefined && { tools: this.tools }),
+            ...this.sharedConfig,
         };
     }
 }
@@ -348,7 +349,7 @@ export class AzureOpenAIRealtime extends BaseMLLM {
     }
 
     toConfig(): MllmConfig {
-        const { apiKey, url, model, voice, maxHistory, outputModalities, params, turnDetection } = this.options;
+        const { apiKey, url, model, voice, outputModalities, params, turnDetection } = this.options;
         const mergedParams = {
             ...(params?.model !== undefined && { model: params.model }),
             ...(params?.voice !== undefined && { voice: params.voice }),
@@ -362,11 +363,9 @@ export class AzureOpenAIRealtime extends BaseMLLM {
             api_key: apiKey,
             url,
             ...(hasParams && { params: mergedParams }),
-            ...(maxHistory !== undefined && { max_history: maxHistory }),
             ...(outputModalities && { output_modalities: outputModalities }),
             ...(turnDetection && { turn_detection: turnDetection }),
-            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
-            ...(this.tools !== undefined && { tools: this.tools }),
+            ...this.sharedConfig,
         };
     }
 }
@@ -483,8 +482,7 @@ export class GeminiLive extends BaseMLLM {
             ...(outputModalities && { output_modalities: outputModalities }),
             ...(this.options.failureMessage && { failure_message: this.options.failureMessage }),
             ...(turnDetection && { turn_detection: turnDetection }),
-            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
-            ...(this.tools !== undefined && { tools: this.tools }),
+            ...this.sharedConfig,
         };
     }
 }
@@ -591,8 +589,7 @@ export class VertexAI extends BaseMLLM {
             ...(outputModalities && { output_modalities: outputModalities }),
             ...(this.options.failureMessage && { failure_message: this.options.failureMessage }),
             ...(turnDetection && { turn_detection: turnDetection }),
-            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
-            ...(this.tools !== undefined && { tools: this.tools }),
+            ...this.sharedConfig,
         };
     }
 }
@@ -681,8 +678,7 @@ export class XaiGrok extends BaseMLLM {
             ...(outputModalities && { output_modalities: outputModalities }),
             ...(failureMessage && { failure_message: failureMessage }),
             ...(turnDetection && { turn_detection: turnDetection }),
-            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
-            ...(this.tools !== undefined && { tools: this.tools }),
+            ...this.sharedConfig,
         };
     }
 }
@@ -749,8 +745,7 @@ export class QwenOmni extends BaseCNMLLM {
             ...(inputModalities && { input_modalities: inputModalities }),
             ...(outputModalities && { output_modalities: outputModalities }),
             ...(turnDetection && { turn_detection: turnDetection }),
-            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
-            ...(this.tools !== undefined && { tools: this.tools }),
+            ...this.sharedConfig,
         };
     }
 }

@@ -40,9 +40,9 @@ it("keeps provider credentials out of stage params", () => {
 });
 
 it("checks numeric RTC IDs and requires salt for GCM2", () => {
-    const transport = { type: "rtc" as const, channel: "room", uid: 0, subscribe_uids: [4294967295] };
+    const transport = { type: "rtc" as const, channel: "room", uid: 0, subscribe_uids: [2147483647] };
     validateSessionStart({ agent_id: "a", transport });
-    for (const uid of [0, -1, 1.5, 4294967296])
+    for (const uid of [0, -1, 1.5, 2147483648, 4294967295])
         expect(() =>
             validateSessionStart({ agent_id: "a", transport: { ...transport, subscribe_uids: [uid] } }),
         ).toThrow();

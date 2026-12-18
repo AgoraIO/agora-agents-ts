@@ -28,7 +28,7 @@ RTC sessions support token authentication. For phone calls, numbers and campaign
 
 ## Realtime sessions and preview access
 
-Use `withMllm` with a single realtime vendor. AgentKit sets `pipeline.mode` to `realtime` and puts the provider under `pipeline.mllm`. Leave out the separate speech recognition, LLM, TTS, silence and cascaded turn settings. Set instructions and initial messages on the agent. Configure realtime voice detection on the vendor.
+Use `withMllm` with a single realtime vendor. AgentKit sets `pipeline.mode` to `realtime`, puts the provider under `pipeline.mllm`, and places realtime `turn_detection` and optional `silence_config` directly on `pipeline`. Leave out the separate speech recognition, LLM, TTS, and cascaded turn settings. Set instructions and initial messages on the agent. Configure realtime voice detection, `headers`, and `maxHistory` on the vendor.
 
 The contract lists `openai`, `azure`, `gemini`, `vertexai`, `openai_gpt_live` and `xai`. Supply a secret reference for a saved agent. An ephemeral session also accepts a direct provider credential. Vertex AI takes either an API key or an ADC credential string. Azure requires a `wss://` resource URL. Gemini and Vertex AI use provider-managed endpoints.
 
@@ -283,7 +283,7 @@ This saves an LLM configuration; configure the complete supported pipeline befor
 
 Saved BYOK credentials require explicit secret references; ephemeral input accepts inline credentials. The SDK does not create secret sets automatically. Secret set names and newly written keys use 1–64 ASCII letters, digits, or underscores. Secret values are write-only. `secretRef(set,key)` creates a validated reference string without a request. Direct conversion to the old inline wire format still rejects references, while `createSession()` uses ephemeral startup. Variables are definitions; runtime values belong to session `values`. `extract:true` requires a description. `dataPolicy.retention:'none'` disables post-call extraction.
 
-Secret and number creation do not accept idempotency keys. Existing keys can be rotated through `secrets.setKey`; conditional set and key operations use their respective ETags.
+Secret creation accepts an optional `idempotencyKey` (`Idempotency-Key` header). Number creation does not accept idempotency keys. Existing keys can be rotated through `secrets.setKey`; conditional set and key operations use their respective ETags.
 
 ## 4. Update and handle conflicts
 
@@ -326,4 +326,4 @@ SAL/voiceprint is deferred. RTM/data-channel and metrics/error-message switches 
 
 The [OpenAPI handoff](../../openapi.yaml) and [JSON generation snapshot](../../src/v3/openapi.json) describe the same corrected contract, including cascaded pipelines and 24-hour idempotency. `python3 scripts/generate-v3-preview.py` regenerates wire types, resource methods, and mapping validators from that single JSON snapshot; run the repository formatter afterward. The handwritten session adapter preserves lifecycle normalization and survives regeneration. This remains a custom generator, not Fern; `.fernignore` protects the source and handoff. Schema inclusion does not claim that every rollout-dependent feature is live.
 
-See the [32-operation reference](../reference/v3.md). Tests are mocked and examples are compiled; no live endpoint verification is claimed.
+See the [35-operation reference](../reference/v3.md). Tests are mocked and examples are compiled; no live endpoint verification is claimed.

@@ -6,20 +6,43 @@ import type { AgentCreateRequest, SessionStartOptions, TelephonyTransport } from
 import type { Agent } from "./Agent.js";
 import { AgentSession } from "./AgentSession.js";
 import { ExpiresIn, generateConvoAIToken } from "./token.js";
-import type { AgentConfigUpdate, CallOptions, SessionInfo, SessionOptions } from "./types.js";
+import type {
+    AgentConfigUpdate,
+    CallOptions,
+    InjectOptions,
+    SayOptions,
+    SessionActionReceipt,
+    SessionInfo,
+    SessionOptions,
+} from "./types.js";
 
 export interface SessionBackend {
     start?(): Promise<{ id: string; status: "starting" | "running" }>;
-    stop(id: string): Promise<void>;
+    stop(id: string): Promise<{ status?: string } | void>;
     update(id: string, config: AgentConfigUpdate): Promise<void>;
     getInfo(id: string): Promise<SessionInfo>;
+    speak(id: string, text: string, options?: SayOptions): Promise<SessionActionReceipt>;
+    inject(id: string, text: string, options?: InjectOptions): Promise<SessionActionReceipt>;
+    interrupt(id: string): Promise<SessionActionReceipt>;
 }
 /** The operation is not available on a v3 Platform session. A {@link V3ValidationError}. */
 export class UnsupportedSessionOperationError extends V3ValidationError {
-    constructor(operation: string) {
-        super(`${operation} is not supported by this session backend; start, stop, getInfo and update are available`);
+    constructor(operation: string, hint?: string) {
+        super(
+            `${operation} is not supported by this session backend; start, stop, getInfo, update, say, inject and interrupt are available${hint ? `. ${hint}` : ""}`,
+        );
         this.name = "UnsupportedSessionOperationError";
     }
+}
+function actionOptions(options: object | undefined, label: string): Record<string, unknown> {
+    if (options === undefined) return {};
+    if (!options || typeof options !== "object" || Array.isArray(options))
+        throw new V3ValidationError(`${label} options must be an object`);
+    for (const key of Object.keys(options))
+        if (!["ifBusy", "interruption"].includes(key))
+            throw new V3ValidationError(`${label} does not support ${key}; use ifBusy or interruption`);
+    const { ifBusy, interruption } = options as SayOptions | InjectOptions;
+    return JSON.parse(JSON.stringify({ if_busy: ifBusy, interruption }));
 }
 registerV3ErrorClass(UnsupportedSessionOperationError, "UnsupportedSessionOperationError");
 /** Validate mixed transports before replacing internal RTC placeholders. */
@@ -159,7 +182,10 @@ export function createStoredSession(
                 });
             }
             successfullyStarted = true;
-            return { id: result.agent_session_id, status: result.status === "STARTING" ? "starting" : "running" };
+            return {
+                id: result.agent_session_id,
+                status: result.status === "starting" || result.status === "idle" ? "starting" : "running",
+            };
         },
         ...sessionControls(client),
     };
@@ -179,7 +205,7 @@ export function createStoredSession(
 export function sessionControls(client: AgoraClient): SessionBackend {
     return {
         async stop(id) {
-            await client.sessions.stop({ agentSessionId: id });
+            return client.sessions.stop({ agentSessionId: id });
         },
         async update(id, config) {
             const input = config as Record<string, any>;
@@ -247,8 +273,20 @@ export function sessionControls(client: AgoraClient): SessionBackend {
             await client.sessions.update({ agentSessionId: id, ...patch });
         },
         async getInfo(id) {
-            const info = await client.sessions.get({ agentSessionId: id });
-            return { ...info, message: info.message ?? undefined, stop_ts: info.stop_ts ?? undefined };
+            return client.sessions.get({ agentSessionId: id });
+        },
+        async speak(id, text, options) {
+            return client.sessions.speak({ agentSessionId: id, text, ...actionOptions(options, "say") });
+        },
+        async inject(id, text, options) {
+            return client.sessions.inject({
+                agentSessionId: id,
+                messages: [{ role: "user", content: text }],
+                ...actionOptions(options, "inject"),
+            });
+        },
+        async interrupt(id) {
+            return client.sessions.interrupt({ agentSessionId: id });
         },
     };
 }

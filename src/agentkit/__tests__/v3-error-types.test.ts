@@ -8,6 +8,7 @@
 import type { AnyV3Error, V3ErrorCategory } from "../../index.js";
 import {
     AgoraV3Error,
+    IdempotencyKeyConflictError,
     PreconditionFailedError,
     UnsupportedFieldError,
     V3ConnectionError,
@@ -32,6 +33,10 @@ function _narrowByCategory(error: AnyV3Error): number | string | undefined {
 function _narrowByInstanceof(error: unknown): V3ErrorCategory | number | undefined {
     if (error instanceof PreconditionFailedError) {
         const _latest: Promise<unknown> = error.latest();
+        return error.statusCode;
+    }
+    if (error instanceof IdempotencyKeyConflictError) {
+        const _reason: string | undefined = error.reason;
         return error.statusCode;
     }
     if (error instanceof V3Error) return error.statusCode;

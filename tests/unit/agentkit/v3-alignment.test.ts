@@ -4,11 +4,13 @@ import {
     Agent,
     AgoraClient,
     Area,
+    IdempotencyKeyConflictError,
     OpenAI,
     SavedAgent,
     SensetimeAvatar,
     SpatiusAvatar,
     secretRef,
+    V3Error,
 } from "../../../src/index.js";
 
 const reply = (body: unknown, status = 200) =>
@@ -79,19 +81,35 @@ describe("engineering public contract", () => {
         );
         expect(new Headers(req(fetch).init.headers).get("authorization")).toMatch(/^agora token=.+/);
     });
-    it.each(["secrets", "numbers"] as const)("rejects obsolete %s create idempotency arguments", async (resource) => {
+    it("rejects obsolete numbers create idempotency arguments", async () => {
         const { client, fetch } = setup();
-        const data =
-            resource === "secrets"
-                ? { name: "a", secrets: { k: "v" } }
-                : { number: "+123", sip_trunk: { hostname: "sip.example" } };
-        await expect((client[resource].create as any)({ ...data, idempotencyKey: "old" })).rejects.toThrow(
+        const data = { number: "+123", sip_trunk: { hostname: "sip.example" } };
+        await expect((client.numbers.create as any)({ ...data, idempotencyKey: "old" })).rejects.toThrow(
             "idempotencyKey",
         );
-        await expect((client[resource].create as any)(data, { headers: { "Idempotency-Key": "old" } })).rejects.toThrow(
+        await expect((client.numbers.create as any)(data, { headers: { "Idempotency-Key": "old" } })).rejects.toThrow(
             "Idempotency-Key",
         );
         expect(fetch).not.toHaveBeenCalled();
+    });
+    it("sends an optional Idempotency-Key header on secret set creation and surfaces key conflicts", async () => {
+        const { client, fetch } = setup([
+            reply({ name: "a", keys: ["k"], create_ts: 1, update_ts: 1 }, 201),
+            reply({ detail: "duplicate", reason: "IdempotencyKeyConflict" }, 409),
+        ]);
+        await client.secrets.create({ name: "a", secrets: { k: "v" }, idempotencyKey: "secret-key-1" });
+        expect(new Headers(req(fetch).init.headers).get("Idempotency-Key")).toBe("secret-key-1");
+        expect(body(fetch)).toEqual({ name: "a", secrets: { k: "v" } });
+        const error = await client.secrets
+            .create({ name: "a", secrets: { k: "v" }, idempotencyKey: "secret-key-1" })
+            .catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(IdempotencyKeyConflictError);
+        expect(error).toBeInstanceOf(V3Error);
+        expect(error).toMatchObject({ statusCode: 409, reason: "IdempotencyKeyConflict", detail: "duplicate" });
+        await expect(
+            client.secrets.create({ name: "a", secrets: { k: "v" }, idempotencyKey: "has space" }),
+        ).rejects.toThrow("ASCII");
+        expect(fetch).toHaveBeenCalledTimes(2);
     });
     it("omits managed endpoints while preserving BYOK URLs", async () => {
         const { client, fetch } = setup([reply(stored), reply(stored)]);
@@ -203,7 +221,13 @@ describe("engineering public contract", () => {
         const result = await client.sessions
             .start({ agent_id: "saved", transport: { type: "rtc", channel: "r", uid: "1", subscribe_uids: ["2"] } })
             .withRawResponse();
-        expect(result.data).toEqual({ agent_session_id: "s", create_ts: 42, status: "RUNNING" });
+        expect(result.data).toEqual({
+            agent_session_id: "s",
+            create_ts: 42,
+            status: "running",
+            stop_ts: null,
+            failure: null,
+        });
         expect(result.rawResponse.status).toBe(201);
         expect(result.rawResponse.headers.get("Idempotent-Replayed")).toBe("true");
     });
@@ -331,8 +355,8 @@ describe("engineering public contract", () => {
         { remoteUids: [] },
         { remoteUids: ["2", "3"] },
         { maxDuration: 0 },
-        { maxDuration: 3601 },
-        { idleTimeout: 3601 },
+        { maxDuration: 259201 },
+        { idleTimeout: 259201 },
         { gracefulStop: { timeout_ms: 120001 } },
         { clientReference: "old" },
     ])("rejects unsupported/invalid session options", (extra) => {

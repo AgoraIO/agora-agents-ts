@@ -244,7 +244,7 @@ describe("latest public contract", () => {
         await client.numbers.create({
             number: "+12025550123",
             sip_trunk: { hostname: "sip.example", allowed_ips: ["203.0.113.1"] },
-            inbound: { agent: "agent", call_policy: { end_call: { on_conversation_complete: true } } },
+            inbound: { agent_id: "agent", call_policy: { end_call: { on_user_request: true } } },
         });
         expect(body(fetch, 1).sip_trunk.allowed_ips).toEqual(["203.0.113.1"]);
     });

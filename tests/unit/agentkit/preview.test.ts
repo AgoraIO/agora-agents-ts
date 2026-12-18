@@ -295,14 +295,14 @@ describe("session-scoped preview routing", () => {
         const session = withGeminiAsr(new Agent({ client })).createSession(sessionOptions());
 
         await session.start();
-        await expect(session.say("hello")).rejects.toThrow(/not supported|unsupported|unavailable/i);
-        await expect(session.interrupt()).rejects.toThrow(/not supported|unsupported|unavailable/i);
+        await session.say("hello");
+        await session.interrupt();
         await expect(session.getHistory()).rejects.toThrow(/not supported|unsupported|unavailable/i);
         await session.stop();
         await client.agents.list({ appid: "test-app-id-0123456789abcdefghij" });
         await client.stopAgent("agent-2");
 
-        expect(fetchMock.mock.calls.length).toBe(4);
+        expect(fetchMock.mock.calls.length).toBe(6);
         for (const [url, init] of fetchMock.mock.calls) {
             const headers = new Headers(init?.headers);
             expect(String(url).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
@@ -397,11 +397,11 @@ test("legacy GPT Live integration routes the full session to production without 
         .withMllm(new OpenAIGPTLive({ apiKey: "test", outputIdleEndMs: 0 }))
         .createSession(sessionOptions());
     await session.start();
-    await expect(session.say("hello")).rejects.toThrow(/not supported|unsupported|unavailable/i);
-    await expect(session.interrupt()).rejects.toThrow(/not supported|unsupported|unavailable/i);
+    await session.say("hello");
+    await session.interrupt();
     await expect(session.getHistory()).rejects.toThrow(/not supported|unsupported|unavailable/i);
     await session.stop();
-    expect(fetchMock.mock.calls).toHaveLength(2);
+    expect(fetchMock.mock.calls).toHaveLength(4);
     for (const [url, init] of fetchMock.mock.calls) {
         expect(String(url).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
         expect(new Headers(init?.headers).get("agora-feature")).toBeNull();
@@ -439,12 +439,12 @@ test("Gemini 3.8 MLLM routes its full session through production", async () => {
         .withGreeting("Hello")
         .createSession(sessionOptions());
     await session.start();
-    await expect(session.say("hello")).rejects.toThrow(/not supported|unsupported|unavailable/i);
-    await expect(session.interrupt()).rejects.toThrow(/not supported|unsupported|unavailable/i);
+    await session.say("hello");
+    await session.interrupt();
     await expect(session.getHistory()).rejects.toThrow(/not supported|unsupported|unavailable/i);
     await session.stop();
 
-    expect(fetchMock.mock.calls).toHaveLength(2);
+    expect(fetchMock.mock.calls).toHaveLength(4);
     for (const [url, init] of fetchMock.mock.calls) {
         expect(String(url).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
         expect(new Headers(init?.headers).get("agora-feature")).toBe("wrong");

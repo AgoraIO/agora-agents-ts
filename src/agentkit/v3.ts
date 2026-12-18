@@ -118,6 +118,8 @@ export function toV3Module(
             "vendor",
             "url",
             "model",
+            "headers",
+            "max_history",
             "turn_detection",
             "input_modalities",
             "output_modalities",
@@ -250,8 +252,8 @@ export function toV3Module(
         errors.push(`${path}.skip_patterns`);
     }
     if (kind === "mllm") {
-        const turn = result.turn_detection;
-        if (turn?.mode) result.turn_detection = { ...turn[turn.mode + "_config"], type: turn.mode };
+        // Realtime turn detection belongs to the pipeline; buildV3Agent moves it there.
+        if (result.turn_detection !== undefined) result.turn_detection = realtimeTurns(result.turn_detection, errors);
         if (Object.keys(fields).length !== 1) errors.push("pipeline.mllm.credential");
         if (["gemini", "vertexai"].includes(c.vendor) || !result.url) delete result.url;
         if (c.vendor === "azure" && !result.url) errors.push("pipeline.mllm.url");
@@ -298,6 +300,25 @@ function turns(c: Map, errors: string[]): Map {
     }
     const wait = c.endOfSpeech?.maxWaitMs;
     if (wait !== undefined && wait !== -1 && wait < 500) errors.push("turnDetection.end_of_speech.max_wait_ms");
+    return result;
+}
+const SENSITIVITY: Record<string, string> = {
+    START_SENSITIVITY_HIGH: "high",
+    START_SENSITIVITY_LOW: "low",
+    END_SENSITIVITY_HIGH: "high",
+    END_SENSITIVITY_LOW: "low",
+};
+/** Map a v2 `{mode, <mode>_config}` MLLM turn detection, or a v3 `{type}` value, to `RealtimeTurnDetection`. */
+function realtimeTurns(value: unknown, errors: string[]): Map | undefined {
+    if (!object(value)) {
+        errors.push("pipeline.turn_detection");
+        return undefined;
+    }
+    const turn = value as Map;
+    if (!turn.mode && !turn.type) errors.push("pipeline.turn_detection.type");
+    const result: Map = turn.mode ? { ...turn[`${turn.mode}_config`], type: turn.mode } : { ...turn };
+    for (const key of ["start_of_speech_sensitivity", "end_of_speech_sensitivity"])
+        if (typeof result[key] === "string") result[key] = SENSITIVITY[result[key]] ?? result[key].toLowerCase();
     return result;
 }
 function validateContract(value: any, schema: any, path: string): string[] {
@@ -370,10 +391,18 @@ function validateContract(value: any, schema: any, path: string): string[] {
     }
     if (schema.type === "object" || schema.properties) {
         if (!object(value)) return [path];
+        const entries = Object.entries(value);
+        if (
+            (schema.minProperties !== undefined && entries.length < schema.minProperties) ||
+            (schema.maxProperties !== undefined && entries.length > schema.maxProperties)
+        )
+            return [path];
         const errors = (schema.required ?? [])
             .filter((k: string) => value[k] === undefined)
             .map((k: string) => `${path}.${k}`);
-        for (const [key, v] of Object.entries(value)) {
+        for (const [key, v] of entries) {
+            if (schema.propertyNames && validateContract(key, schema.propertyNames, `${path}.${key}`).length)
+                errors.push(`${path}.${key}`);
             const child =
                 schema.properties?.[key] ??
                 Object.entries(schema.patternProperties ?? {}).find(([pattern]) => new RegExp(pattern).test(key))?.[1];
@@ -396,9 +425,13 @@ export function buildV3Agent(
     if ("parameters" in config) errors.push("parameters");
     const pipeline: Map = { mode: config.mllm ? "realtime" : "cascaded" };
     if (config.mllm) {
-        if (config.stt || config.llm || config.tts || config.turnDetection || config.silence)
-            throw new UnsupportedFieldError(["realtime cannot include cascaded stages, turn detection or silence"]);
-        pipeline.mllm = toV3Module(config.mllm, "mllm", errors);
+        if (config.stt || config.llm || config.tts || config.turnDetection)
+            throw new UnsupportedFieldError([
+                "realtime cannot include cascaded stages or cascaded turn detection; configure turn detection on the MLLM vendor",
+            ]);
+        const { turn_detection: turnDetection, ...mllm } = toV3Module(config.mllm, "mllm", errors);
+        pipeline.mllm = mllm;
+        if (turnDetection !== undefined) pipeline.turn_detection = turnDetection;
     }
     for (const [key, kind] of [
         ["stt", "asr"],
@@ -504,13 +537,21 @@ export function savePatch(previous: V3.AgentResponse, desired: V3.AgentCreateReq
         for (const [key, value] of Object.entries(old)) {
             // Resolved credentials contain read-only metadata; never echo or diff it.
             if (key === "credential" && module) continue;
-            if (
-                path === "pipeline" &&
-                (next.mode === "realtime"
-                    ? ["asr", "llm", "tts", "turn_detection", "silence_config"].includes(key)
-                    : key === "mllm")
-            )
-                continue;
+            // The pipeline is optional but non-nullable: omitting it keeps the saved pipeline.
+            if (path === "" && key === "pipeline" && !(key in next)) continue;
+            if (path === "pipeline") {
+                if (next.mode === "realtime" ? ["asr", "llm", "tts"].includes(key) : key === "mllm") continue;
+                // Realtime turn-detection variants reject null members, and a mode switch changes the
+                // shape of turn and silence settings, so replace those objects as a whole.
+                const switched = old.mode !== undefined && next.mode !== undefined && old.mode !== next.mode;
+                if (
+                    (key === "turn_detection" && (switched || next.mode === "realtime")) ||
+                    (key === "silence_config" && switched)
+                ) {
+                    if (!(key in next)) result[key] = null;
+                    continue;
+                }
+            }
             if (!(key in next)) result[key] = null;
             else if (object(value) && object(next[key]))
                 result[key] = merge(value, next[key], path ? `${path}.${key}` : key);
@@ -576,9 +617,12 @@ export async function saveAgent(
     return new SavedAgent(client, response.data, etag(response));
 }
 export interface AssignNumberOptions {
+    /** Maximum call length in seconds, converted to `max_call_duration_ms`. Use either this or `maxCallDurationMs`. */
     maxCallDurationSeconds?: number;
+    /** Maximum call length in milliseconds (1000–259200000). */
+    maxCallDurationMs?: number;
     maxSilenceDurationMs?: number;
-    /** Full inbound policy, including end_call. Named duration options take precedence. */
+    /** Full inbound policy, including end_call and transfer rules. Named duration options take precedence. */
     callPolicy?: V3.InboundCallPolicy;
 }
 type DeepReadonly<T> = { readonly [K in keyof T]: DeepReadonly<T[K]> };
@@ -642,7 +686,7 @@ export class SavedAgent {
     async listNumbers(): Promise<V3.NumberResponse[]> {
         const assigned: V3.NumberResponse[] = [];
         for await (const number of this.client.numbers.listAll({ limit: 100 })) {
-            if (number.inbound?.agent === this.id) assigned.push(number);
+            if (number.inbound?.agent_id === this.id) assigned.push(number);
         }
         return assigned;
     }
@@ -657,9 +701,17 @@ export class SavedAgent {
         agent: string | null,
         options: AssignNumberOptions = {},
     ): Promise<V3.NumberResponse> {
+        if (options.maxCallDurationSeconds !== undefined && options.maxCallDurationMs !== undefined)
+            throw new V3ValidationError("Use maxCallDurationSeconds or maxCallDurationMs, not both");
+        const seconds = options.maxCallDurationSeconds;
+        if (seconds !== undefined && (!Number.isFinite(seconds) || seconds <= 0))
+            throw new V3ValidationError("maxCallDurationSeconds must be a positive number");
         const policy = clean({
             ...options.callPolicy,
-            max_call_duration_seconds: options.maxCallDurationSeconds ?? options.callPolicy?.max_call_duration_seconds,
+            max_call_duration_ms:
+                options.maxCallDurationMs ??
+                (seconds === undefined ? undefined : Math.round(seconds * 1000)) ??
+                options.callPolicy?.max_call_duration_ms,
             max_silence_duration_ms: options.maxSilenceDurationMs ?? options.callPolicy?.max_silence_duration_ms,
         });
         let id: string | undefined;
@@ -683,7 +735,7 @@ export class SavedAgent {
                     id,
                     ifMatch: etag(current),
                     inbound: {
-                        agent,
+                        agent_id: agent,
                         ...(agent !== null ? { call_policy: policy } : {}),
                     },
                 });
