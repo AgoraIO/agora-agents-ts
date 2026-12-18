@@ -33,42 +33,32 @@ describe("turn playback metadata", () => {
         >().toEqualTypeOf<Agora.GetTurnsAgentsResponse.Turns.Item.End.Metadata>();
     });
 
-    test.each(cases)("preserves $name through response parsing and pagination", async ({ end }) => {
-        const pages: number[] = [];
-        const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
-            if (init?.method === "POST") {
-                return new Response(JSON.stringify({ agent_id: "agent-1" }), { status: 200 });
-            }
-            const url = new URL(String(input));
-            expect(url.pathname.endsWith("/agents/agent-1/turns")).toBe(true);
-            const page = Number(url.searchParams.get("page_index") ?? 1);
-            pages.push(page);
-            const response: Agora.GetTurnsAgentsResponse = {
-                pagination: { page_index: page, is_last_page: page === 2 },
-                turns: [{ turn_id: page, end }],
-            };
-            return new Response(JSON.stringify(response), { status: 200 });
-        });
+    test.each(cases)("accepts $name in generated playback metadata", ({ end }) => {
+        const turn: ConversationSessionTurn = { turn_id: 1, end };
+        expect(turn.end?.metadata).toEqual(end.metadata);
+    });
+
+    test("v3 rejects playback reads without calling legacy routes", async () => {
+        const fetchMock = vi
+            .fn<typeof fetch>()
+            .mockResolvedValue(
+                new Response(JSON.stringify({ agent_session_id: "session", status: "RUNNING", create_ts: 1 })),
+            );
         const client = new AgoraClient({
             area: Area.US,
             appId: "0".repeat(32),
             appCertificate: "1".repeat(32),
             fetch: fetchMock,
         });
-        const session = new Agent({ client, pipelineId: "pipeline-id" }).createSession({
+        const session = new Agent({ client }).createSession({
             channel: "test",
             token: "rtc-token",
             agentUid: "1",
             remoteUids: ["100"],
         });
         await session.start();
-        const page = await session.getTurns({ page_index: 1, page_size: 1 });
-        expect(page.turns).toEqual([{ turn_id: 1, end }]);
-        const all = await session.getAllTurns({ page_size: 1 });
-        expect(all.turns).toEqual([
-            { turn_id: 1, end },
-            { turn_id: 2, end },
-        ]);
-        expect(pages).toEqual([1, 1, 2]);
+        await expect(session.getTurns()).rejects.toThrow(/not supported/);
+        await expect(session.getAllTurns()).rejects.toThrow(/not supported/);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 });

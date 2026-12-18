@@ -271,6 +271,62 @@ export const contract: Record<string, any> = {
                 if: {
                     allOf: [
                         {
+                            properties: {
+                                vendor: {
+                                    enum: ["rtzr"],
+                                },
+                            },
+                            required: ["vendor"],
+                        },
+                        {
+                            properties: {
+                                credential: {
+                                    properties: {
+                                        mode: {
+                                            const: "byok",
+                                        },
+                                    },
+                                    type: "object",
+                                    required: ["mode"],
+                                },
+                            },
+                            required: ["credential"],
+                        },
+                    ],
+                },
+                then: {
+                    properties: {
+                        credential: {
+                            anyOf: [
+                                {
+                                    properties: {
+                                        fields: {
+                                            properties: {
+                                                client_id: {
+                                                    type: "string",
+                                                    minLength: 1,
+                                                },
+                                                client_secret: {
+                                                    type: "string",
+                                                    minLength: 1,
+                                                },
+                                            },
+                                            additionalProperties: false,
+                                            type: "object",
+                                            required: ["client_id", "client_secret"],
+                                        },
+                                    },
+                                    required: ["fields"],
+                                },
+                            ],
+                        },
+                    },
+                },
+            },
+            {
+                if: {
+                    allOf: [
+                        {
                             anyOf: [
                                 {
                                     properties: {
@@ -306,6 +362,7 @@ export const contract: Record<string, any> = {
                                                     "google",
                                                     "microsoft",
                                                     "openai",
+                                                    "rtzr",
                                                     "sarvam",
                                                     "smallestai",
                                                     "speechmatics",
@@ -5482,6 +5539,62 @@ export const contract: Record<string, any> = {
                 if: {
                     allOf: [
                         {
+                            properties: {
+                                vendor: {
+                                    enum: ["rtzr"],
+                                },
+                            },
+                            required: ["vendor"],
+                        },
+                        {
+                            properties: {
+                                credential: {
+                                    properties: {
+                                        mode: {
+                                            const: "byok",
+                                        },
+                                    },
+                                    required: ["mode"],
+                                    type: "object",
+                                },
+                            },
+                            required: ["credential"],
+                        },
+                    ],
+                },
+                then: {
+                    properties: {
+                        credential: {
+                            anyOf: [
+                                {
+                                    properties: {
+                                        fields: {
+                                            additionalProperties: false,
+                                            properties: {
+                                                client_id: {
+                                                    minLength: 1,
+                                                    type: "string",
+                                                },
+                                                client_secret: {
+                                                    minLength: 1,
+                                                    type: "string",
+                                                },
+                                            },
+                                            required: ["client_id", "client_secret"],
+                                            type: "object",
+                                        },
+                                    },
+                                    required: ["fields"],
+                                },
+                            ],
+                        },
+                    },
+                },
+            },
+            {
+                if: {
+                    allOf: [
+                        {
                             anyOf: [
                                 {
                                     properties: {
@@ -5517,6 +5630,7 @@ export const contract: Record<string, any> = {
                                                     "google",
                                                     "microsoft",
                                                     "openai",
+                                                    "rtzr",
                                                     "sarvam",
                                                     "smallestai",
                                                     "speechmatics",

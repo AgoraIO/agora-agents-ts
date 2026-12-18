@@ -257,9 +257,12 @@ describe("Gemini 3.5 Transcribe ASR (GA)", () => {
 
 describe("session-scoped preview routing", () => {
     test("sends Gemini ASR sessions to the GA endpoint without a preview gate", async () => {
-        const fetchMock = vi
-            .fn<typeof fetch>()
-            .mockImplementation(async () => new Response(JSON.stringify({ agent_id: "agent-1" }), { status: 200 }));
+        const fetchMock = vi.fn<typeof fetch>().mockImplementation(
+            async () =>
+                new Response(JSON.stringify({ status: "RUNNING", create_ts: 1, agent_session_id: "agent-1" }), {
+                    status: 200,
+                }),
+        );
 
         const session = withGeminiAsr(new Agent({ client: createClient(fetchMock) })).createSession(sessionOptions());
 
@@ -277,21 +280,29 @@ describe("session-scoped preview routing", () => {
         const fetchMock = vi.fn<typeof fetch>().mockImplementation(
             async () =>
                 // Superset body: satisfies the start, history, and paginated list shapes alike.
-                new Response(JSON.stringify({ agent_id: "agent-1", data: { list: [] } }), { status: 200 }),
+                new Response(
+                    JSON.stringify({
+                        status: "RUNNING",
+                        create_ts: 1,
+                        agent_session_id: "agent-1",
+                        data: { list: [] },
+                    }),
+                    { status: 200 },
+                ),
         );
         const client = createClient(fetchMock);
 
         const session = withGeminiAsr(new Agent({ client })).createSession(sessionOptions());
 
         await session.start();
-        await session.say("hello");
-        await session.interrupt();
-        await session.getHistory();
+        await expect(session.say("hello")).rejects.toThrow(/not supported|unsupported|unavailable/i);
+        await expect(session.interrupt()).rejects.toThrow(/not supported|unsupported|unavailable/i);
+        await expect(session.getHistory()).rejects.toThrow(/not supported|unsupported|unavailable/i);
         await session.stop();
         await client.agents.list({ appid: "test-app-id-0123456789abcdefghij" });
         await client.stopAgent("agent-2");
 
-        expect(fetchMock.mock.calls.length).toBe(7);
+        expect(fetchMock.mock.calls.length).toBe(4);
         for (const [url, init] of fetchMock.mock.calls) {
             const headers = new Headers(init?.headers);
             expect(String(url).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
@@ -300,16 +311,19 @@ describe("session-scoped preview routing", () => {
     });
 
     test("GA routing preserves caller-supplied headers", async () => {
-        const fetchMock = vi
-            .fn<typeof fetch>()
-            .mockImplementation(async () => new Response(JSON.stringify({ agent_id: "agent-1" }), { status: 200 }));
+        const fetchMock = vi.fn<typeof fetch>().mockImplementation(
+            async () =>
+                new Response(JSON.stringify({ status: "RUNNING", create_ts: 1, agent_session_id: "agent-1" }), {
+                    status: 200,
+                }),
+        );
 
         const client = createClient(fetchMock, { "agora-feature": "", "x-custom": "kept" });
 
         const session = withGeminiAsr(new Agent({ client })).createSession(sessionOptions());
         await session.start();
         await session.raw.get(
-            { appid: "test-app-id-0123456789abcdefghij", agentId: "agent-1" },
+            { appid: "test-app-id-0123456789abcdefghij", agentSessionId: "agent-1" },
             { headers: { "agora-feature": "" } },
         );
 
@@ -321,9 +335,11 @@ describe("session-scoped preview routing", () => {
     });
 
     test("keeps GA sessions on the regional production endpoint", async () => {
-        const fetchMock = vi
-            .fn<typeof fetch>()
-            .mockResolvedValue(new Response(JSON.stringify({ agent_id: "agent-1" }), { status: 200 }));
+        const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+            new Response(JSON.stringify({ status: "RUNNING", create_ts: 1, agent_session_id: "agent-1" }), {
+                status: 200,
+            }),
+        );
         const client = createClient(fetchMock);
         const session = new Agent({ client })
             .withStt(new DeepgramSTT({ apiKey: "test" }))
@@ -353,9 +369,11 @@ describe("preview feature detection", () => {
     });
 
     test("standard AgoraClient accepts Gemini ASR", async () => {
-        const fetchMock = vi
-            .fn<typeof fetch>()
-            .mockResolvedValue(new Response(JSON.stringify({ agent_id: "agent-1" }), { status: 200 }));
+        const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+            new Response(JSON.stringify({ status: "RUNNING", create_ts: 1, agent_session_id: "agent-1" }), {
+                status: 200,
+            }),
+        );
         const session = withGeminiAsr(new Agent({ client: createClient(fetchMock) })).createSession(sessionOptions());
 
         await expect(session.start()).resolves.toBe("agent-1");
@@ -363,39 +381,53 @@ describe("preview feature detection", () => {
 });
 
 test("legacy GPT Live integration routes the full session to production without a feature gate", async () => {
-    const fetchMock = vi
-        .fn<typeof fetch>()
-        .mockImplementation(
-            async () => new Response(JSON.stringify({ agent_id: "agent-1", data: { list: [] } }), { status: 200 }),
-        );
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(
+        async () =>
+            new Response(
+                JSON.stringify({
+                    status: "RUNNING",
+                    create_ts: 1,
+                    agent_session_id: "agent-1",
+                    data: { list: [] },
+                }),
+                { status: 200 },
+            ),
+    );
     const session = new Agent({ client: createClient(fetchMock) })
         .withMllm(new OpenAIGPTLive({ apiKey: "test", outputIdleEndMs: 0 }))
         .createSession(sessionOptions());
     await session.start();
-    await session.say("hello");
-    await session.interrupt();
-    await session.getHistory();
+    await expect(session.say("hello")).rejects.toThrow(/not supported|unsupported|unavailable/i);
+    await expect(session.interrupt()).rejects.toThrow(/not supported|unsupported|unavailable/i);
+    await expect(session.getHistory()).rejects.toThrow(/not supported|unsupported|unavailable/i);
     await session.stop();
-    expect(fetchMock.mock.calls).toHaveLength(5);
+    expect(fetchMock.mock.calls).toHaveLength(2);
     for (const [url, init] of fetchMock.mock.calls) {
         expect(String(url).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
         expect(new Headers(init?.headers).get("agora-feature")).toBeNull();
     }
     const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
-    expect(body.properties.mllm).toMatchObject({
-        enable: true,
+    expect(body.agent.pipeline.mllm).toMatchObject({
         vendor: "openai_gpt_live",
         url: "wss://api.openai.com/v1/live/sessions",
-        params: { model: "gpt-live-1", output_idle_end_ms: 0 },
+        model: "gpt-live-1",
+        params: { output_idle_end_ms: 0 },
     });
 });
 
 test("Gemini 3.8 MLLM routes its full session through production", async () => {
-    const fetchMock = vi
-        .fn<typeof fetch>()
-        .mockImplementation(
-            async () => new Response(JSON.stringify({ agent_id: "agent-1", data: { list: [] } }), { status: 200 }),
-        );
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(
+        async () =>
+            new Response(
+                JSON.stringify({
+                    status: "RUNNING",
+                    create_ts: 1,
+                    agent_session_id: "agent-1",
+                    data: { list: [] },
+                }),
+                { status: 200 },
+            ),
+    );
     const session = new Agent({ client: createClient(fetchMock, { "agora-feature": "wrong" }) })
         .withMllm(
             new GeminiLive({
@@ -407,25 +439,25 @@ test("Gemini 3.8 MLLM routes its full session through production", async () => {
         .withGreeting("Hello")
         .createSession(sessionOptions());
     await session.start();
-    await session.say("hello");
-    await session.interrupt();
-    await session.getHistory();
+    await expect(session.say("hello")).rejects.toThrow(/not supported|unsupported|unavailable/i);
+    await expect(session.interrupt()).rejects.toThrow(/not supported|unsupported|unavailable/i);
+    await expect(session.getHistory()).rejects.toThrow(/not supported|unsupported|unavailable/i);
     await session.stop();
 
-    expect(fetchMock.mock.calls).toHaveLength(5);
+    expect(fetchMock.mock.calls).toHaveLength(2);
     for (const [url, init] of fetchMock.mock.calls) {
         expect(String(url).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
         expect(new Headers(init?.headers).get("agora-feature")).toBe("wrong");
     }
     const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
-    expect(body.properties.mllm).toMatchObject({
+    expect(body.agent.pipeline.mllm).toMatchObject({
         vendor: "gemini",
-        api_key: API_KEY,
-        greeting_message: "Hello",
-        params: { model: "models/gemini-3.8-live-extended-thinking", thinking_level: "medium" },
+        credential: { mode: "byok", fields: { api_key: API_KEY } },
+        model: "models/gemini-3.8-live-extended-thinking",
+        params: { thinking_level: "medium" },
     });
-    expect(body.properties.mllm.params.api_key).toBeUndefined();
-    expect(body.properties.mllm.greeting).toBeUndefined();
+    expect(body.agent.pipeline.mllm.params.api_key).toBeUndefined();
+    expect(body.agent.greeting.text).toBe("Hello");
 });
 
 test("GPT Live v3 warns and drops agent-level turn detection", () => {

@@ -12,6 +12,14 @@ import { Area } from "../../../src/core/domain/index.js";
 const GOOGLE_KEY = "AIzaSyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q";
 
 describe("redactSecrets", () => {
+    test("redacts both RTZR fields in v3 credentials", () => {
+        const original = { credential: { mode: "byok", fields: { client_id: "id", client_secret: "secret" } } };
+        expect(redactSecrets(original)).toEqual({
+            credential: { mode: "byok", fields: { client_id: REDACTED, client_secret: REDACTED } },
+        });
+        expect(original.credential.fields.client_secret).toBe("secret");
+    });
+
     test("redacts credentials at any depth", () => {
         const redacted = redactSecrets({
             appid: "81190c52971d4004b7244bdcd93e2f34",
@@ -111,9 +119,11 @@ describe("debug output", () => {
         const log = vi.spyOn(console, "log").mockImplementation((...args) => {
             logs.push(args.map(String).join(" "));
         });
-        const fetchMock = vi
-            .fn<typeof fetch>()
-            .mockResolvedValue(new Response(JSON.stringify({ agent_id: "a1" }), { status: 200 }));
+        const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+            new Response(JSON.stringify({ status: "RUNNING", create_ts: 1, agent_session_id: "a1" }), {
+                status: 200,
+            }),
+        );
 
         try {
             await new Agent({
@@ -145,6 +155,6 @@ describe("debug output", () => {
         expect(output).not.toContain("agora-feature");
         // The request itself still carries the real key.
         const sent = JSON.parse(fetchMock.mock.calls[0]?.[1]?.body as string);
-        expect(sent.properties.asr.params.api_key).toBe(GOOGLE_KEY);
+        expect(sent.agent.pipeline.asr.credential.fields.api_key).toBe(GOOGLE_KEY);
     });
 });

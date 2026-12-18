@@ -141,39 +141,43 @@ export function toV3Module(
         tts: ["vendor", "url", "headers", "skip_patterns"],
         avatar: ["vendor"],
     }[kind];
+    const credentialMode = c.credential_mode;
+    delete c.credential_mode;
     leftovers(c, [...allowed, ...moved, "api_key", "params", "enable", "_minimaxPresetModel"], path, errors);
     // Credential aliases are normalized to the selected provider's public fields.
     const fields: Map = {};
     const aliases: Record<string, string[]> =
-        c.vendor === "amazon" && kind === "asr"
-            ? {
-                  access_key_id: ["access_key_id", "aws_access_key_id"],
-                  secret_access_key: ["secret_access_key", "aws_secret_access_key"],
-              }
-            : c.vendor === "amazon" && kind === "tts"
+        c.vendor === "rtzr" && kind === "asr"
+            ? { client_id: ["client_id"], client_secret: ["client_secret"] }
+            : c.vendor === "amazon" && kind === "asr"
               ? {
-                    aws_access_key_id: ["aws_access_key_id", "access_key_id"],
-                    aws_secret_access_key: ["aws_secret_access_key", "secret_access_key"],
+                    access_key_id: ["access_key_id", "aws_access_key_id"],
+                    secret_access_key: ["secret_access_key", "aws_secret_access_key"],
                 }
-              : c.vendor === "amazon" &&
-                  kind === "llm" &&
-                  (params.access_key !== undefined || params.secret_key !== undefined)
-                ? { access_key: ["access_key"], secret_key: ["secret_key"] }
-                : c.vendor === "google" && kind === "asr"
-                  ? { adc_credentials_string: ["adc_credentials_string", "api_key"] }
-                  : c.vendor === "google" && kind === "tts"
-                    ? { credentials: ["credentials", "adc_credentials_string", "api_key"] }
-                    : c.vendor === "sarvam" && kind === "tts"
-                      ? { api_subscription_key: ["api_subscription_key", "api_key"] }
-                      : (kind === "asr" && ["microsoft", "speechmatics"].includes(c.vendor)) ||
-                          (kind === "tts" &&
-                              ["elevenlabs", "microsoft", "minimax", "minimax_duplex"].includes(c.vendor))
-                        ? { key: ["key", "api_key"] }
-                        : kind === "avatar" && c.vendor === "sensetime"
-                          ? { app_key: ["app_key", "api_key"] }
-                          : kind === "avatar" && c.vendor === "spatius"
-                            ? { spatius_api_key: ["spatius_api_key", "api_key"] }
-                            : { api_key: ["api_key", "key"] };
+              : c.vendor === "amazon" && kind === "tts"
+                ? {
+                      aws_access_key_id: ["aws_access_key_id", "access_key_id"],
+                      aws_secret_access_key: ["aws_secret_access_key", "secret_access_key"],
+                  }
+                : c.vendor === "amazon" &&
+                    kind === "llm" &&
+                    (params.access_key !== undefined || params.secret_key !== undefined)
+                  ? { access_key: ["access_key"], secret_key: ["secret_key"] }
+                  : c.vendor === "google" && kind === "asr"
+                    ? { adc_credentials_string: ["adc_credentials_string", "api_key"] }
+                    : c.vendor === "google" && kind === "tts"
+                      ? { credentials: ["credentials", "adc_credentials_string", "api_key"] }
+                      : c.vendor === "sarvam" && kind === "tts"
+                        ? { api_subscription_key: ["api_subscription_key", "api_key"] }
+                        : (kind === "asr" && ["microsoft", "speechmatics"].includes(c.vendor)) ||
+                            (kind === "tts" &&
+                                ["elevenlabs", "microsoft", "minimax", "minimax_duplex"].includes(c.vendor))
+                          ? { key: ["key", "api_key"] }
+                          : kind === "avatar" && c.vendor === "sensetime"
+                            ? { app_key: ["app_key", "api_key"] }
+                            : kind === "avatar" && c.vendor === "spatius"
+                              ? { spatius_api_key: ["spatius_api_key", "api_key"] }
+                              : { api_key: ["api_key", "key"] };
     if (kind === "mllm" && c.vendor === "vertexai" && params.adc_credentials_string !== undefined) {
         fields.adc_credentials_string = params.adc_credentials_string;
         delete params.adc_credentials_string;
@@ -253,6 +257,8 @@ export function toV3Module(
         if (c.vendor === "azure" && !result.url) errors.push("pipeline.mllm.url");
     }
     result.credential = Object.keys(fields).length ? { mode: "byok", fields } : { mode: "managed" };
+    if (credentialMode !== undefined && credentialMode !== result.credential.mode)
+        errors.push(path + ".credential_mode");
     if (!Object.keys(fields).length) delete result.url;
     if (Object.keys(params).length) result.params = params;
     return result;
@@ -473,6 +479,7 @@ function object(v: unknown): v is Map {
     return !!v && typeof v === "object" && !Array.isArray(v);
 }
 function credentialFieldNames(kind: string, vendor?: string): string[] {
+    if (kind === "asr" && vendor === "rtzr") return ["client_id", "client_secret"];
     if (kind === "asr" && vendor === "amazon") return ["access_key_id", "secret_access_key"];
     if (kind === "tts" && vendor === "amazon") return ["aws_access_key_id", "aws_secret_access_key"];
     if (kind === "llm" && vendor === "amazon") return ["api_key", "access_key", "secret_key"];
