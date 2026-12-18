@@ -188,6 +188,27 @@ describe("Platform docs feedback", () => {
         expect(() => agent.createSession({ channel: "room", remoteUids: ["2"] })).toThrow("parameters.audio_scenario");
         expect(fetch).not.toHaveBeenCalled();
     });
+    it("keeps retention local to each saved or ephemeral session", async () => {
+        const { client, fetch } = setup(false, true);
+        const saved = await SavedAgent.get(client, "saved");
+        const rtc = { channel: "room", remoteUids: ["2"] };
+        const phone = { from: "12345678-1234-1234-1234-123456789abc", to: "+12025550123" };
+        for (const owner of [saved, new Agent({ client })]) {
+            for (const retention of ["none", undefined, "30_days"] as const) {
+                const policy = retention ? { dataPolicy: { retention } } : {};
+                for (const session of [
+                    owner.createSession({ ...rtc, ...policy }),
+                    owner.call({ ...phone, ...policy }),
+                ]) {
+                    await session.start();
+                    const request = body(fetch, fetch.mock.calls.length - 1);
+                    if (retention) expect(request.data_policy).toEqual({ retention });
+                    else expect(request).not.toHaveProperty("data_policy");
+                    expect(request.agent ?? {}).not.toHaveProperty("data_policy");
+                }
+            }
+        }
+    });
     it("accepts encryption only on the current RTC session", async () => {
         const { client, fetch } = setup(false, true);
         const legacy = { client, rtc: { encryption_mode: 5, encryption_key: "key" } };

@@ -671,10 +671,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         const normalized = this.config;
         const sessionOptions = { ...options };
         const params = { ...normalized.parameters };
-        if (params.opt_out !== undefined) {
-            sessionOptions.dataPolicy ??= { retention: params.opt_out ? "none" : "30_days" };
-            delete params.opt_out;
-        }
         if (params.farewell_config !== undefined) {
             const farewell = params.farewell_config;
             sessionOptions.gracefulStop ??= {

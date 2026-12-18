@@ -176,17 +176,23 @@ describe("engineering public contract", () => {
         await session.stop();
         expect(req(fetch, 2).init.body).toBeUndefined();
     });
-    it("maps existing opt-out and farewell settings only when selecting ephemeral startup", async () => {
+    it("maps farewell settings without overriding default retention", async () => {
         const { client, fetch } = setup([reply({ ...start, status: "RUNNING" })]);
         const config = new Agent({
             client,
-            parameters: { opt_out: true, farewell_config: { graceful_enabled: true, graceful_timeout_seconds: 2 } },
+            parameters: { farewell_config: { graceful_enabled: true, graceful_timeout_seconds: 2 } },
         }).withVariable("x", { type: "str" });
         await config.createSession(opts).start();
-        expect(body(fetch).data_policy).toEqual({ retention: "none" });
+        expect(body(fetch)).not.toHaveProperty("data_policy");
         expect(body(fetch).lifecycle.graceful_stop).toEqual({ enabled: true, timeout_ms: 2000 });
         expect(body(fetch).agent).not.toHaveProperty("parameters");
-        expect(config.config.parameters?.opt_out).toBe(true);
+    });
+    it("rejects legacy opt_out instead of silently retaining data", () => {
+        const { client, fetch } = setup();
+        // @ts-expect-error v2 opt_out is not a v3 agent parameter
+        const config = new Agent({ client, parameters: { opt_out: true } });
+        expect(() => config.createSession(opts)).toThrow("parameters.opt_out");
+        expect(fetch).not.toHaveBeenCalled();
     });
     it("does not replay a completed keyed session when start is called again", async () => {
         const { client, fetch } = setup([reply({ ...start, status: "RUNNING" }), reply({})]);
@@ -432,6 +438,7 @@ describe("campaign resource", () => {
         ]);
         expect(req(fetch, 2).url).toContain("/campaigns/a%2Fb");
         expect(body(fetch)).not.toHaveProperty("idempotencyKey");
+        expect(body(fetch)).not.toHaveProperty("data_policy");
         expect(new Headers(req(fetch).init.headers).get("Idempotency-Key")).toBe("create");
         expect(new Headers(req(fetch, 3).init.headers).get("If-Match")).toBe('"tag"');
         for (const [i, action] of ["pause", "resume", "cancel"].entries()) {
@@ -449,6 +456,7 @@ describe("campaign resource", () => {
             contacts: [{ phone: "+12025550123" }],
             transport: { type: "telephony" as const, from: "number" },
             schedule: { mode: "immediate" as const },
+            data_policy: { retention: "none" as const },
             idempotencyKey: "original",
         };
         const pending = client.campaigns.create(input, { headers: { "X-Context": () => header } });
@@ -458,6 +466,7 @@ describe("campaign resource", () => {
         release("context");
         await pending;
         expect(body(fetch).name).toBe("Original");
+        expect(body(fetch).data_policy).toEqual({ retention: "none" });
         expect(body(fetch).contacts[0].phone).toBe("+12025550123");
         expect(new Headers(req(fetch).init.headers).get("Idempotency-Key")).toBe("original");
     });

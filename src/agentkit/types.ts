@@ -184,7 +184,10 @@ export type SalMode = StartAgentsRequest.Properties.Sal.SalMode;
 export type AdvancedFeatures = StartAgentsRequest.Properties.AdvancedFeatures;
 
 /** Session parameters configuration */
-export type SessionParams = Omit<StartAgentsRequest.Properties.Parameters, "silence_config" | "audio_scenario">;
+export type SessionParams = Omit<
+    StartAgentsRequest.Properties.Parameters,
+    "silence_config" | "audio_scenario" | "opt_out"
+>;
 
 /** Speak request sentence-segmentation behavior. */
 export type SpeakConfig = StartAgentsRequest.Properties.Parameters.Speak;
@@ -311,6 +314,7 @@ export interface SessionOptions {
     audioScenario?: import("../v3/types.js").RtcTransport["audio_scenario"];
     geofence?: import("../v3/session-lifecycle.js").SessionGeofence;
     gracefulStop?: import("../v3/session-schema.js").GracefulStop;
+    /** Omit for 30-day retention. Setting retention to "none" also disables extraction. */
     dataPolicy?: import("../v3/session-schema.js").DataPolicy;
     /** Unique agent instance name sent to the Agora API. Omit to auto-generate `agent-{timestamp}`. */
     name?: string;
