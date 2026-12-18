@@ -11,7 +11,7 @@ description: Headers, retries, timeouts, logging, and custom fetch client.
 Send additional headers with the `headers` request option:
 
 ```typescript
-const response = await client.agents.start(..., {
+const response = await client.sessions.start(..., {
   headers: { "X-Custom-Header": "custom value" },
 });
 ```
@@ -21,7 +21,7 @@ const response = await client.agents.start(..., {
 Use the `queryParams` request option:
 
 ```typescript
-const response = await client.agents.start(..., {
+const response = await client.sessions.start(..., {
   queryParams: { customQueryParamKey: "custom query param value" },
 });
 ```
@@ -37,7 +37,7 @@ The SDK retries automatically with exponential backoff. A request is retried whe
 Default retry limit: 2. Override with `maxRetries`:
 
 ```typescript
-const response = await client.agents.start(..., {
+const response = await client.sessions.start(..., {
   maxRetries: 0,
 });
 ```
@@ -47,7 +47,7 @@ const response = await client.agents.start(..., {
 Default timeout: 60 seconds. Override with `timeoutInSeconds`:
 
 ```typescript
-const response = await client.agents.start(..., {
+const response = await client.sessions.start(..., {
   timeoutInSeconds: 30,
 });
 ```
@@ -58,7 +58,7 @@ Pass an abort signal to cancel a request:
 
 ```typescript
 const controller = new AbortController();
-const response = await client.agents.start(..., {
+const response = await client.sessions.start(..., {
   abortSignal: controller.signal,
 });
 controller.abort();
@@ -69,7 +69,7 @@ controller.abort();
 Use `.withRawResponse()` to get headers and raw response:
 
 ```typescript
-const { data, rawResponse } = await client.agents.start(...).withRawResponse();
+const { data, rawResponse } = await client.sessions.start(...).withRawResponse();
 
 console.log(data);
 console.log(rawResponse.headers["X-My-Header"]);

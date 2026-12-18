@@ -124,9 +124,11 @@ describe("Gemini STT", () => {
     });
 
     test("starts through the normal regional endpoint without a preview header", async () => {
-        const fetchMock = vi
-            .fn<typeof fetch>()
-            .mockResolvedValue(new Response(JSON.stringify({ agent_id: "agent-1" }), { status: 200 }));
+        const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+            new Response(JSON.stringify({ status: "RUNNING", create_ts: 1, agent_session_id: "agent-1" }), {
+                status: 200,
+            }),
+        );
         const session = withGeminiAsr(new Agent({ client: createClient(fetchMock) })).createSession({
             name: "gemini-agent",
             channel: "gemini-channel",
@@ -137,14 +139,16 @@ describe("Gemini STT", () => {
         await expect(session.start()).resolves.toBe("agent-1");
 
         const [url, init] = fetchMock.mock.calls[0] ?? [];
-        expect(String(url)).not.toContain("us-west-1-preview.ai.agora.io");
+        expect(String(url)).not.toContain("partner.ai.agora.io/preview");
         expect(new Headers(init?.headers).get("agora-feature")).toBeNull();
         const request = JSON.parse(init?.body as string);
-        expect(request.properties.asr.params).toMatchObject({
-            api_key: API_KEY,
+        expect(request.agent.pipeline.asr).toMatchObject({
+            credential: { mode: "byok", fields: { api_key: API_KEY } },
             model: "gemini-3.7-transcribe-live",
-            sample_rate: 24000,
             language: "en-US",
+        });
+        expect(request.agent.pipeline.asr.params).toMatchObject({
+            sample_rate: 24000,
             language_hints: ["en-US", "es-ES"],
             custom_vocabulary: ["Agora"],
             word_timestamp: false,

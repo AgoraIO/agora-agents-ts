@@ -38,25 +38,14 @@ new Agent<TTSSampleRate extends number = number, TArea extends AgoraArea = Agora
 |---|---|---|---|
 | `client` | `AgoraClient<TArea>` | — | **Required.** Agora client used for `createSession()` and session credentials |
 | `pipelineId` | `string` | `undefined` | Published AI Studio pipeline ID used as the base configuration |
-| `instructions` | `string` | `undefined` | Deprecated. Use LLM vendor `systemMessages` instead. |
-| `greeting` | `string` | `undefined` | Deprecated. Use LLM/MLLM vendor `greetingMessage` instead. |
-| `failureMessage` | `string` | `undefined` | Deprecated. Use LLM/MLLM vendor `failureMessage` instead. |
-| `maxHistory` | `number` | `undefined` | Deprecated. Use LLM vendor `maxHistory` instead. |
+| `instructions` | `string` | `undefined` | Set the agent’s behavioral instructions. |
+| `greeting` | `string` | `undefined` | Text spoken when a participant joins. |
 | `turnDetection` | `TurnDetectionConfig` | `undefined` | Interaction language and voice activity detection settings |
-| `interruption` | `InterruptionConfig` | `undefined` | Unified interruption control settings |
 | `sal` | `SalConfig` | `undefined` | Selective Attention Locking configuration |
 | `avatar` | `AvatarConfig` | `undefined` | Avatar configuration |
-| `advancedFeatures` | `AdvancedFeatures` | `undefined` | Enable MLLM mode, AI-VAD, etc. |
-| `parameters` | `SessionParamsInput` | `undefined` | Session parameters (silence config, farewell config, data channel, etc.) |
-| `geofence` | `GeofenceConfig` | `undefined` | Regional access restriction |
-| `labels` | `Labels` | `undefined` | Custom key-value labels (returned in callbacks) |
-| `rtc` | `RtcConfig` | `undefined` | RTC media encryption |
 | `fillerWords` | `FillerWordsConfig` | `undefined` | Filler words while waiting for LLM |
-| `greetingConfigs` | `LlmGreetingConfigs` | `undefined` | Deprecated. Configure this on the LLM vendor instead. |
 
-`LlmGreetingConfigs` matches the generated wire shape and includes fields such as `audio_download_timeout_ms`, `audio_pcm_sample_rate`, and `uninterruptible_asr_policy`. New LLM helper options also support `greetingAudioUrl` for a prerecorded greeting clip.
 
-The Agent-level `instructions`, `greeting`, `failureMessage`, `maxHistory`, and `greetingConfigs` fields are compatibility shims. New code should configure those values on the LLM or MLLM vendor because that matches the core request schema.
 
 ## Builder methods
 
@@ -66,7 +55,7 @@ Vendor parameter types (`LlmVendor`, `TtsVendor`, `SttVendor`, `AvatarVendor`) a
 
 ### `withLlm(vendor: LlmVendor): Agent<TTSSampleRate, TArea>`
 
-Set the LLM vendor. Accepts global classes (`OpenAI`, `AzureOpenAI`, `Anthropic`, `Gemini`, …) and CN classes (`AliyunLLM`, `TencentLLM`, `CustomLLM`, …). For prerecorded greetings, configure `greetingAudioUrl` on the chosen LLM helper.
+Set the LLM vendor. Accepts global classes (`OpenAI`, `AzureOpenAI`, `Anthropic`, `Gemini`, …) and CN classes (`AliyunLLM`, `TencentLLM`, `CustomLLM`, …).
 
 ### `withTts<SR extends number>(vendor: TtsVendor<SR>): Agent<SR, TArea>`
 
@@ -80,7 +69,7 @@ If you omit `withStt()`, AgentKit still sends an ASR config automatically based 
 
 ### `withMllm(vendor: GlobalMllmVendor | CNMllmVendor): Agent<TTSSampleRate, TArea>`
 
-Set the MLLM vendor for multimodal mode. Pass a global vendor (`OpenAIRealtime`, `AzureOpenAIRealtime`, `GeminiLive`, `VertexAI`, `XaiGrok`) or the Chinese mainland vendor `QwenOmni`. Calling `withMllm()` makes the start request send `advanced_features.enable_mllm = true`, merged with any other advanced features. `mllm.enable` is never sent, because its presence stops RTM `message.metrics` from arriving (currently a known Conversational AI API bug, reported to the API team). MLLM mode does not require `withTts()` / `withLlm()` / `withStt()`.
+Set the MLLM vendor for multimodal mode. Pass a global vendor (`OpenAIRealtime`, `AzureOpenAIRealtime`, `GeminiLive`, `VertexAI`, `XaiGrok`) or the Chinese mainland vendor `QwenOmni`. Calling `withMllm()` automatically sets `mllm.enable = true`. MLLM mode does not require `withTts()` / `withLlm()` / `withStt()`.
 
 > Avatars are only supported with the cascading ASR + LLM + TTS pipeline. Combining `withMllm()` with `withAvatar()` throws at `toProperties()` and `session.start()`.
 
@@ -88,97 +77,35 @@ Set the MLLM vendor for multimodal mode. Pass a global vendor (`OpenAIRealtime`,
 
 Set the avatar vendor. The `this` constraint enforces that the Agent's TTS sample rate matches the avatar's required rate at compile time. Accepts `LiveAvatarAvatar`, `HeyGenAvatar`, `AkoolAvatar`, `AnamAvatar`, `GenericAvatar`, `Tavus`, `Protoface`, `LemonSlice`, `SensetimeAvatar`, `SpatiusAvatar`, and other exported avatar classes. Requires the cascading ASR + LLM + TTS pipeline; avatars are not supported with MLLM.
 
+### `withSilence(config: SilenceConfig)`
+
+Return a new agent that prompts the participant after 0–60,000 ms of silence. Use `speak` for fixed text or `think` for an instruction to the model.
+
 ### `withTurnDetection(config: TurnDetectionConfig): Agent<TTSSampleRate, TArea>`
 
-Configure cascading-flow turn detection. Use `language` for the Agora interaction language, `config.start_of_speech` and `config.end_of_speech` for SOS/EOS detection, `withInterruption()` for interruption behavior, and MLLM vendor `turnDetection` for MLLM turn detection.
-
-`language` takes one language or a list. AgentKit sends a list to `asr.language` as one comma-separated string. When the list has more than one language and `config.end_of_speech.mode` is unset, AgentKit sends `end_of_speech.mode: "vad"` (silence VAD).
-
-Semantic end of speech supports one English or Chinese language only (`en-US`, `en-IN`, `zh-CN`, `zh-HK`, `zh-TW`). TypeScript reports a list, or any other language, with `end_of_speech.mode: "semantic"` as a compile error, and AgentKit throws at runtime for untyped callers.
-
-```typescript
-// Sends asr.language "en-US,es-ES" and end_of_speech.mode "vad"
-agent.withTurnDetection({ language: ["en-US", "es-ES"] });
-
-// Compile error: semantic end of speech takes one English or Chinese language
-// agent.withTurnDetection({ language: ["en-US", "zh-CN"], config: { end_of_speech: { mode: "semantic" } } });
-```
-
-### `withInterruption(config: InterruptionConfig): Agent<TTSSampleRate, TArea>`
-
-Configure unified interruption behavior using the top-level `interruption` object. Use this for `start_of_speech` and `keywords` interruption modes.
+Configure cascading-flow turn detection. Use `language` for the Agora interaction language, `startOfSpeech` and `endOfSpeech` for SOS/EOS detection, the nested `interruption` field for interruption behavior, and MLLM vendor `turnDetection` for MLLM turn detection.
 
 ### `withInstructions(instructions: string): Agent<TTSSampleRate, TArea>`
 
-Deprecated. Configure `systemMessages` on the LLM vendor instead.
+Set the agent’s behavioral instructions.
 
-### `withGreeting(greeting: string): Agent<TTSSampleRate, TArea>`
+### `withMessages(messages: readonly AgentMessage[]): Agent<TTSSampleRate, TArea>`
 
-Deprecated. Configure `greetingMessage` on the LLM or MLLM vendor instead.
+Return a new agent with the entire initial conversation history replaced. Each message has a `user` or `assistant` role and string content. The builder copies the input and preserves its order. Pass an empty list to clear the history. Instructions and running sessions stay unchanged.
 
-### `withGreetingConfigs(configs: LlmGreetingConfigs): Agent<TTSSampleRate, TArea>`
+For example, `agent.withMessages([{ role: "user", content: "I need help." }])` starts the history with one user message.
 
-Deprecated. Configure greeting playback on the LLM vendor instead.
+### `withGreeting(text: string, options?: GreetingOptions): Agent<TTSSampleRate, TArea>`
+
+Sets the agent greeting. Choose `each_join` (default) or `first_join` and an optional delay of 0–5000 milliseconds.
 
 ### `withSal(config: SalConfig): Agent<TTSSampleRate, TArea>`
 
 Set SAL (Selective Attention Locking) configuration.
 
-### `withAdvancedFeatures(features: AdvancedFeatures): Agent<TTSSampleRate, TArea>`
-
-Set advanced features (e.g. `enable_rtm`).
-
-### `withTools(enabled = true): Agent<TTSSampleRate, TArea>`
-
-Enable or disable MCP and inline REST tool invocation by setting `advanced_features.enable_tools`.
-
-### `withParameters(parameters: SessionParamsInput): Agent<TTSSampleRate, TArea>`
-
-Set session parameters (silence config, farewell config, data channel, etc.). The generated `speak.batch` setting is configured directly here; pass `false` to skip sentence segmentation for speak requests.
-
-<!-- snippet: fragment -->
-```typescript
-agent.withParameters({ speak: { batch: false } })
-```
-
-### `withAudioScenario(audioScenario: ParametersAudioScenario): Agent<TTSSampleRate, TArea>`
-
-Set `parameters.audio_scenario`. Use the exported `AudioScenario` constants for discoverability:
-
-<!-- snippet: fragment -->
-```typescript
-agent.withAudioScenario(AudioScenario.Aiserver)
-```
-
-### `withFailureMessage(message: string): Agent<TTSSampleRate, TArea>`
-
-Deprecated. Configure `failureMessage` on the LLM or MLLM vendor instead.
-
-### `withMaxHistory(maxHistory: number): Agent<TTSSampleRate, TArea>`
-
-Deprecated. Configure `maxHistory` on the LLM vendor instead.
-
-### `withGeofence(geofence: GeofenceConfig): Agent<TTSSampleRate, TArea>`
-
-Set geofence configuration (restricts backend server regions).
-
-### `withLabels(labels: Labels): Agent<TTSSampleRate, TArea>`
-
-Set custom labels (key-value pairs returned in notification callbacks).
-
-### `withRtc(rtc: RtcConfig): Agent<TTSSampleRate, TArea>`
-
-Set RTC configuration.
-
 ### `withFillerWords(fillerWords: FillerWordsConfig): Agent<TTSSampleRate, TArea>`
 
-Set filler words configuration (played while waiting for LLM response).
-
-Use `content.mode: 'generated'` with an optional `generated_config` to generate
-short filler phrases through an OpenAI-compatible provider. The provider uses
-`llm_provider.url`, `api_key`, and optional request `params`; `prompt` and
-`fallback_strategy: 'static'` are optional. When generated text is unavailable,
-the service applies its configured fallback behavior.
+Configure [filler words](../guides/agent-builder-features.md#filler-words) to play while waiting for the LLM. A supplied trigger defaults to `fixed_time`. Generated content uses the agent’s LLM and requires instructions.
 
 ## Getter properties
 
@@ -191,19 +118,10 @@ the service applies its configured fallback behavior.
 | `mllm` | `MllmConfig \| undefined` | MLLM config (set via `withMllm`) |
 | `avatar` | `AvatarConfig \| undefined` | Avatar config (set via `withAvatar`) |
 | `turnDetection` | `TurnDetectionConfig \| undefined` | Interaction language and turn detection config |
-| `interruption` | `InterruptionConfig \| undefined` | Interruption config |
 | `instructions` | `string \| undefined` | System prompt |
 | `greeting` | `string \| undefined` | Greeting message |
-| `failureMessage` | `string \| undefined` | Message spoken when LLM fails |
-| `maxHistory` | `number \| undefined` | Max conversation history length for the standard LLM pipeline |
 | `sal` | `SalConfig \| undefined` | SAL configuration |
-| `advancedFeatures` | `AdvancedFeatures \| undefined` | Advanced features |
-| `parameters` | `SessionParamsInput \| undefined` | Session parameters |
-| `geofence` | `GeofenceConfig \| undefined` | Geofence configuration |
-| `labels` | `Labels \| undefined` | Custom labels |
-| `rtc` | `RtcConfig \| undefined` | RTC configuration |
 | `fillerWords` | `FillerWordsConfig \| undefined` | Filler words configuration |
-| `greetingConfigs` | `LlmGreetingConfigs \| undefined` | Greeting playback configuration compatibility shim |
 | `config` | `AgentOptions<TArea>` | Full read-only configuration snapshot |
 
 ## `createSession(options): AgentSession`
@@ -238,7 +156,7 @@ const session = agent.createSession({
 | `channel` | `string` | Yes | Channel name to join |
 | `agentUid` | `string` | Yes | The agent's RTC UID |
 | `remoteUids` | `string[]` | Yes | Remote user UIDs to subscribe to |
-| `token` | `string` | No | Pre-built RTC+RTM token (omit to auto-generate) |
+| `token` | `string` | No | Pre-built RTC token (omit to auto-generate) |
 | `expiresIn` | `number` | No | Token lifetime in seconds (default: `86400` = 24 h, Agora max). Only applies when the token is auto-generated. Use `ExpiresIn.hours()` or `ExpiresIn.minutes()` for clarity. Valid range: 1–86400. |
 | `idleTimeout` | `number` | No | Seconds before auto-exit if no audio (0 = disabled) |
 | `enableStringUid` | `boolean` | No | Use string UIDs instead of numeric |
@@ -251,7 +169,7 @@ const session = agent.createSession({
 
 `preset` is session-scoped because the Agora start/join API applies project-specific settings per session, not per reusable `Agent` definition. Most applications should leave it unset.
 
-`pipelineId` can be set on `new Agent({ pipelineId })` as a reusable AI Studio base configuration, or on `agent.createSession(...)` for a session-specific override. AgentKit sends it as the top-level `/join` field `pipeline_id`; it is not included inside `properties`. Explicit Agent config such as `.withLlm()`, `.withTts()`, `.withStt()`, `.withMllm()`, `advancedFeatures`, and other builder options may send fields in `properties` that override the saved pipeline settings.
+`pipelineId` can be set on `new Agent({ pipelineId })` as a reusable AI Studio base configuration, or on `agent.createSession(...)` for a session-specific override. AgentKit sends it as the top-level `/join` field `pipeline_id`; it is not included inside `properties`. Explicit Agent config such as `.withLlm()`, `.withTts()`, `.withStt()`, `.withMllm()`, and other builder options may send fields in `properties` that override the saved pipeline settings.
 
 When you omit credentials for supported Agora-managed global models, AgentKit sends the matching Agora-managed configuration automatically:
 
@@ -279,3 +197,11 @@ Builder vendor unions: `LlmVendor`, `TtsVendor<SR>`, `SttVendor`, `AvatarVendor<
 Wire vendor name aliases: `AsrVendorName` (ASR vendor string), `AvatarWireVendor` (avatar vendor string on `AvatarConfig`).
 
 Think value constants: `ThinkOnListeningActionInject`, `ThinkOnListeningActionInterrupt`, `ThinkOnListeningActionIgnore`, `ThinkOnThinkingActionInterrupt`, `ThinkOnThinkingActionIgnore`, `ThinkOnSpeakingActionInterrupt`, `ThinkOnSpeakingActionIgnore`.
+
+## Saving configurations (preview)
+
+`agent.save(options?: SaveOptions): Promise<SavedAgent>` persists the builder without starting a session. `SaveOptions` accepts optional `name` and `agentId`; omitting the ID creates a new stored agent. The returned handle exposes `id`, `name`, `etag`, `raw`, `update(config, {name?})`, `delete()`, `assignNumber()`, `unassignNumber()`, and `listNumbers()`.
+
+`SavedAgent.get(client, id)` loads a handle. `saved.update(config)` preserves its ID and name, requires the same client instance, and uses a fresh ETag for a conditional update. It returns a new snapshot. The builder and previous handle remain unchanged.
+
+See [Saving agents](../guides/saved-agents.md) for the lifecycle and [the full signatures and transport behavior](./v3.md#agentkit-surface). Saved handles expose `createSession(options)`; start, stop and get-info are supported through the new session adapter. Builder configurations containing secret references or variables automatically use ephemeral startup. See the guide for unsupported session controls/options.

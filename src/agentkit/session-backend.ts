@@ -1,0 +1,254 @@
+/** Internal adapter for session identities, without mixing them with running-agent IDs. */
+import type { AgoraClient } from "../AgoraPoolClient.js";
+import { registerV3ErrorClass, V3Error, V3ValidationError } from "../v3/errors.js";
+import { validateSessionStart } from "../v3/session-lifecycle.js";
+import type { AgentCreateRequest, SessionStartOptions, TelephonyTransport } from "../v3/types.js";
+import type { Agent } from "./Agent.js";
+import { AgentSession } from "./AgentSession.js";
+import { ExpiresIn, generateConvoAIToken } from "./token.js";
+import type { AgentConfigUpdate, CallOptions, SessionInfo, SessionOptions } from "./types.js";
+
+export interface SessionBackend {
+    start?(): Promise<{ id: string; status: "starting" | "running" }>;
+    stop(id: string): Promise<void>;
+    update(id: string, config: AgentConfigUpdate): Promise<void>;
+    getInfo(id: string): Promise<SessionInfo>;
+}
+/** The operation is not available on a v3 Platform session. A {@link V3ValidationError}. */
+export class UnsupportedSessionOperationError extends V3ValidationError {
+    constructor(operation: string) {
+        super(`${operation} is not supported by this session backend; start, stop, getInfo and update are available`);
+        this.name = "UnsupportedSessionOperationError";
+    }
+}
+registerV3ErrorClass(UnsupportedSessionOperationError, "UnsupportedSessionOperationError");
+/** Validate mixed transports before replacing internal RTC placeholders. */
+export function callSessionOptions(options: CallOptions): SessionOptions {
+    for (const key of [
+        "channel",
+        "remoteUids",
+        "agentUid",
+        "token",
+        "encryption",
+        "audioScenario",
+        "geofence",
+        "enableStringUid",
+        "expiresIn",
+    ] as const) {
+        if ((options as unknown as Record<string, unknown>)[key] !== undefined)
+            throw new V3ValidationError(`Phone calls do not accept RTC option ${key}`);
+    }
+    return { ...options, channel: "", remoteUids: [] };
+}
+
+export function createStoredSession(
+    client: AgoraClient,
+    options: SessionOptions,
+    source: { agent_id: string } | { agent: Omit<AgentCreateRequest, "agent_name"> },
+    config?: Agent,
+    telephony?: TelephonyTransport,
+): AgentSession {
+    for (const key of ["clientReference", "client_reference", "enableStringUid", "preset", "pipelineId"] as const) {
+        if (key in options && (options as unknown as Record<string, unknown>)[key] !== undefined)
+            throw new V3ValidationError(`${key} is not supported by this session backend`);
+    }
+    const lifecycle: NonNullable<SessionStartOptions["lifecycle"]> = {};
+    for (const [key, wire] of [
+        ["idleTimeout", "idle_timeout_ms"],
+        ["maxDuration", "max_duration_ms"],
+    ] as const) {
+        if (options[key] !== undefined) lifecycle[wire] = options[key]! * 1000;
+    }
+    const { gracefulStop } = options;
+    if (gracefulStop !== undefined) {
+        if (!gracefulStop || typeof gracefulStop !== "object" || Array.isArray(gracefulStop))
+            throw new V3ValidationError("gracefulStop must be an object");
+        const { enabled = true } = gracefulStop;
+        if (typeof enabled !== "boolean") throw new V3ValidationError("gracefulStop.enabled must be a boolean");
+        lifecycle.graceful_stop = { ...gracefulStop, enabled };
+    }
+    const payload = JSON.parse(
+        JSON.stringify({
+            ...source,
+            values: options.values,
+            idempotencyKey: options.idempotencyKey,
+            data_policy: options.dataPolicy,
+            labels: options.labels,
+            transport: telephony ?? {
+                type: "rtc",
+                channel: options.channel,
+                uid: options.agentUid,
+                subscribe_uids: options.remoteUids,
+                token: options.token,
+                encryption: options.encryption,
+                audio_scenario: options.audioScenario,
+                geofence: options.geofence,
+            },
+            ...(Object.keys(lifecycle).length ? { lifecycle } : {}),
+        }),
+    );
+    validateSessionStart(payload);
+    if (
+        options.expiresIn !== undefined &&
+        (!Number.isInteger(options.expiresIn) || !Number.isFinite(options.expiresIn))
+    )
+        throw new V3ValidationError("expiresIn must be a whole number of seconds");
+    if (
+        telephony &&
+        [options.agentUid, options.token, options.encryption, options.audioScenario, options.geofence].some(
+            (value) => value !== undefined,
+        )
+    )
+        throw new V3ValidationError("RTC options are not supported for phone calls");
+    const expiry = options.expiresIn === undefined ? undefined : ExpiresIn.seconds(options.expiresIn);
+    const signing =
+        !telephony &&
+        options.token === undefined &&
+        client.appCertificate &&
+        options.agentUid !== undefined &&
+        !/^0+$/.test(String(options.agentUid))
+            ? {
+                  appId: client.appId,
+                  appCertificate: client.appCertificate,
+                  channel: options.channel,
+                  uid: String(options.agentUid),
+              }
+            : undefined;
+    let successfullyStarted = false;
+    const backend: SessionBackend = {
+        async start() {
+            if (payload.idempotencyKey && successfullyStarted)
+                throw new V3ValidationError(
+                    "This idempotency key already started a session; create a new handle with a new key for another session",
+                );
+            if (successfullyStarted && !payload.idempotencyKey) {
+                // A new unkeyed session needs a fresh token. Failed starts retain
+                // their request snapshot, and keyed starts cannot be reused.
+                if (signing) delete payload.transport.token;
+                successfullyStarted = false;
+            }
+            if (
+                signing &&
+                payload.transport.token === undefined &&
+                (!/^\d+$/.test(signing.uid) ||
+                    (Number.isSafeInteger(Number(signing.uid)) && Number(signing.uid) <= 4294967295))
+            ) {
+                // Larger numeric identities remain opaque; the service provisions
+                // their token instead of coercing them through the local signer.
+                // String accounts get the same RTC + RTM + ConvoAI token as numeric
+                // UIDs: RTM is the session's only data channel.
+                payload.transport.token = generateConvoAIToken({
+                    appId: signing.appId,
+                    appCertificate: signing.appCertificate,
+                    channelName: signing.channel,
+                    uid: /^\d+$/.test(signing.uid) ? Number(signing.uid) : signing.uid,
+                    tokenExpire: expiry,
+                });
+            }
+            const auth =
+                signing && client.authMode === "app-credentials" && payload.transport.token
+                    ? { authorization: `agora token="${payload.transport.token}"` }
+                    : undefined;
+            const { data: result, rawResponse } = await ("agent_id" in payload
+                ? client.sessions.start(payload, auth)
+                : client.sessions.startEphemeral(payload, auth)
+            ).withRawResponse();
+            if (typeof result.agent_session_id !== "string" || !result.agent_session_id.trim()) {
+                throw new V3Error(rawResponse.status, result, rawResponse, {
+                    message: "Session start response is missing agent_session_id",
+                });
+            }
+            successfullyStarted = true;
+            return { id: result.agent_session_id, status: result.status === "STARTING" ? "starting" : "running" };
+        },
+        ...sessionControls(client),
+    };
+    return new AgentSession({
+        client,
+        agent: config,
+        backend,
+        appId: client.appId,
+        name: options.name ?? "session",
+        ...options,
+        agentUid: String(options.agentUid ?? "0"),
+        remoteUids: options.remoteUids.map(String),
+    });
+}
+
+/** Existing sessions only need the project client and session ID. */
+export function sessionControls(client: AgoraClient): SessionBackend {
+    return {
+        async stop(id) {
+            await client.sessions.stop({ agentSessionId: id });
+        },
+        async update(id, config) {
+            const input = config as Record<string, any>;
+            if (!input || typeof input !== "object" || Array.isArray(input))
+                throw new V3ValidationError("Invalid session update");
+            for (const key of Object.keys(input))
+                if (!["token", "messages", "llm", "mllm"].includes(key))
+                    throw new V3ValidationError(`Unsupported session update field: ${key}`);
+            if (input.messages !== undefined && input.llm?.system_messages !== undefined)
+                throw new V3ValidationError("Provide messages or llm.system_messages, not both");
+            const patch: Record<string, any> = {};
+            if (input.token !== undefined) {
+                if (typeof input.token !== "string" || !input.token)
+                    throw new V3ValidationError("token must be a string");
+                patch.transport = { token: input.token };
+            }
+            const overrides: Record<string, any> = {};
+            const messages = input.messages ?? input.llm?.system_messages;
+            if (messages !== undefined) {
+                if (
+                    !Array.isArray(messages) ||
+                    messages.some(
+                        (message: any) =>
+                            !message ||
+                            !["system", "user", "assistant"].includes(message.role) ||
+                            typeof message.content !== "string" ||
+                            Object.keys(message).some((key) => !["role", "content"].includes(key)),
+                    )
+                )
+                    throw new V3ValidationError("Invalid session messages");
+                overrides.messages = messages;
+            }
+            if (input.mllm !== undefined && input.llm !== undefined)
+                throw new V3ValidationError("Choose either llm or mllm");
+            for (const kind of ["llm", "mllm"])
+                if (input[kind] !== undefined) {
+                    const module = input[kind];
+                    if (
+                        !module ||
+                        typeof module !== "object" ||
+                        Array.isArray(module) ||
+                        Object.keys(module).some(
+                            (key) =>
+                                !["params", ...(kind === "llm" ? ["system_messages"] : ["messages"])].includes(key),
+                        )
+                    )
+                        throw new V3ValidationError(`Invalid ${kind} update`);
+                    if (module.params !== undefined) {
+                        if (!module.params || typeof module.params !== "object" || Array.isArray(module.params))
+                            throw new V3ValidationError("params must be an object");
+                        if (
+                            Object.keys(module.params).some((key) =>
+                                ["url", "base_url", "api_base_url", "endpoint"].includes(key.toLowerCase()),
+                            )
+                        )
+                            throw new V3ValidationError("Runtime endpoint aliases are not mutable");
+                        overrides.pipeline = { [kind]: { params: module.params } };
+                    }
+                    if (kind === "mllm" && module.messages !== undefined) {
+                        overrides.pipeline ??= { mllm: {} };
+                        overrides.pipeline.mllm.messages = module.messages;
+                    }
+                }
+            if (Object.keys(overrides).length) patch.agent = { overrides };
+            await client.sessions.update({ agentSessionId: id, ...patch });
+        },
+        async getInfo(id) {
+            const info = await client.sessions.get({ agentSessionId: id });
+            return { ...info, message: info.message ?? undefined, stop_ts: info.stop_ts ?? undefined };
+        },
+    };
+}

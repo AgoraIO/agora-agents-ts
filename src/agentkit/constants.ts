@@ -17,61 +17,31 @@ export const CredentialMode = {
 
 export type CredentialMode = (typeof CredentialMode)[keyof typeof CredentialMode];
 
-/** Data channel: `"rtm"` | `"datastream"` */
-export const DataChannel: typeof StartAgentsRequestNS.Properties.Parameters.DataChannel =
-    StartAgentsRequestNS.Properties.Parameters.DataChannel;
-
-/** RTC audio scenario: `"default"` | `"chorus"` | `"aiserver"` */
-export const AudioScenario: typeof StartAgentsRequestNS.Properties.Parameters.AudioScenario =
-    StartAgentsRequestNS.Properties.Parameters.AudioScenario;
+/** RTC transport audio scenario. Omit to use the server default. */
+export const AudioScenario = { Aiserver: "aiserver", Chorus: "chorus" } as const;
 
 /** Silence action when timeout elapses: `"speak"` | `"think"` (avoids shadowing SilenceAction type) */
-export const SilenceActionValues: typeof StartAgentsRequestNS.Properties.Parameters.SilenceConfig.Action =
-    StartAgentsRequestNS.Properties.Parameters.SilenceConfig.Action;
+export const SilenceActionValues = { Speak: "speak", Think: "think" } as const;
 
 /** SAL mode: `"locking"` | `"recognition"` (avoids shadowing SalMode type) */
 export const SalModeValues: typeof StartAgentsRequestNS.Properties.Sal.SalMode =
     StartAgentsRequestNS.Properties.Sal.SalMode;
 
-/** Geofence area and exclude area constants */
-export const Geofence: typeof StartAgentsRequestNS.Properties.Geofence = StartAgentsRequestNS.Properties.Geofence;
+const regions = {
+    NorthAmerica: "north_america",
+    Europe: "europe",
+    Asia: "asia",
+    India: "india",
+    Japan: "japan",
+} as const;
+/** RTC session regions. Only a global geofence can exclude a region. */
+export const Geofence: {
+    readonly Area: typeof regions & { readonly Global: "global" };
+    readonly ExcludeArea: typeof regions;
+} = { Area: { Global: "global", ...regions }, ExcludeArea: regions } as const;
 
 /** Filler word selection rule: `"shuffle"` | `"round_robin"` */
-export const FillerWordsSelectionRule: typeof StartAgentsRequestNS.Properties.FillerWords.Content.StaticConfig.SelectionRule =
-    StartAgentsRequestNS.Properties.FillerWords.Content.StaticConfig.SelectionRule;
-
-/**
- * Turn detection type (deprecated; use `TurnDetectionNestedConfig.EndOfSpeech` instead).
- * - `AgoraVad`: Agora VAD
- * - `ServerVad`: Server-side VAD (MLLM only)
- * - `SemanticVad`: Semantic VAD (MLLM only)
- */
-export const TurnDetectionTypeValues: typeof StartAgentsRequestNS.Properties.TurnDetection.Type =
-    StartAgentsRequestNS.Properties.TurnDetection.Type;
-
-/** Interruption trigger mode: `"start_of_speech"` | `"keywords"` */
-export const InterruptionModeValues: typeof StartAgentsRequestNS.Properties.Interruption.Mode =
-    StartAgentsRequestNS.Properties.Interruption.Mode;
-
-/** Interruption trigger mode: `"start_of_speech"` */
-export const InterruptionModeStartOfSpeech: StartAgentsRequestNS.Properties.Interruption.Mode =
-    StartAgentsRequestNS.Properties.Interruption.Mode.StartOfSpeech;
-
-/** Interruption trigger mode: `"keywords"` */
-export const InterruptionModeKeywords: StartAgentsRequestNS.Properties.Interruption.Mode =
-    StartAgentsRequestNS.Properties.Interruption.Mode.Keywords;
-
-/** Strategy when interruption is disabled: `"append"` | `"ignore"` */
-export const InterruptionDisabledStrategy: typeof StartAgentsRequestNS.Properties.Interruption.DisabledConfig.Strategy =
-    StartAgentsRequestNS.Properties.Interruption.DisabledConfig.Strategy;
-
-/** Strategy when interruption is disabled: append speech to the next turn. */
-export const InterruptionDisabledStrategyAppend: StartAgentsRequestNS.Properties.Interruption.DisabledConfig.Strategy =
-    StartAgentsRequestNS.Properties.Interruption.DisabledConfig.Strategy.Append;
-
-/** Strategy when interruption is disabled: ignore speech while busy. */
-export const InterruptionDisabledStrategyIgnore: StartAgentsRequestNS.Properties.Interruption.DisabledConfig.Strategy =
-    StartAgentsRequestNS.Properties.Interruption.DisabledConfig.Strategy.Ignore;
+export const FillerWordsSelectionRule = { Shuffle: "shuffle", RoundRobin: "round_robin" } as const;
 
 /** Speak priority: `"INTERRUPT"` | `"APPEND"` | `"IGNORE"` */
 export const SpeakPriorityValues: typeof SpeakAgentsRequestNS.Priority = SpeakAgentsRequestNS.Priority;
@@ -124,3 +94,10 @@ export const ThinkOnSpeakingActionInterrupt: AgentThinkRequestNS.OnSpeakingActio
 /** Think action when the agent is speaking: ignore the request. */
 export const ThinkOnSpeakingActionIgnore: AgentThinkRequestNS.OnSpeakingAction =
     AgentThinkRequestNS.OnSpeakingAction.Ignore;
+
+/** Gemini transcription models. */
+export const GeminiSTTModels = {
+    Transcribe35Live: "gemini-3.5-transcribe-live",
+    TranscribeLive1: "gemini-transcribe-live-1",
+    Transcribe1: "gemini-transcribe-1",
+} as const;

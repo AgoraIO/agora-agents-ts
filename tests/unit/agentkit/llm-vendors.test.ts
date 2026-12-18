@@ -7,7 +7,6 @@ import {
     Gemini,
     Groq,
     OpenAI,
-    SpekoLLM,
     VertexAILLM,
 } from "../../../src/agentkit/vendors/llm.js";
 
@@ -50,33 +49,6 @@ describe("LLM vendor helpers", () => {
         });
     });
 
-    test("Speko LLM accepts endpoint, model, and reasoning overrides", () => {
-        const params = { model: "params-model", reasoning_effort: "ignored", stream: true };
-        expect(
-            new SpekoLLM({
-                apiKey: "key",
-                url: "https://llm.example.com/chat",
-                model: "selected-model",
-                reasoningEffort: "low",
-                params,
-            }).toConfig(),
-        ).toMatchObject({
-            url: "https://llm.example.com/chat",
-            vendor: "custom",
-            style: "openai",
-            params: { model: "params-model", reasoning_effort: "low", stream: true },
-        });
-        expect(new SpekoLLM({ apiKey: "key", model: "selected-model" }).toConfig().params).toEqual({
-            model: "selected-model",
-            reasoning_effort: "none",
-        });
-        expect(new SpekoLLM({ apiKey: "key", params: { reasoning_effort: "high" } }).toConfig().params).toEqual({
-            model: "auto",
-            reasoning_effort: "high",
-        });
-        expect(() => new SpekoLLM({ apiKey: "" })).toThrow("requires apiKey");
-    });
-
     test("Anthropic serializes required Claude fields", () => {
         expect(
             new Anthropic({
@@ -98,7 +70,7 @@ describe("LLM vendor helpers", () => {
         });
     });
 
-    test("Gemini builds the official stream URL and omits top-level api_key", () => {
+    test("Gemini builds the official stream URL and retains api_key for Platform credentials", () => {
         const config = new Gemini({
             apiKey: "google-key",
             model: "gemini-2.0-flash",
@@ -111,10 +83,10 @@ describe("LLM vendor helpers", () => {
                 model: "gemini-2.0-flash",
             },
         });
-        expect((config as Record<string, unknown>)?.api_key).toBeUndefined();
+        expect((config as Record<string, unknown>)?.api_key).toBe("google-key");
     });
 
-    test("Gemini preserves explicit URL overrides without emitting api_key", () => {
+    test("Gemini preserves explicit URL overrides while retaining api_key", () => {
         const config = new Gemini({
             apiKey: "google-key",
             model: "gemini-2.0-flash",
@@ -128,7 +100,7 @@ describe("LLM vendor helpers", () => {
                 model: "gemini-2.0-flash",
             },
         });
-        expect((config as Record<string, unknown>)?.api_key).toBeUndefined();
+        expect((config as Record<string, unknown>)?.api_key).toBe("google-key");
     });
 
     test("VertexAILLM builds correct URL and excludes project routing from params", () => {
@@ -191,27 +163,11 @@ describe("LLM vendor helpers", () => {
         });
     });
 
-    test("OpenAI serializes greetingAudioUrl and typed greetingConfigs", () => {
-        expect(
-            new OpenAI({
-                apiKey: "openai-key",
-                model: "gpt-4o",
-                url: "https://api.openai.com/v1/chat/completions",
-                greetingAudioUrl: "https://cdn.example.com/greeting.wav",
-                greetingConfigs: {
-                    audio_download_timeout_ms: 3000,
-                    audio_pcm_sample_rate: 24000,
-                    uninterruptible_asr_policy: "context",
-                },
-            }).toConfig(),
-        ).toMatchObject({
-            greeting_audio_url: "https://cdn.example.com/greeting.wav",
-            greeting_configs: {
-                audio_download_timeout_ms: 3000,
-                audio_pcm_sample_rate: 24000,
-                uninterruptible_asr_policy: "context",
-            },
-        });
+    test("provider configuration does not contain greeting settings", () => {
+        const options = { model: "gpt-4o", greetingMessage: "Ignored", greetingAudioUrl: "https://example.com/a.wav" };
+        const config = new OpenAI(options).toConfig();
+        expect(config).not.toHaveProperty("greeting_message");
+        expect(config).not.toHaveProperty("greeting_audio_url");
     });
 
     test("serializes inline REST tools through direct and OpenAI-compatible vendors", () => {
@@ -234,9 +190,7 @@ describe("LLM vendor helpers", () => {
 
     test("rejects missing required LLM fields at runtime", () => {
         expect(() => new OpenAI({ apiKey: "openai-key", model: "gpt-4o" } as never)).toThrow("OpenAI requires url");
-        expect(() => new OpenAI({ model: "gpt-4o" } as never)).toThrow(
-            "OpenAI requires apiKey unless using a supported Agora-managed model",
-        );
+        expect(() => new OpenAI({ model: "gpt-5.6-luna" })).not.toThrow();
         expect(
             () => new OpenAI({ model: "gpt-5-mini", url: "https://api.openai.com/v1/chat/completions" } as never),
         ).toThrow("OpenAI Agora-managed mode does not allow url");

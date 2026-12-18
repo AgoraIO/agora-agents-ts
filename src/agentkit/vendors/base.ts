@@ -1,3 +1,4 @@
+import { toV3Module, UnsupportedFieldError } from "../v3.js";
 /**
  * Base classes for type-safe vendor configurations.
  *
@@ -9,7 +10,6 @@
 import type {
     AvatarConfig,
     LlmConfig,
-    LlmGreetingConfigs,
     LlmTool,
     McpServer,
     McpServersItem,
@@ -32,15 +32,7 @@ export interface BaseLlmOptions {
      */
     outputModalities?: string[];
     /**
-     * Greeting broadcast mode for multi-user channels.
-     * - `"single_every"`: Broadcasts a greeting every time a user joins.
-     * - `"single_first"`: Broadcasts a greeting only once to the first user.
-     */
-    greetingConfigs?: LlmGreetingConfigs;
-    /** Publicly accessible greeting audio URL played when the session starts. */
-    greetingAudioUrl?: string;
-    /**
-     * Key-value pairs injected into `system_messages`, `greeting_message`, and
+     * Key-value pairs injected into `messages`, and
      * `failure_message` via `{{variable_name}}` syntax. Useful for per-session
      * personalisation (e.g. injecting the caller's name into the system prompt).
      * Variable values cannot reference other variables.
@@ -54,17 +46,17 @@ export interface BaseLlmOptions {
      * Omit for standard OpenAI / Anthropic / Gemini endpoints.
      */
     vendor?: string;
-    /** MCP server configurations enabling the agent to call tools from external services. Requires `withTools(true)`. */
+    /** MCP server configurations enabling the agent to call tools from external services. */
     mcpServers?: McpServersItem[];
-    /** Inline synchronous REST tools exposed to the LLM for function calling. Requires `withTools(true)`. */
+    /** Inline synchronous REST tools exposed to the LLM for function calling. */
     tools?: LlmTool[];
 }
 
 /** Tool configuration shared by all MLLM vendor helpers. */
 export interface BaseMllmOptions {
-    /** MCP servers exposed to the MLLM. Requires `Agent.withTools()`. */
+    /** MCP servers exposed to the MLLM. */
     mcpServers?: McpServer[];
-    /** Inline synchronous REST tools exposed to the MLLM. Requires `Agent.withTools()`. */
+    /** Inline synchronous REST tools exposed to the MLLM. */
     tools?: LlmTool[];
 }
 
@@ -120,8 +112,6 @@ export type AkoolSampleRate = 16000;
 abstract class ScopedBaseLLM<TScope extends VendorScope> {
     readonly areaScope: TScope;
     private readonly _outputModalities?: string[];
-    private readonly _greetingConfigs?: LlmGreetingConfigs;
-    private readonly _greetingAudioUrl?: string;
     private readonly _templateVariables?: Record<string, string>;
     private readonly _vendor?: string;
     private readonly _mcpServers?: McpServersItem[];
@@ -130,8 +120,6 @@ abstract class ScopedBaseLLM<TScope extends VendorScope> {
     constructor(areaScope: TScope, options?: BaseLlmOptions) {
         this.areaScope = areaScope;
         this._outputModalities = options?.outputModalities;
-        this._greetingConfigs = options?.greetingConfigs;
-        this._greetingAudioUrl = options?.greetingAudioUrl;
         this._templateVariables = options?.templateVariables;
         this._vendor = options?.vendor;
         this._mcpServers = options?.mcpServers;
@@ -140,12 +128,6 @@ abstract class ScopedBaseLLM<TScope extends VendorScope> {
 
     protected get outputModalities(): string[] | undefined {
         return this._outputModalities;
-    }
-    protected get greetingConfigs(): LlmGreetingConfigs | undefined {
-        return this._greetingConfigs;
-    }
-    protected get greetingAudioUrl(): string | undefined {
-        return this._greetingAudioUrl;
     }
     protected get templateVariables(): Record<string, string> | undefined {
         return this._templateVariables;
@@ -166,6 +148,14 @@ abstract class ScopedBaseLLM<TScope extends VendorScope> {
      * Converts the vendor configuration to the Agora API format.
      */
     abstract toConfig(): LlmConfig;
+
+    /** Internal v3 serialization; deployment performs complete contract validation. */
+    toV3Module(): Record<string, unknown> {
+        const errors: string[] = [];
+        const module = toV3Module(this.toConfig(), "llm", errors);
+        if (errors.length) throw new UnsupportedFieldError(errors);
+        return module;
+    }
 }
 
 export abstract class BaseLLM extends ScopedBaseLLM<"global"> {
@@ -208,6 +198,14 @@ abstract class ScopedBaseTTS<TScope extends VendorScope, _SR extends number = nu
      * Converts the vendor configuration to the Agora API format.
      */
     abstract toConfig(): TtsConfig;
+
+    /** Internal v3 serialization; deployment performs complete contract validation. */
+    toV3Module(): Record<string, unknown> {
+        const errors: string[] = [];
+        const module = toV3Module(this.toConfig(), "tts", errors);
+        if (errors.length) throw new UnsupportedFieldError(errors);
+        return module;
+    }
 }
 
 export abstract class BaseTTS<_SR extends number = number> extends ScopedBaseTTS<"global", _SR> {
@@ -236,6 +234,14 @@ abstract class ScopedBaseSTT<TScope extends VendorScope> {
      * Converts the vendor configuration to the Agora API format.
      */
     abstract toConfig(): SttConfig;
+
+    /** Internal v3 serialization; deployment performs complete contract validation. */
+    toV3Module(): Record<string, unknown> {
+        const errors: string[] = [];
+        const module = toV3Module(this.toConfig(), "asr", errors);
+        if (errors.length) throw new UnsupportedFieldError(errors);
+        return module;
+    }
 }
 
 export abstract class BaseSTT extends ScopedBaseSTT<"global"> {
@@ -310,6 +316,14 @@ abstract class ScopedBaseAvatar<TScope extends VendorScope, RequiredSR extends n
      * Converts the vendor configuration to the Agora API format.
      */
     abstract toConfig(): AvatarConfig;
+
+    /** Internal v3 serialization; deployment performs complete contract validation. */
+    toV3Module(): Record<string, unknown> {
+        const errors: string[] = [];
+        const module = toV3Module(this.toConfig(), "avatar", errors);
+        if (errors.length) throw new UnsupportedFieldError(errors);
+        return module;
+    }
 
     /**
      * The TTS sample rate required by this avatar vendor.

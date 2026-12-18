@@ -8,6 +8,7 @@ function createClient(area: Area.US | Area.EU | Area.AP | Area.CN): AgoraClient 
     return new AgoraClient({
         area,
         appId: "test-app-id",
+        authToken: "test-token",
         appCertificate: "test-app-certificate-01234567890",
     });
 }
@@ -45,21 +46,29 @@ describe("AgoraClient configured base URL", () => {
 
     test("uses the configured base URL for API requests", async () => {
         vi.stubEnv(API_BASE_URL_ENV, "https://api-test.agora.io");
-        const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }));
+        const session = {
+            agent_session_id: "test-session-id",
+            status: "stopping",
+            create_ts: 1,
+            stop_ts: null,
+            failure: null,
+        };
+        const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json(session));
         const client = new AgoraClient({
             area: Area.CN,
             appId: "test-app-id",
+            authToken: "test-token",
             appCertificate: "test-app-certificate-01234567890",
             fetch: fetchMock,
         });
 
         client.nextRegion();
         await client.selectBestDomain();
-        await client.agents.stop({ appid: "test-app-id", agentId: "test-agent-id" });
+        expect(await client.sessions.stop({ agentSessionId: "test-session-id" })).toEqual(session);
 
         expect(fetchMock).toHaveBeenCalledOnce();
         expect(fetchMock.mock.calls[0]?.[0]).toBe(
-            "https://api-test.agora.io/cn/api/conversational-ai-agent/v2/projects/test-app-id/agents/test-agent-id/leave",
+            "https://preview.ai.agora.io/conversational-ai/v1/projects/test-app-id/sessions/test-session-id:stop",
         );
     });
 

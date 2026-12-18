@@ -35,12 +35,10 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withLlm(new OpenAI({
+  .withGreeting('Hi there! What can I do for you?').withInstructions('You are a friendly voice assistant. Keep answers short and natural.').withLlm(new OpenAI({
     apiKey: 'your-openai-key',
     url: 'https://api.openai.com/v1/chat/completions',
     model: 'gpt-4o-mini',
-    systemMessages: [{ role: 'system', content: 'You are a friendly voice assistant. Keep answers short and natural.' }],
-    greetingMessage: 'Hi there! What can I do for you?',
     maxHistory: 20,
   }))
   .withTts(new ElevenLabsTTS({
@@ -91,48 +89,24 @@ const token = generateRtcToken({
   uid: 1,
 });
 
-const response = await client.agents.start({
-  appid: 'your-app-id',
-  name: 'raw-cascading-agent',
-  properties: {
-    channel: 'my-room',
-    token,
-    agent_rtc_uid: '1',
-    remote_rtc_uids: ['100'],
-    idle_timeout: 120,
-    llm: {
-      url: 'https://api.openai.com/v1/chat/completions',
-      api_key: 'your-openai-key',
-      params: { model: 'gpt-4o-mini' },
-      system_messages: [{ role: 'system', content: 'You are a helpful voice assistant.' }],
-      greeting_message: 'Hi there!',
-      max_history: 20,
-      input_modalities: ['text'],
-      style: 'openai',
-    },
-    tts: {
-      vendor: 'elevenlabs',
-      params: {
-        key: 'your-elevenlabs-key',
-        model_id: 'eleven_flash_v2_5',
-        voice_id: 'your-voice-id',
-        base_url: 'wss://api.elevenlabs.io/v1',
-        sample_rate: 24000,
-      },
-    },
-    asr: {
-      vendor: 'deepgram',
-      language: 'en-US',
-      params: {
-        api_key: 'your-deepgram-key',
-        model: 'nova-2',
-        language: 'en-US',
-      },
+const response = await client.sessions.startEphemeral({
+  agent: {
+    instructions: 'You are a helpful voice assistant.',
+    greeting: { mode: 'text', text: 'Hi there!' },
+    pipeline: {
+      mode: 'cascaded',
+      llm: { vendor: 'openai', style: 'openai', model: 'gpt-4o-mini',
+        credential: { mode: 'byok', fields: { api_key: 'your-openai-key' } } },
+      tts: { vendor: 'elevenlabs', credential: { mode: 'byok', fields: { api_key: 'your-elevenlabs-key' } },
+        params: { model_id: 'eleven_flash_v2_5', voice_id: 'your-voice-id' } },
+      asr: { vendor: 'deepgram', model: 'nova-2', language: 'en-US', credential: { mode: 'managed' } },
     },
   },
+  transport: { type: 'rtc', channel: 'my-room', token, uid: '1', subscribe_uids: ['100'] },
+  lifecycle: { idle_timeout_ms: 120000 },
 });
 
-console.log('Agent ID:', response.agent_id);
+console.log('Session ID', response.agent_session_id);
 ```
 
 The agentkit approach is preferred — it handles token generation, vendor serialization, and state management for you.
@@ -158,13 +132,11 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withLlm(new AzureOpenAI({
+  .withGreeting('Welcome! How can I assist you?').withInstructions('You are a professional support agent.').withLlm(new AzureOpenAI({
     apiKey: 'your-azure-openai-key',
     model: 'gpt-4',
     resourceName: 'my-azure-resource',
     deploymentName: 'gpt-4-deployment',
-    systemMessages: [{ role: 'system', content: 'You are a professional support agent.' }],
-    greetingMessage: 'Welcome! How can I assist you?',
     maxHistory: 15,
   }))
   .withTts(new MicrosoftTTS({
@@ -191,8 +163,8 @@ await session.start();
 
 ## Configuration tips
 
-- **`maxHistory`** on the LLM vendor controls how many conversation turns are sent to the LLM. Higher values give better context but increase token usage and latency.
-- **`systemMessages`** on the LLM vendor provides the model prompt and keeps prompt ownership with the LLM configuration.
+- **`maxHistory`** on the LLM vendor controls how many recent messages the LLM keeps in context. Higher values give better context but increase token usage and latency.
+- Use the agent’s withInstructions() method to set the behavioral prompt.
 - **`idleTimeout`** (in `SessionOptions`) auto-stops the agent if no audio activity is detected for the given number of seconds. Set to `0` to disable.
 
 ## Next steps

@@ -11,10 +11,8 @@ import type {
     AsrLanguage,
     CartesiaTtsParams as CartesiaTtsParamsType,
     CartesiaTts as CartesiaTtsType,
-    ElevenLabsAsrParams,
     ElevenLabsTtsParams as ElevenLabsTtsParamsType,
     ElevenLabsTts as ElevenLabsTtsType,
-    FishAudioAsrParams,
     FishAudioTtsParams as FishAudioTtsParamsType,
     FishAudioTts as FishAudioTtsType,
     GeminiAsrParams as GeminiAsrParamsType,
@@ -47,7 +45,6 @@ import type {
     MurfTts as MurfTtsType,
     OpenAiTtsParams as OpenAiTtsParamsType,
     OpenAiTts as OpenAiTtsType,
-    QwenAsrParams,
     RimeTtsParams as RimeTtsParamsType,
     RimeTts as RimeTtsType,
     RtzrAsrParams as RtzrAsrParamsType,
@@ -86,9 +83,11 @@ export type LlmStyle = Llm.Style;
  * When using shorthand strings or minimal configs, the untyped variant is available.
  */
 export type SttConfig =
-    | { vendor: "elevenlabs"; language?: TurnDetectionLanguage; params: ElevenLabsAsrParams }
-    | { vendor: "fishaudio"; language?: TurnDetectionLanguage; params: FishAudioAsrParams }
-    | { vendor: "qwen"; language?: TurnDetectionLanguage; params: QwenAsrParams }
+    | {
+          vendor: "elevenlabs" | "speko" | "fishaudio" | "qwen" | "stepfun";
+          language?: TurnDetectionLanguage;
+          params: Record<string, unknown>;
+      }
     | {
           vendor: "fengming";
           language?: TurnDetectionLanguage;
@@ -120,7 +119,9 @@ export type AsrConfig = SttConfig;
 export type AsrVendorName = string;
 
 /** TTS (Text-to-Speech) configuration - discriminated union */
-export type TtsConfig = Tts;
+export type TtsConfig =
+    | Tts
+    | { vendor: "soniox" | "speko" | "minimax_duplex"; params: Record<string, unknown>; skip_patterns?: number[] };
 
 /** Inline synchronous REST tool exposed to a standard text LLM. */
 export type LlmTool = LlmToolType;
@@ -130,7 +131,7 @@ export type LlmToolServer = LlmToolServerType;
 
 /** MLLM configuration, including production vendors not present in the generated schema yet. */
 export type MllmConfig = Omit<Mllm, "vendor"> & {
-    vendor?: Mllm.Vendor | "openai_gpt_live" | "soniox" | "rime" | "gemini_duplex";
+    vendor?: Mllm.Vendor | "openai_gpt_live";
 };
 
 /** MLLM wire vendor name, including schema compatibility extensions. */
@@ -146,104 +147,32 @@ export type AvatarWireVendor = StartAgentsRequest.Properties.Avatar.Vendor;
 /** BCP-47 language tag used by `turn_detection.language`. */
 export type TurnDetectionLanguage = AsrLanguage;
 
-/**
- * Languages supported by semantic end-of-speech detection
- * (`turn_detection.config.end_of_speech.mode = "semantic"`): English and Chinese only.
- */
-export type SemanticEndOfSpeechLanguage = Extract<TurnDetectionLanguage, `en-${string}` | `zh-${string}`>;
+export type StartOfSpeechConfig =
+    | { type: "manual" }
+    | {
+          type: "semantic" | "vad";
+          interruptDurationMs?: number;
+          speakingInterruptDurationMs?: number;
+          prefixPaddingMs?: number;
+      };
+export type EndOfSpeechConfig =
+    | { type: "manual" }
+    | { type: "vad"; silenceDurationMs?: number }
+    | { type: "semantic"; silenceDurationMs?: number; maxWaitMs?: number; pauseStateEnabled?: boolean };
+export type StartOfSpeechMode = StartOfSpeechConfig["type"];
+export type EndOfSpeechMode = EndOfSpeechConfig["type"];
 
-/**
- * One language, or a non-empty list of languages for multi-language sessions.
- * A list is sent to `asr.language` as a comma-separated string.
- */
-export type TurnDetectionLanguages =
-    | TurnDetectionLanguage
-    | readonly [TurnDetectionLanguage, ...TurnDetectionLanguage[]];
-
-type TurnDetectionBase = Omit<StartAgentsRequest.Properties.TurnDetection, "language" | "config">;
-type GeneratedEndOfSpeech = StartAgentsRequest.Properties.TurnDetection.Config.EndOfSpeech;
-
-/** Semantic EoS: only one English or Chinese language. */
-type SemanticTurnDetectionConfig = TurnDetectionBase & {
-    config: TurnDetectionNestedConfig & { end_of_speech: GeneratedEndOfSpeech & { mode: "semantic" } };
-    language?: SemanticEndOfSpeechLanguage;
-};
-
-/** VAD or manual EoS (or unset): one language or a list of languages. */
-type NonSemanticTurnDetectionConfig = TurnDetectionBase & {
-    config?: TurnDetectionNestedConfig & {
-        end_of_speech?: Omit<GeneratedEndOfSpeech, "mode"> & { mode?: Exclude<EndOfSpeechMode, "semantic"> };
-    };
-    language?: TurnDetectionLanguages;
-};
-
-/**
- * Turn detection configuration.
- *
- * `language` takes one BCP-47 tag or a list of tags. A list cannot be used with
- * semantic end-of-speech: TypeScript reports an error at compile time, and the
- * SDK also throws at runtime. When a list has more than one language and
- * `end_of_speech.mode` is unset, the SDK sends `end_of_speech.mode = "vad"`.
- */
-export type TurnDetectionConfig = NonSemanticTurnDetectionConfig | SemanticTurnDetectionConfig;
-
-// --- New SOS/EOS turn detection types (preferred) ---
-
-/** Detailed nested config for turn detection (`turn_detection.config`) */
-export type TurnDetectionNestedConfig = StartAgentsRequest.Properties.TurnDetection.Config;
-
-/** Start of Speech (SoS) detection configuration (`turn_detection.config.start_of_speech`) */
-export type StartOfSpeechConfig = StartAgentsRequest.Properties.TurnDetection.Config.StartOfSpeech;
-
-/** Start of speech detection mode: `"vad"` | `"keywords"` | `"disabled"` */
-export type StartOfSpeechMode = StartAgentsRequest.Properties.TurnDetection.Config.StartOfSpeech.Mode;
-
-/** VAD config for SoS detection (`start_of_speech.vad_config`) */
-export type StartOfSpeechVadConfig = StartAgentsRequest.Properties.TurnDetection.Config.StartOfSpeech.VadConfig;
-
-/** Keyword trigger config for SoS detection (`start_of_speech.keywords_config`) */
-export type StartOfSpeechKeywordsConfig =
-    StartAgentsRequest.Properties.TurnDetection.Config.StartOfSpeech.KeywordsConfig;
-
-/** Disabled mode config for SoS detection (`start_of_speech.disabled_config`) */
-export type StartOfSpeechDisabledConfig =
-    StartAgentsRequest.Properties.TurnDetection.Config.StartOfSpeech.DisabledConfig;
-
-/** Voice processing strategy when SoS is disabled: `"append"` | `"ignored"` */
-export type StartOfSpeechDisabledConfigStrategy =
-    StartAgentsRequest.Properties.TurnDetection.Config.StartOfSpeech.DisabledConfig.Strategy;
-
-/** End of Speech (EoS) detection configuration (`turn_detection.config.end_of_speech`) */
-export type EndOfSpeechConfig = StartAgentsRequest.Properties.TurnDetection.Config.EndOfSpeech;
-
-/** End of speech detection mode: `"vad"` | `"semantic"` */
-export type EndOfSpeechMode = StartAgentsRequest.Properties.TurnDetection.Config.EndOfSpeech.Mode;
-
-/** VAD config for EoS detection (`end_of_speech.vad_config`) */
-export type EndOfSpeechVadConfig = StartAgentsRequest.Properties.TurnDetection.Config.EndOfSpeech.VadConfig;
-
-/** Semantic config for EoS detection (`end_of_speech.semantic_config`) */
-export type EndOfSpeechSemanticConfig = StartAgentsRequest.Properties.TurnDetection.Config.EndOfSpeech.SemanticConfig;
-
-// --- Deprecated turn detection types ---
-
-/**
- * @deprecated Use `TurnDetectionConfig` with `config.start_of_speech` and `config.end_of_speech` instead.
- * The `type` field and `agora_vad` / `server_vad` / `semantic_vad` values are being removed in a future release.
- */
-export type TurnDetectionType = StartAgentsRequest.Properties.TurnDetection.Type;
-
-/**
- * @deprecated Use `StartOfSpeechConfig` with `mode: "vad" | "keywords" | "disabled"` and the corresponding
- * `vad_config`, `keywords_config`, or `disabled_config` instead.
- */
-export type InterruptMode = StartAgentsRequest.Properties.TurnDetection.InterruptMode;
-
-/**
- * @deprecated Only applies to `server_vad` / `semantic_vad` modes with OpenAI Realtime API (MLLM).
- * Has no equivalent in the standard ASR + LLM + TTS pipeline.
- */
-export type Eagerness = StartAgentsRequest.Properties.TurnDetection.Eagerness;
+export interface TurnDetectionConfig {
+    /** Sets pipeline.asr.language. */
+    language?: TurnDetectionLanguage;
+    speechThreshold?: number;
+    startOfSpeech?: StartOfSpeechConfig;
+    endOfSpeech?: EndOfSpeechConfig;
+    interruption?:
+        | { mode: "start_of_speech" }
+        | { mode: "keywords"; keywords: string[] }
+        | { mode: "off"; whenOff?: "append" | "ignore" };
+}
 
 /** SAL (Selective Attention Locking) configuration */
 export type SalConfig = StartAgentsRequest.Properties.Sal;
@@ -252,51 +181,16 @@ export type SalConfig = StartAgentsRequest.Properties.Sal;
 export type SalMode = StartAgentsRequest.Properties.Sal.SalMode;
 
 /** Advanced features configuration */
-export type AdvancedFeatures = StartAgentsRequest.Properties.AdvancedFeatures;
-
-/** Session parameters configuration */
-export type SessionParams = StartAgentsRequest.Properties.Parameters;
-
-/** RTC audio scenario for the session parameters object. */
-export type ParametersAudioScenario = StartAgentsRequest.Properties.Parameters.AudioScenario;
-
-/** Speak request sentence-segmentation behavior. */
-export type SpeakConfig = StartAgentsRequest.Properties.Parameters.Speak;
-
-/**
- * AgentKit session parameters input.
- * Allows providing `audio_scenario` and `mllm_direct_audio` through the AgentKit layer.
- */
-export type SessionParamsInput = SessionParams & {
-    audio_scenario?: ParametersAudioScenario;
-    /**
-     * Send caller audio straight to the MLLM vendor instead of through Agora's
-     * audio pipeline, which cuts the time from end of speech to first audio.
-     * Rime Prism reaches about 0.35 to 0.5 seconds this way, against 0.75 to
-     * 1.4 seconds without it. It only applies with `turn_detection.mode` set to
-     * `server_vad`, mono audio, SAL off, and no SIP. It is fixed when the agent
-     * joins; an update cannot change it. The SDK never sets it for you.
-     */
-    mllm_direct_audio?: boolean;
-};
 
 /** Silence configuration */
-export type SilenceConfig = StartAgentsRequest.Properties.Parameters.SilenceConfig;
+export interface SilenceConfig {
+    timeoutMs: number;
+    action: SilenceAction;
+    content: string;
+}
 
 /** Silence action */
-export type SilenceAction = StartAgentsRequest.Properties.Parameters.SilenceConfig.Action;
-
-/** Farewell configuration */
-export type FarewellConfig = StartAgentsRequest.Properties.Parameters.FarewellConfig;
-
-/** Agent data transmission channel (`"rtm"` | `"datastream"`) */
-export type ParametersDataChannel = StartAgentsRequest.Properties.Parameters.DataChannel;
-
-/** Interruption behavior configuration (`interruption`) */
-export type InterruptionConfig = StartAgentsRequest.Properties.Interruption;
-
-/** Interruption trigger mode: `"start_of_speech"` | `"keywords"` */
-export type InterruptionMode = StartAgentsRequest.Properties.Interruption.Mode;
+export type SilenceAction = "speak" | "think";
 
 /** MLLM turn-detection configuration (`mllm.turn_detection`) */
 export type MllmTurnDetectionConfig = MllmTurnDetection;
@@ -328,56 +222,49 @@ export interface GetTurnsOptions {
     page_size?: number;
 }
 
-/** Regional access restriction configuration */
-export type GeofenceConfig = StartAgentsRequest.Properties.Geofence;
+export type GeofenceArea = import("../v3/session-lifecycle.js").SessionGeofence["area"];
+export type GeofenceExcludeArea = Exclude<GeofenceArea, "global">;
 
-/** Allowed geographic region for server access */
-export type GeofenceArea = StartAgentsRequest.Properties.Geofence.Area;
+/** Play a short phrase while waiting for the agent's LLM. */
+export interface FillerWordsConfig {
+    /** Defaults to true when filler words are configured. */
+    enabled?: boolean;
+    trigger?: FillerWordsTrigger;
+    content?: FillerWordsContent;
+}
 
-/** Geographic region to exclude when `area` is `"GLOBAL"` */
-export type GeofenceExcludeArea = StartAgentsRequest.Properties.Geofence.ExcludeArea;
+export interface FillerWordsTrigger {
+    /** Defaults to fixed_time. */
+    mode?: "fixed_time";
+    /** Delay in milliseconds, from 100 to 10000. */
+    responseWaitMs: number;
+}
 
-/** RTC media encryption configuration */
-export type RtcConfig = StartAgentsRequest.Properties.Rtc;
+export type FillerWordsContentSelectionRule = "shuffle" | "round_robin";
+export type FillerWordsContentStaticConfig = {
+    mode: "static";
+    phrases: readonly string[];
+    selectionRule?: FillerWordsContentSelectionRule;
+};
+export type FillerWordsContentGeneratedConfig = {
+    mode: "generated";
+    instructions: string;
+    fallbackStrategy?: "static";
+};
+export type FillerWordsContent = FillerWordsContentStaticConfig | FillerWordsContentGeneratedConfig;
 
-/** Filler word configuration (plays filler words while waiting for LLM responses) */
-export type FillerWordsConfig = StartAgentsRequest.Properties.FillerWords;
-
-/** Filler word trigger configuration (when to play filler words) */
-export type FillerWordsTrigger = StartAgentsRequest.Properties.FillerWords.Trigger;
-
-/** Fixed-time trigger config for filler words (`trigger.fixed_time_config`) */
-export type FillerWordsTriggerFixedTimeConfig = StartAgentsRequest.Properties.FillerWords.Trigger.FixedTimeConfig;
-
-/** Filler word content configuration (source and selection of filler words) */
-export type FillerWordsContent = StartAgentsRequest.Properties.FillerWords.Content;
-
-/** Static filler word content config (`content.static_config`) */
-export type FillerWordsContentStaticConfig = StartAgentsRequest.Properties.FillerWords.Content.StaticConfig;
-
-/** Generated filler word content configuration. */
-export type FillerWordsContentGeneratedConfig = StartAgentsRequest.Properties.FillerWords.Content.GeneratedConfig;
-
-/** OpenAI-compatible provider settings for generated filler words. */
-export type FillerWordsGeneratedLlmProvider =
-    StartAgentsRequest.Properties.FillerWords.Content.GeneratedConfig.LlmProvider;
-
-/** Filler word selection rule: `"shuffle"` | `"round_robin"` */
-export type FillerWordsContentSelectionRule =
-    StartAgentsRequest.Properties.FillerWords.Content.StaticConfig.SelectionRule;
-
-/** Custom business labels attached to the agent (returned in notification callbacks) */
+/** Session metadata included in notification callbacks. */
 export type Labels = Record<string, string>;
 
 // =============================================================================
 // LLM Sub-types
 // =============================================================================
 
-/** LLM greeting broadcast configuration (`llm.greeting_configs`) */
-export type LlmGreetingConfigs = Llm.GreetingConfigs;
-
-/** Greeting broadcast ASR policy: `"merge_reply"` | `"context"` */
-export type LlmGreetingConfigsMode = Llm.GreetingConfigs.UninterruptibleAsrPolicy;
+/** Playback options for an agent greeting. */
+export interface GreetingOptions {
+    on?: "each_join" | "first_join";
+    delayMs?: number;
+}
 
 /** MCP server config item (`llm.mcp_servers[]` or `mllm.mcp_servers[]`) */
 export type McpServer = McpServerType;
@@ -392,7 +279,10 @@ export type McpServersItem = McpServer & Record<string, unknown>;
 export type AgentConfig = StartAgentsRequest.Properties;
 
 /** Agent configuration update (for runtime updates) */
-export type AgentConfigUpdate = UpdateAgentsRequest.Properties;
+export type AgentConfigUpdate = Omit<UpdateAgentsRequest.Properties, "mllm"> & {
+    mllm?: import("../v3/types.js").SessionPipelinePatch["mllm"];
+    messages?: import("../v3/types.js").Message[];
+};
 
 // =============================================================================
 // Session Types
@@ -400,16 +290,28 @@ export type AgentConfigUpdate = UpdateAgentsRequest.Properties;
 
 /** Options for creating a session via {@link Agent.createSession} */
 export interface SessionOptions {
+    /** Runtime values for declared template variables; selects ephemeral startup for inline builders. */
+    values?: Record<string, string | number | boolean>;
+    idempotencyKey?: string;
+    labels?: Labels;
+    maxDuration?: number;
+    encryption?: import("../v3/session-schema.js").RtcEncryption;
+    audioScenario?: import("../v3/types.js").RtcTransport["audio_scenario"];
+    geofence?: import("../v3/session-lifecycle.js").SessionGeofence;
+    /** Omit to disable. Providing an object enables graceful stop unless enabled is false. */
+    gracefulStop?: import("../v3/session-schema.js").GracefulStop;
+    /** Omit for 30-day retention. Setting retention to "none" also disables extraction. */
+    dataPolicy?: import("../v3/session-schema.js").DataPolicy;
     /** Unique agent instance name sent to the Agora API. Omit to auto-generate `agent-{timestamp}`. */
     name?: string;
     /** The channel to join */
     channel: string;
     /** Authentication token for the channel. Omit to auto-generate (requires appCertificate on the session). */
     token?: string;
-    /** The agent's RTC UID */
-    agentUid: string;
+    /** The agent's RTC UID. Omit for server auto-assignment (legacy inline sessions use 0). */
+    agentUid?: string | number;
     /** Remote user UIDs to subscribe to */
-    remoteUids: string[];
+    remoteUids: (string | number)[];
     /** Idle timeout in seconds (0 = no auto-exit) */
     idleTimeout?: number;
     /** Whether to use string UIDs */
@@ -430,11 +332,35 @@ export interface SessionOptions {
     warn?: (message: string) => void;
 }
 
+/** Outbound telephony options; from is a registered number ID, to is an E.164 number. */
+export type CallOptions = Pick<
+    SessionOptions,
+    | "name"
+    | "values"
+    | "idempotencyKey"
+    | "labels"
+    | "maxDuration"
+    | "idleTimeout"
+    | "gracefulStop"
+    | "dataPolicy"
+    | "debug"
+    | "warn"
+> & {
+    from: string;
+    to: string;
+    callPolicy?: import("../v3/types.js").CallPolicy;
+};
+
 /** Session status */
 export type SessionStatus = ListAgentsResponse.Data.List.Item.Status;
 
 /** Session info (from get endpoint) */
-export type SessionInfo = GetAgentsResponse;
+export type SessionInfo = GetAgentsResponse & {
+    agent_session_id?: string;
+    agent_name?: string;
+    /** Extraction analysis, when returned by the service. */
+    analysis?: import("../v3/types.js").SessionAnalysis | null;
+};
 
 /** Session list response */
 export type SessionListResponse = ListAgentsResponse;
@@ -572,25 +498,17 @@ interface BaseLlmConfig {
     url: string;
     /** The LLM API key */
     api_key?: string;
-    /** System messages for context */
-    system_messages?: Record<string, unknown>[];
     /** Maximum conversation history to cache */
     max_history?: number;
     /** Input modalities (e.g., ["text"], ["text", "image"]) */
     input_modalities?: string[];
     /** Output modalities (e.g., ["text"], ["audio"], ["text", "audio"]) */
     output_modalities?: string[];
-    /** Agent greeting message */
-    greeting_message?: string;
-    /** Publicly accessible greeting audio URL */
-    greeting_audio_url?: string;
     /** Failure message when LLM call fails */
     failure_message?: string;
     /** LLM provider (e.g., 'azure', 'custom') */
     vendor?: string;
-    /** Greeting broadcast configuration for multi-user channels (`llm.greeting_configs`) */
-    greeting_configs?: LlmGreetingConfigs;
-    /** Key-value pairs injected into system_messages / greeting_message via `{{variable_name}}` syntax */
+    /** Key-value pairs injected into messages via `{{variable_name}}` syntax */
     template_variables?: Record<string, string>;
     /** MCP server configurations enabling the agent to call tools from external services */
     mcp_servers?: McpServersItem[];

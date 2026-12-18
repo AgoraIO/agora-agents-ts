@@ -1,11 +1,12 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { AgoraClient } from "../../../src/AgoraPoolClient.js";
 import { Agent } from "../../../src/agentkit/Agent.js";
-import { AudioScenario, CredentialMode } from "../../../src/agentkit/constants.js";
+import { CredentialMode } from "../../../src/agentkit/constants.js";
 import type { SttConfig } from "../../../src/agentkit/types.js";
-import { AkoolAvatar, AnamAvatar, LemonSlice, Protoface, Tavus } from "../../../src/agentkit/vendors/avatar.js";
+import { toV3Module } from "../../../src/agentkit/v3.js";
+import { AnamAvatar, LemonSlice, Protoface, Tavus } from "../../../src/agentkit/vendors/avatar.js";
 import { BaseSTT } from "../../../src/agentkit/vendors/base.js";
-import { MiniMaxDuplexTTS, QwenSTT, SpatiusAvatar, StepFunSTT } from "../../../src/agentkit/vendors/cn.js";
+import { SpatiusAvatar } from "../../../src/agentkit/vendors/cn.js";
 import {
     AmazonBedrock,
     Anthropic,
@@ -23,8 +24,6 @@ import {
     OpenAIGPTLive,
     OpenAIRealtime,
     QwenOmni,
-    RimePrism,
-    SonioxOmnio,
     VertexAI,
     XaiGrok,
 } from "../../../src/agentkit/vendors/mllm.js";
@@ -33,8 +32,6 @@ import {
     AresSTT,
     AssemblyAISTT,
     DeepgramSTT,
-    ElevenLabsSTT,
-    FishAudioSTT,
     GeminiSTT,
     GoogleSTT,
     MicrosoftSTT,
@@ -62,9 +59,7 @@ import {
     TypecastTTS,
     XAiTTS,
 } from "../../../src/agentkit/vendors/tts.js";
-import type * as Agora from "../../../src/api/index.js";
 import { Area } from "../../../src/core/domain/index.js";
-import { SpekoLLM, SpekoSTT, SpekoTTS } from "../../../src/index.js";
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -76,20 +71,7 @@ const TEST_AGENT_CLIENT = new AgoraClient({
     appCertificate: "test-app-certificate-01234567890",
 });
 
-function createClient() {
-    const start = vi.fn(async (_request: Agora.StartAgentsRequest) => ({
-        agent_id: "agent-id",
-        create_ts: 1737111452,
-        status: "RUNNING" as const,
-    }));
-
-    const client = {
-        appId: "appid",
-        agents: { start },
-    } as unknown as AgoraClient & { readonly appId: string };
-
-    return { client, start };
-}
+import { createClient } from "./session-client.js";
 
 const STUB_LLM = new OpenAI({
     apiKey: "stub-llm-key",
@@ -171,64 +153,11 @@ describe("Scenario 1 — BYOK pipeline properties shape", () => {
     });
 });
 
-describe("Session parameters defaults", () => {
-    test("toProperties defaults audio_scenario to default when omitted", () => {
-        const properties = new Agent({ client: TEST_AGENT_CLIENT })
-            .withStt(STUB_STT)
-            .withLlm(STUB_LLM)
-            .withTts(STUB_TTS)
-            .toProperties({ ...SESSION_OPTS });
-
-        expect(properties.parameters?.audio_scenario).toBe(AudioScenario.Default);
-    });
-
-    test("toProperties preserves explicit audio_scenario", () => {
-        const properties = new Agent({ client: TEST_AGENT_CLIENT })
-            .withStt(STUB_STT)
-            .withLlm(STUB_LLM)
-            .withTts(STUB_TTS)
-            .withAudioScenario(AudioScenario.Aiserver)
-            .toProperties({ ...SESSION_OPTS });
-
-        expect(properties.parameters?.audio_scenario).toBe(AudioScenario.Aiserver);
-    });
-
-    test("withParameters serializes speak.batch=false", () => {
-        const silenceConfig = { timeout_ms: 15_000, action: "think" as const };
-        const properties = new Agent({ client: TEST_AGENT_CLIENT })
-            .withStt(STUB_STT)
-            .withLlm(STUB_LLM)
-            .withTts(STUB_TTS)
-            .withParameters({ silence_config: silenceConfig, speak: { batch: false } })
-            .toProperties({ ...SESSION_OPTS });
-
-        expect(properties.parameters).toMatchObject({
-            speak: { batch: false },
-            silence_config: silenceConfig,
-        });
-    });
-});
-
-describe("Filler words request body", () => {
-    test("preserves generated filler context limits", () => {
-        const properties = new Agent({ client: TEST_AGENT_CLIENT })
-            .withFillerWords({
-                enable: true,
-                content: {
-                    mode: "generated",
-                    generated_config: {
-                        context_message_limit: 6,
-                        history_character_limit: 4096,
-                    },
-                },
-            })
-            .toProperties({ ...SESSION_OPTS, ...ALLOW_ALL });
-
-        expect(properties.filler_words?.content?.generated_config).toMatchObject({
-            context_message_limit: 6,
-            history_character_limit: 4096,
-        });
-    });
+test("agent properties omit legacy session parameters", () => {
+    const agent = new Agent({ client: TEST_AGENT_CLIENT }).withStt(STUB_STT).withLlm(STUB_LLM).withTts(STUB_TTS);
+    expect(agent).not.toHaveProperty("withParameters");
+    expect(agent.config).not.toHaveProperty("parameters");
+    expect(agent.toProperties({ ...SESSION_OPTS })).not.toHaveProperty("parameters");
 });
 
 describe("New OpenAPI high-level adapters", () => {
@@ -313,14 +242,10 @@ describe("New OpenAPI high-level adapters", () => {
         });
     });
 
-    test("SpatiusAvatar gets agora_token auto-generated at session start", async () => {
+    test("Spatius credentials stay separate from session tokens", async () => {
         const { client, start } = createClient();
-        const typedClient = Object.assign(client, {
-            appId: "a".repeat(32),
-            appCertificate: "b".repeat(32),
-        }) as AgoraClient;
 
-        const agent = new Agent({ client: typedClient })
+        const agent = new Agent({ client })
             .withStt(STUB_STT)
             .withLlm(STUB_LLM)
             .withTts(STUB_TTS)
@@ -337,50 +262,43 @@ describe("New OpenAPI high-level adapters", () => {
         const session = agent.createSession({ ...SESSION_OPTS });
         await session.start();
 
-        const request = start.mock.calls[0]?.[0] as Agora.StartAgentsRequest;
-        expect(request.properties.avatar).toMatchObject({
+        const request = start.mock.calls[0]?.[0];
+        expect(request.agent.pipeline.avatar).toMatchObject({
             vendor: "spatius",
+            credential: { mode: "byok", fields: { spatius_api_key: "spatius-key" } },
             params: {
-                spatius_api_key: "spatius-key",
                 spatius_app_id: "spatius-app",
                 spatius_avatar_id: "avatar-id",
                 agora_uid: "200",
                 sample_rate: 24000,
             },
         });
-        expect((request.properties.avatar?.params as Record<string, unknown>)?.agora_token).toEqual(expect.any(String));
+        expect((request.agent.pipeline.avatar?.params as Record<string, unknown>)?.agora_token).toBeUndefined();
     });
 
     test.each([Tavus, Protoface, LemonSlice])(
-        "branded generic providers fill session fields and tokens: %s",
+        "generic providers keep their avatar and agent IDs: %s",
         async (Avatar) => {
             const { client, start } = createClient();
-            const typedClient = Object.assign(client, {
-                appId: "a".repeat(32),
-                appCertificate: "b".repeat(32),
-            }) as AgoraClient;
             const avatar = new Avatar({
                 apiKey: "key",
                 avatarId: "id",
                 agoraUid: "200",
                 additionalParams: { agent_id: "agent" },
             });
-            await new Agent({ client: typedClient })
+            await new Agent({ client })
                 .withStt(STUB_STT)
                 .withLlm(STUB_LLM)
                 .withTts(STUB_TTS)
                 .withAvatar(avatar)
                 .createSession({ ...SESSION_OPTS })
                 .start();
-            const request = start.mock.calls[0]?.[0] as Agora.StartAgentsRequest;
-            expect(request.properties.avatar).toMatchObject({
+            const request = start.mock.calls[0]?.[0];
+            expect(request.agent.pipeline.avatar).toMatchObject({
                 vendor: "generic",
                 params: {
-                    agora_appid: typedClient.appId,
-                    agora_channel: SESSION_OPTS.channel,
                     agora_uid: "200",
                     agent_id: "agent",
-                    agora_token: expect.any(String),
                 },
             });
             expect(avatar.toConfig().params).not.toHaveProperty("agora_token");
@@ -453,11 +371,11 @@ describe("New OpenAPI high-level adapters", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Scenario 2 — Preset-backed pipeline: full start request
+// Scenario 2 — Managed pipeline: full start request
 // ---------------------------------------------------------------------------
 
-describe("Scenario 2 — Preset-backed pipeline (managed models)", () => {
-    test("Deepgram nova-3 + gpt-4o-mini + OpenAI TTS-1 infers preset and strips keys", async () => {
+describe("Scenario 2 — Managed pipeline (managed models)", () => {
+    test("Deepgram nova-3 + gpt-4o-mini + OpenAI TTS-1 uses managed credentials", async () => {
         const { client, start } = createClient();
         const agent = new Agent({ client })
             .withStt(new DeepgramSTT({ model: "nova-3", language: "en-US" }))
@@ -467,25 +385,26 @@ describe("Scenario 2 — Preset-backed pipeline (managed models)", () => {
         const session = agent.createSession({ ...SESSION_OPTS });
         await session.start();
 
-        const request = start.mock.calls[0]?.[0] as Agora.StartAgentsRequest;
-        expect(request.preset).toBe("deepgram_nova_3,openai_gpt_4o_mini,openai_tts_1");
+        const request = start.mock.calls[0]?.[0];
+        expect(request).not.toHaveProperty("preset");
+        expect(request.agent.pipeline.asr).toMatchObject({ credential: { mode: "managed" }, model: "nova-3" });
+        expect(request.agent.pipeline.llm).toMatchObject({ credential: { mode: "managed" }, model: "gpt-4o-mini" });
+        expect(request.agent.pipeline.tts).toMatchObject({ credential: { mode: "managed" } });
 
-        // ASR: model key stripped in preset mode; language kept in params
-        expect(request.properties.asr?.params).toEqual({ language: "en-US" });
+        expect(request.agent.pipeline.asr).toMatchObject({ language: "en-US", credential: { mode: "managed" } });
 
-        // LLM: api_key and url stripped in preset mode; params.model stripped
-        expect(request.properties.llm?.api_key).toBeUndefined();
-        expect(request.properties.llm?.url).toBeUndefined();
-        expect(request.properties.llm?.params?.model).toBeUndefined();
+        expect(request.agent.pipeline.llm?.api_key).toBeUndefined();
+        expect(request.agent.pipeline.llm?.url).toBeUndefined();
+        expect(request.agent.pipeline.llm?.params?.model).toBeUndefined();
 
         // TTS: vendor still present
-        expect(request.properties.tts?.vendor).toBe("openai");
+        expect(request.agent.pipeline.tts?.vendor).toBe("openai");
         // voice kept, api_key stripped
-        expect((request.properties.tts?.params as Record<string, unknown>)?.voice).toBe("alloy");
-        expect((request.properties.tts?.params as Record<string, unknown>)?.api_key).toBeUndefined();
+        expect((request.agent.pipeline.tts?.params as Record<string, unknown>)?.voice).toBe("alloy");
+        expect((request.agent.pipeline.tts?.params as Record<string, unknown>)?.api_key).toBeUndefined();
     });
 
-    test("Deepgram nova-2 managed model infers correct preset", async () => {
+    test("Deepgram nova-2 keeps the managed model", async () => {
         const { client, start } = createClient();
         const agent = new Agent({ client })
             .withStt(new DeepgramSTT({ model: "nova-2", language: "en-US" }))
@@ -495,23 +414,25 @@ describe("Scenario 2 — Preset-backed pipeline (managed models)", () => {
         const session = agent.createSession({ ...SESSION_OPTS });
         await session.start();
 
-        const request = start.mock.calls[0]?.[0] as Agora.StartAgentsRequest;
-        expect(request.preset).toBe("deepgram_nova_2,openai_gpt_4o_mini,openai_tts_1");
+        const request = start.mock.calls[0]?.[0];
+        expect(request).not.toHaveProperty("preset");
+        expect(request.agent.pipeline.asr).toMatchObject({ credential: { mode: "managed" }, model: "nova-2" });
+        expect(request.agent.pipeline.llm).toMatchObject({ credential: { mode: "managed" }, model: "gpt-4o-mini" });
+        expect(request.agent.pipeline.tts).toMatchObject({ credential: { mode: "managed" } });
     });
 });
 
 // ---------------------------------------------------------------------------
-// Scenario 3 — LLM config vendor greeting wins over agent-level greeting
+// Scenario 3 — agent greeting
 // ---------------------------------------------------------------------------
 
-describe("Scenario 3 — LLM vendor greeting wins over agent-level greeting", () => {
-    test("LLM greetingMessage takes precedence over agent-level greeting", () => {
+describe("Scenario 3 — agent greeting", () => {
+    test("greeting stays on the agent when a provider is added", () => {
         const agent = new Agent({ client: TEST_AGENT_CLIENT, greeting: "agent-level greeting" }).withLlm(
             new OpenAI({
                 apiKey: "openai-key",
                 url: "https://api.openai.com/v1/chat/completions",
                 model: "gpt-4o",
-                greetingMessage: "vendor greeting",
             }),
         );
 
@@ -520,11 +441,10 @@ describe("Scenario 3 — LLM vendor greeting wins over agent-level greeting", ()
             ...ALLOW_ALL,
         });
 
-        // Vendor greeting wins — agent-level should not override
-        expect(properties.llm?.greeting_message).toBe("vendor greeting");
+        expect(properties.llm?.greeting_message).toBe("agent-level greeting");
     });
 
-    test("agent-level greeting fills in when LLM has no greetingMessage", () => {
+    test("serializes agent greeting", () => {
         const agent = new Agent({ client: TEST_AGENT_CLIENT, greeting: "agent greeting" }).withLlm(
             new OpenAI({
                 apiKey: "openai-key",
@@ -644,10 +564,10 @@ describe("Scenario 5 — OpenAISTT parameter shape", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Scenario 6 — Mixed preset + BYOK
+// Scenario 6 — Mixed managed + BYOK
 // ---------------------------------------------------------------------------
 
-describe("Scenario 6 — Mixed preset + BYOK", () => {
+describe("Scenario 6 — Mixed managed + BYOK", () => {
     test("6a: Deepgram BYOK with nova-2 model + managed LLM + managed TTS — deepgram preset is NOT inferred (BYOK api_key field present)", async () => {
         const { client, start } = createClient();
         const agent = new Agent({ client })
@@ -658,15 +578,17 @@ describe("Scenario 6 — Mixed preset + BYOK", () => {
         const session = agent.createSession({ ...SESSION_OPTS });
         await session.start();
 
-        const request = start.mock.calls[0]?.[0] as Agora.StartAgentsRequest;
+        const request = start.mock.calls[0]?.[0];
         // No ASR preset inferred — BYOK api_key is present
-        expect(request.preset).toBe("openai_gpt_4o_mini,openai_tts_1");
+        expect(request).not.toHaveProperty("preset");
+        expect(request.agent.pipeline.llm).toMatchObject({ credential: { mode: "managed" }, model: "gpt-4o-mini" });
+        expect(request.agent.pipeline.tts).toMatchObject({ credential: { mode: "managed" } });
 
         // All ASR params retained (nothing stripped for BYOK path)
-        expect(request.properties.asr?.vendor).toBe("deepgram");
-        expect(request.properties.asr?.params?.api_key).toBe("byok-dg-key");
-        expect(request.properties.asr?.params?.model).toBe("nova-2");
-        expect(request.properties.asr?.params?.language).toBe("en-US");
+        expect(request.agent.pipeline.asr?.vendor).toBe("deepgram");
+        expect(request.agent.pipeline.asr.credential.fields.api_key).toBe("byok-dg-key");
+        expect(request.agent.pipeline.asr?.model).toBe("nova-2");
+        expect(request.agent.pipeline.asr?.language).toBe("en-US");
     });
 
     test("6b: managed STT + BYOK LLM + managed TTS — preset covers STT and TTS only", async () => {
@@ -685,103 +607,64 @@ describe("Scenario 6 — Mixed preset + BYOK", () => {
         const session = agent.createSession({ ...SESSION_OPTS });
         await session.start();
 
-        const request = start.mock.calls[0]?.[0] as Agora.StartAgentsRequest;
-        // BYOK LLM (has api_key) => no LLM preset; managed STT and TTS
-        expect(request.preset).toBe("deepgram_nova_3,openai_tts_1");
+        const request = start.mock.calls[0]?.[0];
+        expect(request).not.toHaveProperty("preset");
+        expect(request.agent.pipeline.asr).toMatchObject({ credential: { mode: "managed" }, model: "nova-3" });
+        expect(request.agent.pipeline.tts).toMatchObject({ credential: { mode: "managed" } });
 
         // LLM should carry BYOK key
-        expect(request.properties.llm?.api_key).toBe("byok-llm-key");
-        expect(request.properties.llm?.params?.model).toBe("gpt-4o");
+        expect(request.agent.pipeline.llm.credential.fields.api_key).toBe("byok-llm-key");
+        expect(request.agent.pipeline.llm.model).toBe("gpt-4o");
     });
 });
 
 // ---------------------------------------------------------------------------
-// Scenario 7 — Pipeline ID (7b and 7c only; 7a is in pipeline-id.test.ts)
-// ---------------------------------------------------------------------------
-
-describe("Scenario 7 — Pipeline ID supplementary", () => {
-    test("7b: session-level pipelineId takes precedence over agent-level", async () => {
-        const { client, start } = createClient();
-        const agent = new Agent({ client, pipelineId: "agent-pipeline-id" });
-
-        const session = agent.createSession({
-            ...SESSION_OPTS,
-            pipelineId: "session-pipeline-id",
-        });
-        await session.start();
-
-        const request = start.mock.calls[0]?.[0] as Agora.StartAgentsRequest;
-        expect(request.pipeline_id).toBe("session-pipeline-id");
-    });
-
-    test("7c: pipeline_id is not sent inside properties when set at session level", async () => {
-        const { client, start } = createClient();
-        const agent = new Agent({ client });
-
-        const session = agent.createSession({
-            ...SESSION_OPTS,
-            pipelineId: "studio-id",
-        });
-        await session.start();
-
-        const request = start.mock.calls[0]?.[0] as Agora.StartAgentsRequest;
-        expect(request.pipeline_id).toBe("studio-id");
-        expect(request.properties).not.toHaveProperty("pipeline_id");
-    });
-});
-
-// ---------------------------------------------------------------------------
-// Scenario 8 — MLLM mode
-// ---------------------------------------------------------------------------
-
 describe("Scenario 8 — MLLM mode", () => {
-    test("8a: OpenAIRealtime enables MLLM through advanced_features and has the correct shape", async () => {
+    test("8a: OpenAIRealtime uses a realtime pipeline and agent greeting", async () => {
         const { client, start } = createClient();
-        const agent = new Agent({ client }).withMllm(
+        const agent = new Agent({ client }).withGreeting("Hello!").withMllm(
             new OpenAIRealtime({
                 apiKey: "openai-rt-key",
                 model: "gpt-4o-realtime-preview",
                 voice: "alloy",
-                greetingMessage: "Hello!",
             }),
         );
 
         const session = agent.createSession({ ...SESSION_OPTS });
         await session.start();
 
-        const request = start.mock.calls[0]?.[0] as Agora.StartAgentsRequest;
-        expect(request.properties.mllm?.vendor).toBe("openai");
-        expect(request.properties.mllm).not.toHaveProperty("enable");
-        expect(request.properties.advanced_features).toEqual({ enable_mllm: true });
-        expect((request.properties.mllm as Record<string, unknown>)?.api_key).toBe("openai-rt-key");
-        expect((request.properties.mllm as Record<string, unknown>)?.url).toBe("wss://api.openai.com/v1/realtime");
-        expect((request.properties.mllm as Record<string, unknown>)?.params).toMatchObject({
-            model: "gpt-4o-realtime-preview",
-            voice: "alloy",
+        const request = start.mock.calls[0]?.[0];
+        expect(request.agent).toMatchObject({
+            greeting: { mode: "text", text: "Hello!" },
+            pipeline: {
+                mode: "realtime",
+                mllm: {
+                    vendor: "openai",
+                    credential: { mode: "byok", fields: { api_key: "openai-rt-key" } },
+                    url: "wss://api.openai.com/v1/realtime",
+                    model: "gpt-4o-realtime-preview",
+                    params: { voice: "alloy" },
+                },
+            },
         });
-        expect((request.properties.mllm as Record<string, unknown>)?.greeting_message).toBe("Hello!");
     });
-
     test("8b: GeminiLive toProperties has correct vendor and params", () => {
         const agent = new Agent({ client: TEST_AGENT_CLIENT }).withMllm(
             new GeminiLive({
                 apiKey: "gemini-key",
                 model: "gemini-live-2.5-flash",
                 voice: "Aoede",
-                instructions: "Be helpful",
             }),
         );
 
         const properties = agent.toProperties({ ...SESSION_OPTS });
         expect(properties.mllm?.vendor).toBe("gemini");
-        expect(properties.mllm).not.toHaveProperty("enable");
-        expect(properties.advanced_features).toEqual({ enable_mllm: true });
+        expect(properties.mllm?.enable).toBe(true);
         expect((properties.mllm as Record<string, unknown>)?.api_key).toBe("gemini-key");
         expect((properties.mllm as Record<string, unknown>)?.url).toBe("");
         expect((properties.mllm as Record<string, unknown>)?.params).toMatchObject({
             model: "gemini-live-2.5-flash",
             voice: "Aoede",
-            instructions: "Be helpful",
         });
     });
 
@@ -798,8 +681,7 @@ describe("Scenario 8 — MLLM mode", () => {
 
         const properties = agent.toProperties({ ...SESSION_OPTS });
         expect(properties.mllm?.vendor).toBe("vertexai");
-        expect(properties.mllm).not.toHaveProperty("enable");
-        expect(properties.advanced_features).toEqual({ enable_mllm: true });
+        expect(properties.mllm?.enable).toBe(true);
         expect((properties.mllm as Record<string, unknown>)?.url).toBe("");
         expect((properties.mllm as Record<string, unknown>)?.params).toMatchObject({
             model: "gemini-live-2.5-flash-preview-native-audio-09-2025",
@@ -1033,6 +915,31 @@ describe("ASR vendor coverage", () => {
         expect((p.asr?.params as Record<string, unknown>)?.api_key).toBe("sarvam-key");
     });
 
+    test("RTZR credentials leave ASR params during v3 serialization", async () => {
+        const { client, start } = createClient();
+        await new Agent({ client })
+            .withStt(
+                new RTZRSTT({ clientId: "id", clientSecret: "secret", language: "ko", useDisfluencyFilter: false }),
+            )
+            .withLlm(STUB_LLM)
+            .withTts(STUB_TTS)
+            .createSession(SESSION_OPTS)
+            .start();
+        const asr = start.mock.calls[0][0].agent.pipeline.asr;
+        expect(asr.credential).toEqual({ mode: "byok", fields: { client_id: "id", client_secret: "secret" } });
+        expect(asr.params).toEqual({ use_disfluency_filter: false });
+        expect(asr.language).toBe("ko");
+    });
+
+    test.each([
+        ["byok", {}],
+        ["managed", { api_key: "unexpected" }],
+    ])("rejects conflicting %s credentials", (mode, params) => {
+        const errors: string[] = [];
+        toV3Module({ vendor: "cartesia", credential_mode: mode, params }, "tts", errors);
+        expect(errors).toContain("pipeline.tts.credential_mode");
+    });
+
     test("RTZRSTT serializes generated params and keeps provider language nested", () => {
         const p = new Agent({ client: TEST_AGENT_CLIENT })
             .withStt(
@@ -1085,20 +992,18 @@ describe("ASR vendor coverage", () => {
     });
 
     test("session start sends fengming by default for CN clients when no STT is set", async () => {
-        const { client, start } = createClient();
-        const cnClient = Object.assign(client, {
-            area: Area.CN,
-        }) as AgoraClient;
-
-        const agent = new Agent({ client: cnClient, turnDetection: { language: "zh-CN" } })
-            .withLlm(STUB_LLM)
-            .withTts(STUB_TTS);
+        const { client, start } = createClient(Area.CN);
+        const agent = new Agent({ client, turnDetection: { language: "zh-CN" } }).withLlm(STUB_LLM).withTts(STUB_TTS);
 
         const session = agent.createSession({ ...SESSION_OPTS });
         await session.start();
 
-        const request = start.mock.calls[0]?.[0] as Agora.StartAgentsRequest;
-        expect(request.properties.asr).toEqual({ vendor: "fengming", language: "zh-CN" });
+        const request = start.mock.calls[0]?.[0];
+        expect(request.agent.pipeline.asr).toEqual({
+            vendor: "fengming",
+            language: "zh-CN",
+            credential: { mode: "managed" },
+        });
     });
 });
 
@@ -1174,7 +1079,7 @@ describe("LLM vendor coverage", () => {
             )
             .toProperties({ ...SESSION_OPTS, ...ALLOW_ALL });
 
-        expect(p.llm?.api_key).toBeUndefined();
+        expect(p.llm?.api_key).toBe("gemini-key");
         expect(p.llm?.url).toBe(
             "https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:streamGenerateContent?alt=sse&key=gemini-key",
         );
@@ -1279,7 +1184,7 @@ describe("TTS vendor coverage", () => {
             tts: new CartesiaTTS({ credentialMode: CredentialMode.Managed, voiceId: "voice", modelId: "sonic-2" }),
             expected: {
                 vendor: "cartesia",
-                credential_mode: "managed",
+                credential: { mode: "managed" },
                 params: { voice: { mode: "id", id: "voice" }, model_id: "sonic-2" },
             },
         },
@@ -1291,7 +1196,7 @@ describe("TTS vendor coverage", () => {
             }),
             expected: {
                 vendor: "fishaudio",
-                credential_mode: "managed",
+                credential: { mode: "managed" },
                 params: { reference_id: "ref", backend: "speech-1.5" },
             },
         },
@@ -1303,7 +1208,7 @@ describe("TTS vendor coverage", () => {
             .createSession({ ...SESSION_OPTS, token: "test-token" })
             .start();
         const request = start.mock.calls[0]?.[0];
-        expect(JSON.parse(JSON.stringify(request?.properties.tts))).toEqual(expected);
+        expect(JSON.parse(JSON.stringify(request?.agent.pipeline.tts))).toEqual(expected);
     });
 
     test("ElevenLabsTTS serializes key, model_id, voice_id, base_url", () => {
@@ -1493,6 +1398,7 @@ describe("TTS vendor coverage", () => {
         expect((p.tts?.params as Record<string, unknown>)?.url).toBe("wss://api-uw.minimax.io/ws/v1/t2a_v2");
         expect((p.tts?.params as Record<string, unknown>)?.voice_setting).toEqual({
             voice_id: "English_captivating_female1",
+            speed: 1,
         });
     });
 
@@ -1610,8 +1516,6 @@ describe("MLLM vendor coverage", () => {
         ],
         ["xAI Grok (global)", new XaiGrok({ apiKey: "key", tools: [tool], mcpServers: [mcpServer] })],
         ["GPT Live (global)", new OpenAIGPTLive({ apiKey: "key", tools: [tool], mcpServers: [mcpServer] })],
-        ["Soniox Omnio (global)", new SonioxOmnio({ apiKey: "key", tools: [tool], mcpServers: [mcpServer] })],
-        ["Rime Prism (global)", new RimePrism({ apiKey: "key", tools: [tool], mcpServers: [mcpServer] })],
         [
             "Qwen Omni (CN)",
             new QwenOmni({
@@ -1666,14 +1570,12 @@ describe("MLLM vendor coverage", () => {
     test("OpenAIGPTLive emits its vendor and fixed WebSocket URL", () => {
         const config = new OpenAIGPTLive({
             apiKey: "live-key",
-            greeting: "Hello from GPT Live",
         }).toConfig();
 
         expect(config).toMatchObject({
             vendor: "openai_gpt_live",
             api_key: "live-key",
             url: "wss://api.openai.com/v1/live/sessions",
-            greeting_message: "Hello from GPT Live",
         });
         expect(config.params).toEqual({
             model: "gpt-live-1",
@@ -1682,44 +1584,39 @@ describe("MLLM vendor coverage", () => {
 
     test("AzureOpenAIRealtime serializes only the supported Azure fields", () => {
         const properties = new Agent({ client: TEST_AGENT_CLIENT })
+            .withMessages([{ role: "user", content: "can you please count to 3 after greeting。" }])
             .withMllm(
                 new AzureOpenAIRealtime({
                     apiKey: "APIKEY",
                     url: "AZURE_URL",
-                    messages: [{ role: "user", content: "can you please count to 3 after greeting。" }],
                     params: {
-                        instructions: "You are a Conversational AI Agent, developed by Agora.",
                         model: "gpt-realtime-2",
                         voice: "alloy",
                     },
                     outputModalities: ["audio"],
                     maxHistory: 20,
-                    greetingMessage: "Hey There Sir",
                     turnDetection: { mode: "server_vad" },
                 }),
             )
             .toProperties({ ...SESSION_OPTS });
 
-        expect(properties.advanced_features).toEqual({ enable_mllm: true });
         expect(properties.mllm).toEqual({
+            enable: true,
             url: "AZURE_URL",
             api_key: "APIKEY",
             messages: [{ role: "user", content: "can you please count to 3 after greeting。" }],
             params: {
-                instructions: "You are a Conversational AI Agent, developed by Agora.",
                 model: "gpt-realtime-2",
                 voice: "alloy",
             },
             output_modalities: ["audio"],
             max_history: 20,
-            greeting_message: "Hey There Sir",
             vendor: "azure",
             turn_detection: { mode: "server_vad" },
         });
         const paramsWithUnsupportedField = {
             model: "params-model",
             voice: "params-voice",
-            instructions: "params-instructions",
             unsupported: true,
         };
         expect(
@@ -1729,10 +1626,9 @@ describe("MLLM vendor coverage", () => {
                 params: paramsWithUnsupportedField,
                 model: "option-model",
                 voice: "option-voice",
-                instructions: "option-instructions",
                 turnDetection: { mode: "server_vad" },
             }).toConfig().params,
-        ).toEqual({ model: "option-model", voice: "option-voice", instructions: "option-instructions" });
+        ).toEqual({ model: "option-model", voice: "option-voice" });
         expect(
             new AzureOpenAIRealtime({
                 apiKey: "key",
@@ -1740,8 +1636,8 @@ describe("MLLM vendor coverage", () => {
                 turnDetection: { mode: "server_vad" },
             }).areaScope,
         ).toBe("global");
-        expect(() => new AzureOpenAIRealtime({ apiKey: "key", url: "wss://example.com" } as never)).toThrow(
-            "AzureOpenAIRealtime requires turnDetection",
+        expect(new AzureOpenAIRealtime({ apiKey: "key", url: "wss://example.com" }).toConfig()).not.toHaveProperty(
+            "turn_detection",
         );
     });
 
@@ -1800,8 +1696,8 @@ describe("MLLM vendor coverage", () => {
             )
             .toProperties({ ...SESSION_OPTS });
 
-        expect(properties.advanced_features).toEqual({ enable_mllm: true });
         expect(properties.mllm).toEqual({
+            enable: true,
             vendor: "qwen_omni",
             url: "wss://dashscope.aliyuncs.com/api-ws/v1/realtime",
             api_key: "xxxxxxxx",
@@ -1831,11 +1727,11 @@ describe("MLLM vendor coverage", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Preset coverage matrix
+// Managed credential coverage matrix
 // ---------------------------------------------------------------------------
 
-describe("Preset coverage matrix", () => {
-    test("gpt-4o-mini managed LLM infers openai_gpt_4o_mini preset", async () => {
+describe("Managed credential coverage matrix", () => {
+    test("gpt-4o-mini managed LLM uses managed credentials", async () => {
         const { client, start } = createClient();
         const agent = new Agent({ client })
             .withStt(STUB_STT)
@@ -1845,11 +1741,12 @@ describe("Preset coverage matrix", () => {
         const session = agent.createSession({ ...SESSION_OPTS });
         await session.start();
 
-        const request = start.mock.calls[0]?.[0] as Agora.StartAgentsRequest;
-        expect(request.preset).toContain("openai_gpt_4o_mini");
+        const request = start.mock.calls[0]?.[0];
+        expect(request).not.toHaveProperty("preset");
+        expect(request.agent.pipeline.llm).toMatchObject({ credential: { mode: "managed" }, model: "gpt-4o-mini" });
     });
 
-    test("openai_tts_1 managed TTS infers openai_tts_1 preset", async () => {
+    test("openai_tts_1 managed TTS uses managed credentials", async () => {
         const { client, start } = createClient();
         const agent = new Agent({ client })
             .withStt(STUB_STT)
@@ -1859,11 +1756,12 @@ describe("Preset coverage matrix", () => {
         const session = agent.createSession({ ...SESSION_OPTS });
         await session.start();
 
-        const request = start.mock.calls[0]?.[0] as Agora.StartAgentsRequest;
-        expect(request.preset).toContain("openai_tts_1");
+        const request = start.mock.calls[0]?.[0];
+        expect(request).not.toHaveProperty("preset");
+        expect(request.agent.pipeline.tts).toMatchObject({ credential: { mode: "managed" } });
     });
 
-    test("MiniMax speech-2.6-turbo infers minimax_speech_2_6_turbo preset", async () => {
+    test("MiniMax speech-2.6-turbo uses managed credentials", async () => {
         const { client, start } = createClient();
         const agent = new Agent({ client })
             .withStt(STUB_STT)
@@ -1878,11 +1776,15 @@ describe("Preset coverage matrix", () => {
         const session = agent.createSession({ ...SESSION_OPTS });
         await session.start();
 
-        const request = start.mock.calls[0]?.[0] as Agora.StartAgentsRequest;
-        expect(request.preset).toContain("minimax_speech_2_6_turbo");
+        const request = start.mock.calls[0]?.[0];
+        expect(request).not.toHaveProperty("preset");
+        expect(request.agent.pipeline.tts).toMatchObject({
+            credential: { mode: "managed" },
+            params: { model: "speech-2.6-turbo" },
+        });
     });
 
-    test("MiniMax speech-2.8-turbo infers minimax_speech_2_8_turbo preset", async () => {
+    test("MiniMax speech-2.8-turbo uses managed credentials", async () => {
         const { client, start } = createClient();
         const agent = new Agent({ client })
             .withStt(STUB_STT)
@@ -1897,13 +1799,15 @@ describe("Preset coverage matrix", () => {
         const session = agent.createSession({ ...SESSION_OPTS });
         await session.start();
 
-        const request = start.mock.calls[0]?.[0] as Agora.StartAgentsRequest;
-        expect(request.preset).toContain("minimax_speech_2_8_turbo");
+        const request = start.mock.calls[0]?.[0];
+        expect(request).not.toHaveProperty("preset");
+        expect(request.agent.pipeline.tts).toMatchObject({
+            credential: { mode: "managed" },
+            params: { model: "speech-2.8-turbo" },
+        });
     });
 
-    test("explicit MiniMax preset strips _minimaxPresetModel hint from wire", async () => {
-        // When the caller supplies the MiniMax TTS preset explicitly (not inferred),
-        // the internal _minimaxPresetModel hint set by MiniMaxTTS must still be removed.
+    test("managed MiniMax strips _minimaxPresetModel hint from wire", async () => {
         const { client, start } = createClient();
         const agent = new Agent({ client })
             .withStt(STUB_STT)
@@ -1912,16 +1816,19 @@ describe("Preset coverage matrix", () => {
 
         const session = agent.createSession({
             ...SESSION_OPTS,
-            preset: "minimax_speech_2_8_turbo",
         });
         await session.start();
 
-        const request = start.mock.calls[0]?.[0] as Agora.StartAgentsRequest;
-        expect(request.preset).toContain("minimax_speech_2_8_turbo");
-        expect(request.properties?.tts).not.toHaveProperty("_minimaxPresetModel");
+        const request = start.mock.calls[0]?.[0];
+        expect(request).not.toHaveProperty("preset");
+        expect(request.agent.pipeline.tts).toMatchObject({
+            credential: { mode: "managed" },
+            params: { model: "speech-2.8-turbo" },
+        });
+        expect(request.agent.pipeline?.tts).not.toHaveProperty("_minimaxPresetModel");
     });
 
-    test("deepgram_nova_2 managed STT infers deepgram_nova_2 preset", async () => {
+    test("deepgram_nova_2 managed STT uses managed credentials", async () => {
         const { client, start } = createClient();
         const agent = new Agent({ client })
             .withStt(new DeepgramSTT({ model: "nova-2", language: "en-US" }))
@@ -1931,11 +1838,12 @@ describe("Preset coverage matrix", () => {
         const session = agent.createSession({ ...SESSION_OPTS });
         await session.start();
 
-        const request = start.mock.calls[0]?.[0] as Agora.StartAgentsRequest;
-        expect(request.preset).toContain("deepgram_nova_2");
+        const request = start.mock.calls[0]?.[0];
+        expect(request).not.toHaveProperty("preset");
+        expect(request.agent.pipeline.asr).toMatchObject({ credential: { mode: "managed" }, model: "nova-2" });
     });
 
-    test("deepgram_nova_3 managed STT infers deepgram_nova_3 preset", async () => {
+    test("deepgram_nova_3 managed STT uses managed credentials", async () => {
         const { client, start } = createClient();
         const agent = new Agent({ client })
             .withStt(new DeepgramSTT({ model: "nova-3", language: "en-US" }))
@@ -1945,8 +1853,9 @@ describe("Preset coverage matrix", () => {
         const session = agent.createSession({ ...SESSION_OPTS });
         await session.start();
 
-        const request = start.mock.calls[0]?.[0] as Agora.StartAgentsRequest;
-        expect(request.preset).toContain("deepgram_nova_3");
+        const request = start.mock.calls[0]?.[0];
+        expect(request).not.toHaveProperty("preset");
+        expect(request.agent.pipeline.asr).toMatchObject({ credential: { mode: "managed" }, model: "nova-3" });
     });
 
     test("BYOK vendors produce no preset", async () => {
@@ -1956,163 +1865,19 @@ describe("Preset coverage matrix", () => {
         const session = agent.createSession({ ...SESSION_OPTS });
         await session.start();
 
-        const request = start.mock.calls[0]?.[0] as Agora.StartAgentsRequest;
-        // STUB_STT has apiKey so no ASR preset; STUB_LLM has apiKey so no LLM preset; STUB_TTS is ElevenLabs BYOK so no TTS preset
+        const request = start.mock.calls[0]?.[0];
         expect(request.preset).toBeUndefined();
     });
 });
 
 test("GPT Live keeps MCP on mllm and main parameters outside vendor params", () => {
     const servers = [{ name: "lookup", endpoint: "https://tools.example/mcp", transport: "streamable_http" }];
-    const silence = { timeout_ms: 15000, action: "think" as const, content: "Offer assistance" };
     const properties = new Agent({ client: TEST_AGENT_CLIENT })
-        .withMllm(new OpenAIGPTLive({ apiKey: "test", prompt: "Be brief", toolEnabled: true, mcpServers: servers }))
-        .withTools()
-        .withParameters({ silence_config: silence })
+        .withInstructions("Be brief")
+        .withMllm(new OpenAIGPTLive({ apiKey: "test", toolEnabled: true, mcpServers: servers }))
         .toProperties({ ...SESSION_OPTS });
     expect(properties.llm).toBeUndefined();
-    expect(properties.advanced_features).toEqual({ enable_tools: true, enable_mllm: true });
-    expect(properties.mllm).not.toHaveProperty("enable");
-    expect(properties.parameters?.silence_config).toEqual(silence);
-    expect(properties.mllm).toMatchObject({ mcp_servers: servers, params: { prompt: "Be brief" } });
+    expect(properties.mllm).toMatchObject({ enable: true, mcp_servers: servers });
     expect(properties.mllm?.params).not.toHaveProperty("mcp_servers");
     expect(properties.mllm?.params).not.toHaveProperty("silence_config");
-});
-
-describe("STT start request serialization", () => {
-    test.each([
-        { Provider: ElevenLabsSTT, vendor: "elevenlabs", area: Area.US },
-        { Provider: FishAudioSTT, vendor: "fishaudio", area: Area.US },
-        { Provider: QwenSTT, vendor: "qwen", area: Area.CN },
-    ] as const)("serializes $vendor through AgentKit", async ({ Provider, vendor, area }) => {
-        const additionalParams = { api_key: "ignored", enabled: false, keywords: [] };
-        const stt = new Provider({ apiKey: "asr-key", additionalParams });
-        const fetchMock = vi.fn<typeof fetch>(
-            async () =>
-                new Response(JSON.stringify({ agent_id: "agent-1" }), {
-                    status: 200,
-                    headers: { "Content-Type": "application/json" },
-                }),
-        );
-        const client = new AgoraClient({
-            area,
-            appId: "0".repeat(32),
-            appCertificate: "1".repeat(32),
-            fetch: fetchMock,
-        });
-        const agent = new Agent({ client, turnDetection: { language: "zh-CN" } })
-            .withStt(stt)
-            .withLlm(new OpenAI({ model: "gpt-4o-mini" }))
-            .withTts(new MiniMaxTTS({ model: "speech-2.6-turbo", voiceId: "voice" }));
-        const options = {
-            channel: "room",
-            token: "rtc-token",
-            agentUid: "1",
-            remoteUids: ["100"],
-        };
-        const expected = {
-            vendor,
-            language: "zh-CN",
-            params: { api_key: "asr-key", enabled: false, keywords: [] },
-        };
-        expect(agent.toProperties(options).asr).toEqual(expected);
-        await agent.createSession(options).start();
-        expect(fetchMock).toHaveBeenCalledOnce();
-        const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
-        expect(body.properties.asr).toEqual(expected);
-        expect(additionalParams.api_key).toBe("ignored");
-    });
-});
-
-test("a Speko pipeline serializes ASR, LLM, and TTS through session.start()", async () => {
-    const fetchMock = vi.fn<typeof fetch>(
-        async () =>
-            new Response(JSON.stringify({ agent_id: "speko-agent" }), {
-                status: 200,
-                headers: { "Content-Type": "application/json" },
-            }),
-    );
-    const client = new AgoraClient({
-        area: Area.US,
-        appId: "0".repeat(32),
-        appCertificate: "1".repeat(32),
-        fetch: fetchMock,
-    });
-    const stt = new SpekoSTT({ apiKey: "asr-key", additionalParams: { api_key: "ignored", enabled: false } });
-    const llm = new SpekoLLM({ apiKey: "llm-key" });
-    const tts = new SpekoTTS({
-        apiKey: "tts-key",
-        sampleRate: 24000,
-        skipPatterns: [1],
-        additionalParams: { api_key: "ignored", sample_rate: 16000, enabled: false },
-    });
-    expect([stt.areaScope, llm.areaScope, tts.areaScope]).toEqual(["global", "global", "global"]);
-
-    await new Agent({ client, turnDetection: { language: "fr-FR" } })
-        .withStt(stt)
-        .withLlm(llm)
-        .withTts(tts)
-        .createSession({ ...SESSION_OPTS })
-        .start();
-
-    expect(fetchMock).toHaveBeenCalledOnce();
-    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
-    expect(body.preset).toBeUndefined();
-    expect(body.properties.asr).toEqual({
-        vendor: "speko",
-        language: "fr-FR",
-        params: { api_key: "asr-key", enabled: false },
-    });
-    expect(body.properties.llm).toMatchObject({
-        vendor: "custom",
-        style: "openai",
-        url: "https://router.speko.dev/v1/chat/completions",
-        api_key: "llm-key",
-        params: { model: "auto", reasoning_effort: "none" },
-    });
-    expect(body.properties.tts).toEqual({
-        vendor: "speko",
-        params: { api_key: "tts-key", sample_rate: 24000, enabled: false },
-        skip_patterns: [1],
-    });
-});
-
-describe("MiniMax duplex and StepFun session configuration", () => {
-    test("CN Agent serializes duplex and StepFun through generated request types", () => {
-        const client = new AgoraClient({ area: Area.CN, appId: "0".repeat(32), appCertificate: "1".repeat(32) });
-        const tts = new MiniMaxDuplexTTS({ key: "k", model: "speech-2.8-turbo", voiceSetting: { voice_id: "v" } });
-        const properties = new Agent({ client, turnDetection: { language: "zh-CN" } })
-            .withStt(new StepFunSTT({ apiKey: "step-key" }))
-            .withLlm(new OpenAI({ model: "gpt-4o-mini" }))
-            .withTts(tts)
-            .toProperties({ channel: "room", token: "token", agentUid: "1", remoteUids: ["100"] });
-        expect(JSON.parse(JSON.stringify(properties)).tts).toEqual(tts.toConfig());
-        expect(properties.asr).toEqual({ vendor: "stepfun", params: { api_key: "step-key" }, language: "zh-CN" });
-        expect(properties.preset ?? []).not.toContain("minimax_speech_2_8_turbo");
-    });
-
-    test("duplex nested sample rate is checked against avatar requirements", async () => {
-        const fetchMock = vi.fn<typeof fetch>();
-        const client = new AgoraClient({
-            area: Area.CN,
-            appId: "0".repeat(32),
-            appCertificate: "1".repeat(32),
-            fetch: fetchMock,
-        });
-        const session = new Agent({ client })
-            .withStt(new StepFunSTT({ apiKey: "k" }))
-            .withLlm(new OpenAI({ model: "gpt-4o-mini" }))
-            .withTts(
-                new MiniMaxDuplexTTS({
-                    key: "k",
-                    model: "m",
-                    voiceSetting: { voice_id: "v" },
-                    audioSetting: { sample_rate: 24000 },
-                }),
-            )
-            .withAvatar(new AkoolAvatar({ apiKey: "avatar-key" }))
-            .createSession({ channel: "room", token: "token", agentUid: "1", remoteUids: ["100"] });
-        await expect(session.start()).rejects.toThrow("16,000");
-        expect(fetchMock).not.toHaveBeenCalled();
-    });
 });

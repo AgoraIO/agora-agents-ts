@@ -9,7 +9,7 @@
  * - Client tokens are RTC + RTM only, for front-end token routes. They join a
  *   channel and log in to RTM but cannot call the ConvoAI REST API.
  *
- * The `agora-token` library handles the JWT signing.
+ * The `agora-token` library handles the AccessToken2 signing.
  */
 
 import agoraToken from "agora-token";
@@ -211,7 +211,8 @@ export interface GenerateConvoAITokenOptions {
     /** Seconds until the token expires (default: 86400) */
     tokenExpire?: number;
     /**
-     * Seconds until privileges expire. Defaults to the same value as `tokenExpire`.
+     * Seconds until RTC privileges expire. Defaults to `tokenExpire`.
+     * RTM login retains the token lifetime; ConvoAI carries no privilege map.
      * Per Agora docs, setting this to 0 would expire privileges immediately — the SDK
      * always substitutes `tokenExpire` when this is 0 or omitted.
      */
@@ -223,7 +224,7 @@ export interface GenerateConvoAITokenOptions {
  *
  * The resulting token is used as: `Authorization: agora token=<token>`
  *
- * Uses `ConvoAITokenBuilder.buildToken`, which adds the ConvoAI service marker
+ * Uses `ConvoAITokenBuilder.buildTokenWithPrivilege`, which adds the ConvoAI service marker
  * required by the ConvoAI REST API alongside RTC channel access and RTM login
  * privileges in a single AccessToken2 token.
  */
@@ -235,15 +236,19 @@ export function generateConvoAIToken(opts: GenerateConvoAITokenOptions): string 
     const privilegeExpire = configuredPrivilegeExpire === 0 ? tokenExpire : configuredPrivilegeExpire;
     const account = _uidToAccount(opts.uid);
     return _requireBuiltToken(
-        // agora-token >= 2.0.7 signature. It grants publisher RTC privileges and
-        // RTM login for `account`, all expiring at `privilegeExpire`.
-        agoraToken.ConvoAITokenBuilder.buildToken(
+        agoraToken.ConvoAITokenBuilder.buildTokenWithPrivilege(
             opts.appId,
             opts.appCertificate,
             opts.channelName,
             account,
+            agoraToken.RtcRole.PUBLISHER,
             tokenExpire,
             privilegeExpire,
+            privilegeExpire,
+            privilegeExpire,
+            privilegeExpire,
+            account,
+            tokenExpire,
         ),
         opts.appId,
         opts.appCertificate,

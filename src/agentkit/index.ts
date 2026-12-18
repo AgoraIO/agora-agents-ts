@@ -19,24 +19,11 @@
  *    parts that need manual updates when adding new sugar.
  */
 
-export type {
-    MinimaxDuplexTts,
-    MinimaxDuplexTtsParams,
-    SonioxTts,
-    SonioxTtsParams,
-    SpekoAsr,
-    SpekoAsrParams,
-    SpekoTts,
-    SpekoTtsParams,
-    StepfunAsr,
-    StepfunAsrParams,
-} from "../api/index.js";
 // Re-export the underlying client type for advanced usage
 export type { AgentsClient } from "../api/resources/agents/client/Client.js";
-export type { AgentOptions } from "./Agent.js";
+export type { AgentMessage, AgentOptions } from "./Agent.js";
 // Core classes
 export { Agent } from "./Agent.js";
-
 export type {
     AgentSessionEvent,
     AgentSessionEventHandler,
@@ -71,15 +58,8 @@ export {
 export {
     AudioScenario,
     CredentialMode,
-    DataChannel,
     FillerWordsSelectionRule,
     Geofence,
-    InterruptionDisabledStrategy,
-    InterruptionDisabledStrategyAppend,
-    InterruptionDisabledStrategyIgnore,
-    InterruptionModeKeywords,
-    InterruptionModeStartOfSpeech,
-    InterruptionModeValues,
     MllmTurnDetectionModeAgoraVad,
     MllmTurnDetectionModeSemanticVad,
     MllmTurnDetectionModeServerVad,
@@ -97,7 +77,6 @@ export {
     ThinkOnSpeakingActionInterrupt,
     ThinkOnThinkingActionIgnore,
     ThinkOnThinkingActionInterrupt,
-    TurnDetectionTypeValues,
 } from "./constants.js";
 export { REDACTED, redactHeadersForDebug, redactSecrets } from "./debug.js";
 export type {
@@ -139,6 +118,7 @@ export type {
     SttVendor,
     TtsVendor,
 } from "./region-vendors.js";
+export { UnsupportedSessionOperationError } from "./session-backend.js";
 export type {
     GenerateClientTokenOptions,
     GenerateConvoAITokenOptions,
@@ -154,7 +134,6 @@ export {
 } from "./token.js";
 // Clean type aliases
 export type {
-    AdvancedFeatures,
     // Agent configuration
     AgentConfig,
     AgentConfigUpdate,
@@ -164,6 +143,7 @@ export type {
     AsrVendorName,
     AvatarConfig,
     AvatarWireVendor,
+    CallOptions,
     CartesiaTts,
     CartesiaTtsParams,
     // Conversation types
@@ -172,43 +152,32 @@ export type {
     ConversationSessionTurn,
     ConversationTurn,
     ConversationTurns,
-    Eagerness,
     ElevenLabsTts,
     ElevenLabsTtsParams,
     EndOfSpeechConfig,
     EndOfSpeechMode,
-    EndOfSpeechSemanticConfig,
-    EndOfSpeechVadConfig,
-    FarewellConfig,
     FillerWordsConfig,
     FillerWordsContent,
     FillerWordsContentGeneratedConfig,
     FillerWordsContentSelectionRule,
     FillerWordsContentStaticConfig,
-    FillerWordsGeneratedLlmProvider,
     FillerWordsTrigger,
-    FillerWordsTriggerFixedTimeConfig,
     FishAudioTts,
     FishAudioTtsParams,
     GeminiAsrParams,
     GenericTts,
     GenericTtsParams,
     GeofenceArea,
-    GeofenceConfig,
     GeofenceExcludeArea,
     GetTurnsOptions,
     GoogleTts,
     GoogleTtsParams,
     GradiumTts,
     GradiumTtsParams,
-    InterruptionConfig,
-    InterruptionMode,
-    InterruptMode,
+    GreetingOptions,
     Labels,
     // Core configuration types
     LlmConfig,
-    LlmGreetingConfigs,
-    LlmGreetingConfigsMode,
     LlmStyle,
     LlmTool,
     LlmToolExecution,
@@ -231,11 +200,8 @@ export type {
     MurfTtsParams,
     OpenAiTts,
     OpenAiTtsParams,
-    ParametersAudioScenario,
-    ParametersDataChannel,
     RimeTts,
     RimeTtsParams,
-    RtcConfig,
     RtzrAsr,
     RtzrAsrParams,
     SalConfig,
@@ -244,13 +210,10 @@ export type {
     SarvamTtsParams,
     // Say/Speak types
     SayOptions,
-    SemanticEndOfSpeechLanguage,
     SessionInfo,
     SessionListResponse,
     // Session types
     SessionOptions,
-    SessionParams,
-    SessionParamsInput,
     SessionStatus,
     SessionSummary,
     SilenceAction,
@@ -260,14 +223,9 @@ export type {
     SmallestAiTts,
     SmallestAiTtsParams,
     SpatiusAvatarParams,
-    SpeakConfig,
     SpeakPriority,
     StartOfSpeechConfig,
-    StartOfSpeechDisabledConfig,
-    StartOfSpeechDisabledConfigStrategy,
-    StartOfSpeechKeywordsConfig,
     StartOfSpeechMode,
-    StartOfSpeechVadConfig,
     SttConfig,
     ThinkOnListeningAction,
     ThinkOnSpeakingAction,
@@ -277,9 +235,6 @@ export type {
     TtsConfig,
     TurnDetectionConfig,
     TurnDetectionLanguage,
-    TurnDetectionLanguages,
-    TurnDetectionNestedConfig,
-    TurnDetectionType,
     TypecastTts,
     TypecastTtsParams,
     XAiAsr,
@@ -287,6 +242,14 @@ export type {
     XAiTts,
     XAiTtsParams,
 } from "./types.js";
+export type { AssignNumberOptions, SaveOptions, SecretRef, VariableDefinition } from "./v3.js";
+export {
+    NumberNotFoundError,
+    SavedAgent,
+    SecretRefNotSupportedError,
+    secretRef,
+    UnsupportedFieldError,
+} from "./v3.js";
 export type {
     AkoolAvatarOptions,
     AnamAvatarOptions,
@@ -411,12 +374,7 @@ export {
 export type {
     AzureOpenAIRealtimeOptions,
     AzureOpenAIRealtimeParams,
-    FishAudioRealtimeOptions,
-    GeminiLiveDuplexModel,
-    GeminiLiveDuplexOptions,
     GeminiLiveModel,
-    GeminiLiveModelRow,
-    GeminiLiveModelSpec,
     GeminiLiveOptions,
     GeminiLiveVoice,
     GeminiPreviewVoice,
@@ -424,38 +382,21 @@ export type {
     OpenAIGPTLiveOptions,
     OpenAIRealtimeOptions,
     QwenOmniOptions,
-    RimePrismOptions,
-    SonioxOmnioModel,
-    SonioxOmnioOptions,
     VertexAIOptions,
     XaiGrokOptions,
 } from "./vendors/mllm.js";
 // MLLM vendor classes
 export {
     AzureOpenAIRealtime,
-    FISH_AUDIO_REALTIME_URL,
-    FishAudioRealtime,
-    FishAudioRealtimeModels,
-    GEMINI_EAP_MLLM_MODELS,
-    GEMINI_LIVE_DUPLEX_URL,
-    GEMINI_LIVE_MODEL_TABLE,
     GEMINI_MLLM_DEFAULT_MODEL,
     GEMINI_MLLM_URL,
-    GEMINI_PREVIEW_MLLM_MODELS,
     GEMINI_PREVIEW_MLLM_URL,
     GeminiLive,
-    GeminiLiveDuplex,
-    GeminiLiveDuplexModels,
     GeminiLiveModels,
     GeminiThinkingLevels,
     OpenAIGPTLive,
     OpenAIRealtime,
     QwenOmni,
-    RIME_PRISM_URL,
-    RimePrism,
-    SONIOX_OMNIO_URL,
-    SonioxOmnio,
-    SonioxOmnioModels,
     VertexAI,
     XaiGrok,
 } from "./vendors/mllm.js";

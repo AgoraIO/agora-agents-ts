@@ -12,14 +12,13 @@ Each vendor is a typed class that validates options at construction time and ser
 
 | Class         | Provider                | Key constructor params                                                          |
 | ------------- | ----------------------- | ------------------------------------------------------------------------------- |
-| `OpenAI`      | OpenAI Chat Completions | `model` for Agora-managed models; `apiKey`, `url`, `model` for BYOK; `maxHistory?`, `greetingMessage?`, `failureMessage?` |
+| `OpenAI`      | OpenAI Chat Completions | `model` for Agora-managed models; `apiKey`, `url`, `model` for BYOK; `maxHistory?`, `failureMessage?` |
 | `AzureOpenAI` | Azure OpenAI            | `apiKey`, `model`, `resourceName`, `deploymentName`, `apiVersion?`              |
 | `Anthropic`   | Anthropic Claude        | `apiKey`, `model`, `url`, `headers`, `maxTokens`, `maxHistory?`                 |
 | `Gemini`      | Google Gemini           | `apiKey`, `model`, `url?`, `maxHistory?`                                        |
 | `Groq`        | Groq                    | `apiKey`, `model`, `url`, `maxHistory?`                                         |
-| `SpekoLLM` | Speko (global)          | `apiKey`; optional `model`, `url`, `reasoningEffort`, `params` |
 | `VertexAILLM` | Google Vertex AI        | `apiKey`, `model`, `projectId`, `location`, `url?`                              |
-| `AmazonBedrock` | Amazon Bedrock        | `accessKey`, `secretKey`, `region`, `model`                                     |
+| `AmazonBedrock` | Amazon Bedrock        | `apiKey` or `accessKey` + `secretKey`; `region`, `model`                                     |
 | `Dify`        | Dify                    | `apiKey`, `url`, `model`, `user?`, `conversationId?`                            |
 | `CustomLLM`   | OpenAI-compatible LLM   | `apiKey`, `model`, `url`                                                        |
 
@@ -58,10 +57,6 @@ const llm = new OpenAI({
 | `SarvamTTS`     | Sarvam AI        | Configurable                            |
 | `XAiTTS`        | xAI              | Configurable                            |
 | `SmallestAITTS` | Smallest AI (global) | Configurable                         |
-| `SonioxTTS` | Soniox (global) | Configurable; only `apiKey` is required |
-| `SpekoTTS` | Speko (global) | Required output rate in Hz, for example `24000` |
-
-`GradiumTTS` also supports two voices through `speakers`; those sessions use the [preview endpoint](../guides/preview-endpoint.md#gradium-two-voice-tts).
 
 AgentKit exposes generic synthesis through `GenericTTS`. The current implementation accepts HTTP(S) endpoints and emits the generated `generic_http` wire vendor. WebSocket endpoints are not yet supported.
 
@@ -88,9 +83,6 @@ The `sampleRate` is critical when using avatars. See [Avatar Integration](../gui
 | Class             | Provider          | Key constructor params                           |
 | ----------------- | ----------------- | ------------------------------------------------ |
 | `SpeechmaticsSTT` | Speechmatics      | `key`, `language`, `uri?`; deprecated `apiKey?`  |
-| `ElevenLabsSTT`   | ElevenLabs (global) | `apiKey`; optional `additionalParams` |
-| `FishAudioSTT`    | Fish Audio (global) | `apiKey`; optional `additionalParams` |
-| `SpekoSTT`        | Speko (global) | `apiKey`; optional `additionalParams` |
 | `DeepgramSTT`     | Deepgram          | `model` for Agora-managed `nova-2`/`nova-3`; `apiKey` for BYOK; `language?`, `smartFormat?`, `keyterm?` |
 | `MicrosoftSTT`    | Azure Speech      | `key`, `region`, `language`                      |
 | `OpenAISTT`       | OpenAI Whisper    | `apiKey`, `model?`, `language?`, `prompt?`       |
@@ -106,8 +98,6 @@ The `sampleRate` is critical when using avatars. See [Avatar Integration](../gui
 
 `AresSTT` and `FengmingSTT` serialize `keywords` at the ASR top level (`asr.keywords`), while arbitrary fields passed through `additionalParams` are kept under `asr.params`.
 
-`AgentSession` selects the preview endpoint when `GeminiSTT` uses `gemini-transcribe-live-1` or `gemini-transcribe-1`. [Gemini ASR preview models](../guides/preview-endpoint.md#gemini-asr-preview-models)
-
 <!-- snippet: executable -->
 
 ```typescript
@@ -120,7 +110,7 @@ const stt = new DeepgramSTT({
 });
 ```
 
-> **Gemini 3.8 models** — `GeminiLive` uses the configured regional production endpoint for both 3.8 model IDs and does not add a preview feature header. The Gemini Live preview models route to the preview endpoint; see [Gemini Live preview models](../guides/preview-endpoint.md#gemini-live-preview-models).
+> **Gemini 3.8 models** — `GeminiLive` uses the configured regional production endpoint for both 3.8 model IDs and does not add a preview feature header.
 
 ## MLLM vendors
 
@@ -128,19 +118,15 @@ MLLM (Multimodal LLM) vendors handle audio end-to-end — no separate STT or TTS
 
 | Class            | Provider                        | Key constructor params                                                                                                                                                                    |
 | ---------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `OpenAIRealtime` | OpenAI Realtime API             | `apiKey`, `model?`, `url?`, `greetingMessage?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?`                                                 |
-| `FishAudioRealtime` | Fish Audio Realtime-1 Mini (preview; sends `mllm.vendor`: `openai`) | `apiKey`, `voice`, `model?`, `url?`, `greetingMessage?`, `failureMessage?`, `messages?`, `turnDetection?` |
-| `SonioxOmnio` | Soniox Omnio (served through Agora's preview endpoint; sends `mllm.vendor`: `soniox`) | `apiKey`, `voice?`, `model?`, `url?`, `instructions?`, `greetingMessage?`, `failureMessage?`, `messages?`, `singleLanguage?`, `initialLanguage?`, `languageHints?`, `speed?`, `params?` |
-| `RimePrism` | Rime Prism (served through Agora's preview endpoint; sends `mllm.vendor`: `rime`) | `apiKey`, `url?`, `voice?`, `instructions?`, `greetingMessage?`, `failureMessage?`, `messages?`, `turnDetection?`, `params?` |
-| `GeminiLiveDuplex` | Gemini Live Duplex 1 preview (Gemini Interactions API; sends `mllm.vendor`: `gemini_duplex`; served through the preview endpoint) | `apiKey`, `model?`, `url?`, `voice?`, `language?`, `instructions?`, `thinkingLevel?`, `googleSearch?`, `greetingMessage?`, `failureMessage?` |
-| `OpenAIGPTLive` | OpenAI GPT Live | `apiKey`, `greeting?`, `model?`, `voice?`, `prompt?`, `params?` |
-| `AzureOpenAIRealtime` | Azure OpenAI Realtime (global) | `apiKey`, `url`, `turnDetection`, `model?`, `voice?`, `instructions?`, `params?`, `messages?`, `outputModalities?`, `maxHistory?`, `greetingMessage?` |
-| `GeminiLive`     | Google Gemini Live API          | `apiKey`, `model`, `url?`, `voice?`, `greetingMessage?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?`                                        |
-| `VertexAI`       | Vertex AI Gemini Live           | `model`, `url?`, `projectId`, `location`, `adcCredentialsString`, `voice?`, `greetingMessage?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?` |
-| `XaiGrok`        | xAI Grok (`mllm.vendor`: `xai`) | `apiKey`, `url?`, `voice?`, `language?`, `sampleRate?`, `greetingMessage?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `messages?`, `turnDetection?`                     |
-| `QwenOmni`       | Alibaba Cloud Qwen Omni (CN)    | `apiKey`, `model`, `url`, `voice?`, `greetingMessage?`, `failureMessage?`, `turnDetection?` |
+| `OpenAIRealtime` | OpenAI Realtime API             | `apiKey`, `model?`, `url?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `turnDetection?`                                                 |
+| `OpenAIGPTLive` | OpenAI GPT Live | `apiKey`, `model?`, `voice?`, `prompt?`, `params?` |
+| `AzureOpenAIRealtime` | Azure OpenAI Realtime (global) | `apiKey`, `url`, `turnDetection`, `model?`, `voice?`, `params?`, `outputModalities?`, `maxHistory?` |
+| `GeminiLive`     | Google Gemini Live API          | `apiKey`, `model`, `url?`, `voice?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `turnDetection?`                                        |
+| `VertexAI`       | Vertex AI Gemini Live           | `model`, `url?`, `projectId`, `location`, `adcCredentialsString`, `voice?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `turnDetection?` |
+| `XaiGrok`        | xAI Grok (`mllm.vendor`: `xai`) | `apiKey`, `url?`, `voice?`, `language?`, `sampleRate?`, `failureMessage?`, `inputModalities?`, `outputModalities?`, `turnDetection?`                     |
+| `QwenOmni`       | Alibaba Cloud Qwen Omni (CN)    | `apiKey`, `model`, `url`, `voice?`, `failureMessage?`, `turnDetection?` |
 
-Every MLLM helper accepts the common `tools?: LlmTool[]` and `mcpServers?: McpServer[]` options, including `OpenAIGPTLive` and CN `QwenOmni`. These serialize as top-level `mllm.tools` and `mllm.mcp_servers`; they are not provider `params`. Call `agent.withTools()` to enable invocation. When an MCP server omits `transport`, AgentKit supplies `streamable_http`.
+Every MLLM helper accepts the common `tools?: LlmTool[]` and `mcpServers?: McpServer[]` options, including `OpenAIGPTLive` and CN `QwenOmni`. These serialize as top-level `mllm.tools` and `mllm.mcp_servers`; they are not provider `params`. When an MCP server omits `transport`, AgentKit supplies `streamable_http`.
 
 For Alibaba Cloud, use `QwenOmni` for the realtime MLLM flow. The cascading `AliyunLLM` helper supports the same `tools` and `mcpServers` options under top-level `llm.tools` and `llm.mcp_servers`.
 
@@ -154,7 +140,6 @@ import { OpenAIRealtime } from 'agora-agents';
 const mllm = new OpenAIRealtime({
   apiKey: 'your-openai-key',
   model: 'gpt-4o-realtime-preview',
-  greetingMessage: 'Hello! Ready to chat.',
 });
 ```
 
@@ -171,8 +156,8 @@ CN vendor classes use the same builder methods (`.withLlm()`, `.withStt()`, `.wi
 |---|---|
 | LLM | `AliyunLLM`, `BytedanceLLM`, `DeepSeekLLM`, `TencentLLM`, `CustomLLM` |
 | MLLM | `QwenOmni` |
-| STT | `QwenSTT`, `FengmingSTT`, `StepFunSTT`, `TencentSTT`, `MicrosoftCNSTT`, `XfyunSTT`, `XfyunBigModelSTT`, `XfyunDialectSTT` |
-| TTS | `GenericTTS` (shared with Global), `MiniMaxCNTTS`, `MiniMaxDuplexTTS` (CN only), `MicrosoftCNTTS`, `TencentTTS`, `CosyVoiceTTS`, `BytedanceDuplexTTS`, `StepFunTTS` |
+| STT | `FengmingSTT`, `TencentSTT`, `MicrosoftCNSTT`, `XfyunSTT`, `XfyunBigModelSTT`, `XfyunDialectSTT` |
+| TTS | `GenericTTS` (shared with Global), `MiniMaxCNTTS`, `MicrosoftCNTTS`, `TencentTTS`, `CosyVoiceTTS`, `BytedanceDuplexTTS`, `StepFunTTS` |
 | Avatar | `SensetimeAvatar`, `SpatiusAvatar` |
 
 See [Regional Routing](../guides/regional-routing.md) and [Vendor Reference](../reference/vendors.md) for constructor options.

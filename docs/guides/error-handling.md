@@ -12,7 +12,7 @@ When the API returns a non-success status code (4xx or 5xx response), a subclass
 import { AgoraError } from "agora-agents";
 
 try {
-  await client.agents.start(...);
+  await client.sessions.start(...);
 } catch (err) {
   if (err instanceof AgoraError) {
     console.log(err.statusCode);

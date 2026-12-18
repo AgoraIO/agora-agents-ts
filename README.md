@@ -7,10 +7,18 @@
 
 The Agora Agents SDK for TypeScript lets you build real-time voice agents on Agora Conversational AI with a high-level `Agent` / `AgentSession` API and a generated REST client.
 
+## Configure once, then run or save
+
+`Agent` is the configuration builder. Choose `config.createSession(...).start()` for a running conversation, or `await config.save({name})` for a `SavedAgent`. Continue with the returned session or saved handle: `saved.update(revisedConfig)`, `assignNumber()`, `unassignNumber()`, `listNumbers()`, and `delete()`.
+
+**Saving agents and project provisioning are part of SDK preview `3.0.0-alpha.4`.** Existing session behavior is unchanged. Use `client.secrets` and `secretRef()` for stored credentials, `withVariable()` for template/extraction definitions, and `client.numbers` to register numbers. Number listing scans project pages and filters assignments locally. `client.campaigns` provides typed campaign creation, reads, updates, pause/resume/cancel, and deletion.
+
+Start with [Saving agents](docs/guides/saved-agents.md). Use `saved.createSession(...).start()` to run a saved configuration. The original builder always creates ephemeral sessions, even after saving. These sessions support values, labels, optional RTC token/encryption, retention, graceful stop, start, stop, and get-info. Runtime updates support RTC token, messages, and complete model params replacement; conversation actions remain unavailable. The public client supports Agora token007 and Customer ID/Secret HTTP Basic authentication at the public preview origin; no internal gateway headers are needed. Advanced users can access 32 operations, ETags, raw headers, pagination, and project session reads and start/stop/update through the [transport reference](docs/reference/v3.md). [Staging setup and mapping limits](docs/guides/v3-preview.md) remain documented separately.
+
 ## Installation
 
 ```sh
-npm install agora-agents
+npm install agora-agents@3.0.0-alpha.4
 ```
 
 ## Quick Start
@@ -39,30 +47,9 @@ export async function startConversation(): Promise<string> {
     client,
     turnDetection: {
       language: 'en-US',
-      config: {
-        speech_threshold: 0.5,
-        start_of_speech: {
-          mode: 'vad',
-          vad_config: {
-            interrupt_duration_ms: 160,
-            prefix_padding_ms: 300,
-          },
-        },
-        end_of_speech: {
-          mode: 'vad',
-          vad_config: {
-            silence_duration_ms: 480,
-          },
-        },
-      },
-    },
-    advancedFeatures: {
-      enable_rtm: true,
-      enable_tools: true,
-    },
-    parameters: {
-      data_channel: 'rtm',
-      enable_error_message: true,
+      speechThreshold: 0.5,
+      startOfSpeech: { type: "vad", interruptDurationMs: 160, prefixPaddingMs: 300 },
+      endOfSpeech: { type: "vad", silenceDurationMs: 480 },
     },
   })
     .withStt(
@@ -71,11 +58,9 @@ export async function startConversation(): Promise<string> {
         language: 'en',
       }),
     )
-    .withLlm(
+    .withGreeting(GREETING).withInstructions(AGENT_PROMPT).withLlm(
       new OpenAI({
         model: 'gpt-4o-mini',
-        systemMessages: [{ role: 'system', content: AGENT_PROMPT }],
-        greetingMessage: GREETING,
         failureMessage: 'Please wait a moment.',
         maxHistory: 50,
         params: {
@@ -178,13 +163,11 @@ const agent = new Agent({ client, turnDetection: { language: 'en-US' } })
       language: 'en',
     }),
   )
-  .withLlm(
+  .withGreeting(GREETING).withInstructions(SUPPORT_PROMPT).withLlm(
     new OpenAI({
       apiKey: process.env.OPENAI_API_KEY!,
       url: 'https://api.openai.com/v1/chat/completions',
       model: 'gpt-4o-mini',
-      systemMessages: [{ role: 'system', content: SUPPORT_PROMPT }],
-      greetingMessage: GREETING,
       maxTokens: 1024,
       temperature: 0.7,
       topP: 0.95,
@@ -208,7 +191,10 @@ If you want to bring your own vendor credentials instead of using Agora-managed 
 
 ## MLLM (Realtime / Multimodal)
 
-Use `withMllm()` for OpenAI Realtime, Gemini Live, Vertex AI, xAI Grok, or a preview speech-to-speech model such as Rime Prism, Soniox Omnio, Fish Audio Realtime, or Gemini Live Duplex (see [Preview providers](#preview-providers)) — no STT, LLM, or TTS vendor needed. MLLM mode is enabled automatically.
+Saved agents and ephemeral sessions support cascaded and BYOK realtime pipelines. Gemini 4 Live and Gemini Live Translate require preview access and RTC.
+
+
+Use `withMllm()` for OpenAI Realtime, Gemini Live, Vertex AI, or xAI Grok — no STT, LLM, or TTS vendor needed. MLLM mode is enabled automatically.
 
 ```typescript
 import { AgoraClient, Agent, Area, OpenAIRealtime } from 'agora-agents';
@@ -219,64 +205,31 @@ const client = new AgoraClient({
   appCertificate: process.env.AGORA_APP_CERTIFICATE!,
 });
 
-const agent = new Agent({ client }).withMllm(
+const agent = new Agent({ client }).withGreeting('Hello! Ready to chat.').withMllm(
   new OpenAIRealtime({
     apiKey: process.env.OPENAI_API_KEY!,
     model: 'gpt-4o-realtime-preview',
-    greetingMessage: 'Hello! Ready to chat.',
   }),
 );
 ```
 
+For Gemini 3.8 Live Extended Thinking, use the same single `GeminiLive` class as the regular Live model:
+
+```typescript
+import { GeminiLive } from 'agora-agents';
+
+const geminiAgent = new Agent({ client }).withGreeting('Hello! Ready to chat.').withMllm(new GeminiLive({
+  apiKey: process.env.GOOGLE_API_KEY!,
+  model: 'models/gemini-3.8-live-extended-thinking',
+  thinkingLevel: 'medium',
+}));
+```
+
+Use `models/gemini-3.8-live` without `thinkingLevel` for the lower-latency model. Gemini sessions use the preview gateway and `agora-feature: gemini-live`; the Google key is sent as `mllm.api_key`. See the [Preview Endpoint guide](./docs/guides/preview-endpoint.md).
+
 See the [MLLM Flow guide](./docs/guides/mllm-flow.md) for full examples with Gemini Live, Vertex AI, and xAI Grok.
 
-> Avatars are not supported with MLLM. The avatar publisher requires the cascading ASR + LLM + TTS pipeline; combining `withMllm()` with `withAvatar()` throws at `Agent.toProperties()` and `AgentSession.start()`.
 
-## Preview providers
-
-Some providers are served through Agora's preview endpoint. `AgentSession` detects them from the resolved start request and routes the whole session lifecycle there with the matching `agora-feature` header, so no extra setup is needed. All other vendors use the production endpoint.
-
-| Provider | AgentKit API | Routed to preview when | `agora-feature` |
-|---|---|---|---|
-| Gemini Live preview models | `GeminiLive` with `gemini-4-live`, `gemini-4-live-translate`, or `models/gemini-live-1` | `mllm.params.model` is a preview model | `gemini` |
-| Gemini Live Duplex 1 | `GeminiLiveDuplex` | `mllm.vendor` is `gemini_duplex` | `gemini` |
-| Gemini ASR preview models | `GeminiSTT` with `gemini-transcribe-live-1` or `gemini-transcribe-1` | the ASR model is a preview model | `gemini` |
-| Fish Audio Realtime-1 Mini | `FishAudioRealtime` | `mllm.url` is `wss://api.fish.audio/v1/realtime` and the model is `realtime-1-mini` | `fish-audio` |
-| Soniox Omnio | `SonioxOmnio` | `mllm.vendor` is `soniox` | `avatar-actions` |
-| Rime Prism | `RimePrism` | `mllm.vendor` is `rime` | `avatar-actions` |
-| Gradium two-voice TTS | `GradiumTTS` with `speakers` | `tts.vendor` is `gradium` and `tts.params.speakers` is non-empty | `avatar-actions` |
-
-Rime Prism is a speech-to-speech MLLM. The session parameter `mllm_direct_audio` streams caller audio straight to the model for lower latency. Each Rime API key supports one concurrent session.
-
-```typescript
-import { Agent, RimePrism } from 'agora-agents';
-
-const agent = new Agent({ client })
-  .withMllm(
-    new RimePrism({
-      apiKey: process.env.RIME_API_KEY!,
-      instructions: 'You are a friendly voice assistant.',
-      greetingMessage: 'Hi! How can I help?',
-    }),
-  )
-  .withParameters({ mllm_direct_audio: true });
-```
-
-Gradium two-voice TTS speaks two voices in one reply. Prompt the LLM to write the speaker's name in braces before each speaker's words, such as `{Harper} Hi! {Nolan} Hello.` Single-voice Gradium stays on the production endpoint.
-
-```typescript
-import { GradiumTTS } from 'agora-agents';
-
-const tts = new GradiumTTS({
-  apiKey: process.env.GRADIUM_API_KEY!,
-  speakers: [
-    { name: 'Harper', voiceId: '<harper-voice-id>' },
-    { name: 'Nolan', voiceId: '<nolan-voice-id>' },
-  ],
-});
-```
-
-See the [Preview Endpoint guide](./docs/guides/preview-endpoint.md) for the full request bodies, validation rules, and how to stop a preview agent by ID.
 
 ## Avatars
 
@@ -291,10 +244,18 @@ See the [Avatar Integration guide](./docs/guides/avatars.md) for sample-rate req
 - [Quick Start](./docs/getting-started/quick-start.md)
 - [BYOK Guide](./docs/guides/byok.md)
 - [MLLM Flow](./docs/guides/mllm-flow.md)
-- [Preview Endpoint](./docs/guides/preview-endpoint.md)
 - [Low-Level API](./docs/guides/low-level-api.md)
+- [Saving agents](./docs/guides/saved-agents.md)
+- [v3 Preview Guide](./docs/guides/v3-preview.md)
+- [v3 Preview Reference](./docs/reference/v3.md)
 
 ## Reference
 
 - [SDK Reference](./reference.md)
 - [Agora Conversational AI Docs](https://docs.agora.io/en/conversational-ai/overview)
+
+### Installing a preview checkout
+
+The v3 alpha preview is distributed separately from stable 2.x packages. This checkout targets `3.0.0-alpha.4`. Git installs run `prepare` to build importable CommonJS/ESM output; lifecycle scripts and development dependencies must be enabled. To build a checkout on Windows, PowerShell, Command Prompt, macOS, or Linux, run `npm install` then `npm run build` (the clean step uses Node).
+
+Use `agent.createSession(options)` to configure an ephemeral session. Use `agent.call(options)` or `saved.call(options)` for an outbound phone session, then call `start()` on the returned handle.
