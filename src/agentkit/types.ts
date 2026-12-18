@@ -18,14 +18,12 @@ import type {
     GeminiAsrParams as GeminiAsrParamsType,
     GenericHttpTtsParams as GenericTtsParamsType,
     GenericHttpTts as GenericTtsType,
-    GetAgentsResponse,
     GetHistoryAgentsResponse,
     GetTurnsAgentsResponse,
     GoogleTtsParams as GoogleTtsParamsType,
     GoogleTts as GoogleTtsType,
     GradiumTtsParams as GradiumTtsParamsType,
     GradiumTts as GradiumTtsType,
-    ListAgentsResponse,
     Llm,
     LlmToolExecution as LlmToolExecutionType,
     LlmToolFunction as LlmToolFunctionType,
@@ -132,6 +130,8 @@ export type LlmToolServer = LlmToolServerType;
 /** MLLM configuration, including production vendors not present in the generated schema yet. */
 export type MllmConfig = Omit<Mllm, "vendor"> & {
     vendor?: Mllm.Vendor | "openai_gpt_live";
+    /** Non-sensitive WebSocket metadata headers (write-only). */
+    headers?: Record<string, string>;
 };
 
 /** MLLM wire vendor name, including schema compatibility extensions. */
@@ -351,22 +351,20 @@ export type CallOptions = Pick<
     callPolicy?: import("../v3/types.js").CallPolicy;
 };
 
-/** Session status */
-export type SessionStatus = ListAgentsResponse.Data.List.Item.Status;
+/** Platform session status. The GA contract uses lowercase values. */
+export type SessionStatus = import("../v3/types.js").SessionStatus;
 
-/** Session info (from get endpoint) */
-export type SessionInfo = GetAgentsResponse & {
-    agent_session_id?: string;
-    agent_name?: string;
-    /** Extraction analysis, when returned by the service. */
-    analysis?: import("../v3/types.js").SessionAnalysis | null;
-};
+/** Platform session from `GET /sessions/{agent_session_id}`, including optional extraction analysis. */
+export type SessionInfo = import("../v3/types.js").SessionResponse;
 
 /** Session list response */
-export type SessionListResponse = ListAgentsResponse;
+export type SessionListResponse = import("../v3/types.js").SessionList;
 
 /** Session summary (list item) */
-export type SessionSummary = ListAgentsResponse.Data.List.Item;
+export type SessionSummary = import("../v3/types.js").SessionSummary;
+
+/** Receipt returned by the `:speak`, `:inject` and `:interrupt` session actions. */
+export type SessionActionReceipt = import("../v3/types.js").SessionActionReceipt;
 
 // =============================================================================
 // Conversation Types
@@ -391,12 +389,20 @@ export type ConversationSessionTurn = GetTurnsAgentsResponse.Turns.Item;
 // Say/Speak Types
 // =============================================================================
 
-/** Options for the say() method */
+/** Options for {@link AgentSession.say}, sent to `POST /sessions/{id}:speak`. */
 export interface SayOptions {
-    /** Priority of the message */
-    priority?: SpeakPriority;
-    /** Whether the message can be interrupted */
-    interruptable?: boolean;
+    /** What to do if the agent is already active. The server default is `interrupt`. */
+    ifBusy?: import("../v3/types.js").SpeakIfBusy;
+    /** `inherit` follows the session interruption policy; `off` prevents caller speech from cutting this line off. */
+    interruption?: import("../v3/types.js").ActionInterruptionPolicy;
+}
+
+/** Options for {@link AgentSession.inject}, sent to `POST /sessions/{id}:inject`. */
+export interface InjectOptions {
+    /** One policy for every state, or per-state rules (`listening` also accepts `merge`). */
+    ifBusy?: import("../v3/types.js").InjectIfBusy;
+    /** `inherit` follows the session interruption policy; `off` prevents caller speech from cutting off the reply. */
+    interruption?: import("../v3/types.js").ActionInterruptionPolicy;
 }
 
 /** Speak priority */

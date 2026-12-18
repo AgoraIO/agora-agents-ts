@@ -99,7 +99,7 @@ describe("v3 preview", () => {
         await client.numbers.create({ number: "+12025550123" });
         await client.numbers.list();
         await client.numbers.get({ id: "n" });
-        await client.numbers.update({ id: "n", ifMatch: '"1"', inbound: { agent: null } });
+        await client.numbers.update({ id: "n", ifMatch: '"1"', inbound: { agent_id: null } });
         await client.numbers.delete({ id: "n" });
         await client.sessions.list({ status: "RUNNING", started_after: 1 });
         await client.sessions.get({ agentSessionId: "session" });
@@ -298,10 +298,11 @@ describe("v3 preview", () => {
                 vendor: "openai",
                 model: "gpt-realtime",
                 credential: { mode: "byok", fields: { api_key: "inline" } },
-                turn_detection: { type: "server_vad", threshold: 0.5 },
             },
+            turn_detection: { type: "server_vad", threshold: 0.5 },
         });
         expect(body(fetch, 1).agent.pipeline.mllm).not.toHaveProperty("enable");
+        expect(body(fetch, 1).agent.pipeline.mllm).not.toHaveProperty("turn_detection");
         expect(String(fetch.mock.calls[1][0])).toContain(
             "staging.test/conversational-ai/v1/projects/app/sessions/ephemeral",
         );
@@ -558,11 +559,11 @@ describe("v3 preview", () => {
         const handle = await SavedAgent.get(client, "agent-1");
         await handle.assignNumber("+12025550123", { maxCallDurationSeconds: 900 });
         expect(body(fetch, 4)).toEqual({
-            inbound: { agent: "agent-1", call_policy: { max_call_duration_seconds: 900 } },
+            inbound: { agent_id: "agent-1", call_policy: { max_call_duration_ms: 900000 } },
         });
         expect(new Headers(request(fetch, 6).init.headers).get("If-Match")).toBe('"v2"');
         await handle.unassignNumber("num-1");
-        expect(body(fetch, 8)).toEqual({ inbound: { agent: null } });
+        expect(body(fetch, 8)).toEqual({ inbound: { agent_id: null } });
     });
     it("copies variable options and does not leak v3 settings into v2 configuration", async () => {
         const { client, fetch } = setup([response(saved(), 201), response(saved(), 201)]);
@@ -700,21 +701,21 @@ describe("v3 preview", () => {
         for (const name of ["If-Match", "If-None-Match", "Idempotency-Key"]) expect(headers.has(name)).toBe(false);
     });
     it("lists assigned numbers across project pages without fetching individual numbers", async () => {
-        const owned1 = { ...number("owned-1"), inbound: { agent: "agent-1" } };
-        const owned2 = { ...number("owned-2"), inbound: { agent: "agent-1" } };
+        const owned1 = { ...number("owned-1"), inbound: { agent_id: "agent-1" } };
+        const owned2 = { ...number("owned-2"), inbound: { agent_id: "agent-1" } };
         const { client, fetch } = setup([
             response(saved()),
             response(
                 page(
                     [
                         owned1,
-                        { ...number("other"), inbound: { agent: "agent-2" } },
+                        { ...number("other"), inbound: { agent_id: "agent-2" } },
                         { ...number("none"), inbound: null },
                     ],
                     "next",
                 ),
             ),
-            response(page([number("missing"), { ...number("unassigned"), inbound: { agent: null } }, owned2])),
+            response(page([number("missing"), { ...number("unassigned"), inbound: { agent_id: null } }, owned2])),
         ]);
         const handle = await SavedAgent.get(client, "agent-1");
         expect(await handle.listNumbers()).toEqual([owned1, owned2]);
@@ -748,8 +749,8 @@ describe("configuration lifecycle", () => {
             response(saved()),
             response(saved({ greeting: { mode: "text", text: "Updated" } })),
             response(number()),
-            response({ ...number(), inbound: { agent: "agent-1" } }),
-            response(page([{ ...number(), inbound: { agent: "agent-1" } }])),
+            response({ ...number(), inbound: { agent_id: "agent-1" } }),
+            response(page([{ ...number(), inbound: { agent_id: "agent-1" } }])),
         ]);
         const config = new Agent({ client })
             .withLlm(
@@ -787,7 +788,7 @@ describe("configuration lifecycle", () => {
         expect(body(fetch, 3).greeting).toEqual({ mode: "text", text: "Updated" });
         expect(new Headers(request(fetch, 3).init.headers).get("if-match")).toBe('"v1"');
         await updated.assignNumber("num-1");
-        expect(body(fetch, 5).inbound.agent).toBe(stored.id);
+        expect(body(fetch, 5).inbound.agent_id).toBe(stored.id);
         expect(await updated.listNumbers()).toHaveLength(1);
         expect(config.config).toEqual(original);
         expect(session.id).toBe("running-1");
@@ -962,14 +963,13 @@ describe("configuration lifecycle", () => {
         expect(body(fetch).agent.pipeline.llm.credential.fields.api_key).toBe("$secrets.support.key");
         expect(config.config).toEqual(before);
         for (const call of [
-            () => session.say("Hi"),
-            () => session.interrupt(),
             () => session.think("Hi"),
             () => session.getHistory(),
             () => session.getTurns(),
             () => session.getAllTurns(),
         ])
             await expect(call()).rejects.toBeInstanceOf(UnsupportedSessionOperationError);
+        await expect(session.say("Hi", { priority: "INTERRUPT" } as never)).rejects.toThrow("ifBusy");
         expect(session.raw).toBe(client.sessions);
         expect(session).not.toHaveProperty("rawAgentManagement");
         expect(fetch).toHaveBeenCalledTimes(1);

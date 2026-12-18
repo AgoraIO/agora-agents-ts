@@ -52,12 +52,19 @@ export interface BaseLlmOptions {
     tools?: LlmTool[];
 }
 
-/** Tool configuration shared by all MLLM vendor helpers. */
+/** Tool and session configuration shared by all MLLM vendor helpers. */
 export interface BaseMllmOptions {
     /** MCP servers exposed to the MLLM. */
     mcpServers?: McpServer[];
     /** Inline synchronous REST tools exposed to the MLLM. */
     tools?: LlmTool[];
+    /**
+     * Non-sensitive WebSocket metadata headers, sent as `pipeline.mllm.headers` (OpenAI, GPT-Live,
+     * Azure and xAI BYOK). Never include credentials or secret references. Write-only.
+     */
+    headers?: Record<string, string>;
+    /** Maximum number of conversation turns kept in context (1–1024), sent as `pipeline.mllm.max_history`. */
+    maxHistory?: number;
 }
 
 type VendorScope = "global" | "cn";
@@ -263,11 +270,25 @@ abstract class ScopedBaseMLLM<TScope extends VendorScope> {
     readonly areaScope: TScope;
     private readonly _mcpServers?: McpServer[];
     private readonly _tools?: LlmTool[];
+    private readonly _headers?: Record<string, string>;
+    private readonly _maxHistory?: number;
 
     constructor(areaScope: TScope, options?: BaseMllmOptions) {
         this.areaScope = areaScope;
         this._mcpServers = options?.mcpServers;
         this._tools = options?.tools;
+        this._headers = options?.headers === undefined ? undefined : { ...options.headers };
+        this._maxHistory = options?.maxHistory;
+    }
+
+    /** Shared realtime-model fields: headers, history limit, tools and MCP servers. */
+    protected get sharedConfig(): Partial<Pick<MllmConfig, "headers" | "max_history" | "mcp_servers" | "tools">> {
+        return {
+            ...(this._headers !== undefined && { headers: { ...this._headers } }),
+            ...(this._maxHistory !== undefined && { max_history: this._maxHistory }),
+            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
+            ...(this.tools !== undefined && { tools: this.tools }),
+        };
     }
 
     protected get mcpServers(): McpServer[] | undefined {

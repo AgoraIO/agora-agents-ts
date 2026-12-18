@@ -3,7 +3,7 @@ import type { BaseRequestOptions } from "../BaseClient.js";
 import type { HttpResponsePromise } from "../core/fetcher/HttpResponsePromise.js";
 import { V3Error } from "./errors.js";
 import { SessionLifecycleResource } from "./session-lifecycle.js";
-import { omit, segment, snapshotPagination, type V3Transport } from "./transport.js";
+import { csv, omit, segment, snapshotPagination, type V3Transport } from "./transport.js";
 import type * as T from "./types.js";
 export class AgentsResource {
     constructor(private transport: V3Transport) {}
@@ -104,16 +104,16 @@ export class AgentsResource {
 export class SecretsResource {
     constructor(private transport: V3Transport) {}
     create(
-        request: { appid?: string } & T.SecretCreate,
+        request: { appid?: string; idempotencyKey?: string } & T.SecretCreate,
         options?: BaseRequestOptions,
     ): HttpResponsePromise<T.SecretSet> {
         return this.transport.request<T.SecretSet>(
             "POST",
             `/secrets`,
             request.appid,
-            omit(request, ["appid"]),
+            omit(request, ["idempotencyKey", "appid"]),
             {},
-            {},
+            { "Idempotency-Key": request.idempotencyKey },
             options,
         );
     }
@@ -346,7 +346,7 @@ export class SessionsResource extends SessionLifecycleResource {
         request: {
             appid?: string;
             channel?: string | null;
-            status?: string;
+            status?: T.SessionStatus | readonly T.SessionStatus[] | (string & {});
             started_after?: number | null;
             started_before?: number | null;
             limit?: number;
@@ -361,11 +361,12 @@ export class SessionsResource extends SessionLifecycleResource {
             undefined,
             {
                 channel: request.channel,
-                status: request.status,
+                status: csv(request.status),
                 started_after: request.started_after,
                 started_before: request.started_before,
                 limit: request.limit,
                 cursor: request.cursor,
+                ...("order" in request ? { order: (request as { order?: unknown }).order } : {}),
             },
             {},
             options,

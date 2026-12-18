@@ -53,8 +53,8 @@ describe("preview review regressions", () => {
         expect(patches).toEqual(
             [1, 2].map(() => ({
                 inbound: {
-                    agent: "agent",
-                    call_policy: { max_call_duration_seconds: 60, max_silence_duration_ms: 5000 },
+                    agent_id: "agent",
+                    call_policy: { max_call_duration_ms: 60000, max_silence_duration_ms: 5000 },
                 },
             })),
         );

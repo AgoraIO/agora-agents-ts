@@ -8,6 +8,7 @@ import type { V3Transport } from "./transport.js";
 export type { AnyV3Error, V3ApiErrorOptions, V3ErrorCategory, V3ErrorOptions } from "./errors.js";
 export {
     AgoraV3Error,
+    IdempotencyKeyConflictError,
     PreconditionFailedError,
     V3ConfigurationError,
     V3ConnectionError,

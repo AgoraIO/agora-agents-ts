@@ -175,6 +175,7 @@ export type {
     GradiumTts,
     GradiumTtsParams,
     GreetingOptions,
+    InjectOptions,
     Labels,
     // Core configuration types
     LlmConfig,
@@ -210,6 +211,7 @@ export type {
     SarvamTtsParams,
     // Say/Speak types
     SayOptions,
+    SessionActionReceipt,
     SessionInfo,
     SessionListResponse,
     // Session types

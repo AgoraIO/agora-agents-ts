@@ -75,6 +75,7 @@ type _AzureOptionsExposeOnlySupportedFields = Assert<
         | "turnDetection"
         | "mcpServers"
         | "tools"
+        | "headers"
     >
 >;
 type _AzureParamsExposeOnlySupportedFields = Assert<IsExact<keyof AzureOpenAIRealtimeParams, "model" | "voice">>;
