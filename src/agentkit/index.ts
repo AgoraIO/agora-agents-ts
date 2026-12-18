@@ -174,10 +174,10 @@ export type {
     GoogleTtsParams,
     GradiumTts,
     GradiumTtsParams,
+    GreetingOptions,
     Labels,
     // Core configuration types
     LlmConfig,
-    GreetingOptions,
     LlmStyle,
     LlmTool,
     LlmToolExecution,

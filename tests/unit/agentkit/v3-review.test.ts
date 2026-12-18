@@ -240,10 +240,7 @@ describe("preview review regressions", () => {
                 "internal header",
             );
             await expect(
-                client.sessions.get(
-                    { agentSessionId: "session" },
-                    { headers: { [name]: "internal" }, maxRetries: 0 },
-                ),
+                client.sessions.get({ agentSessionId: "session" }, { headers: { [name]: "internal" }, maxRetries: 0 }),
             ).rejects.toThrow();
             expect(fetch).not.toHaveBeenCalled();
         },

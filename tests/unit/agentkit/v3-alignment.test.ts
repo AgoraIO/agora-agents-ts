@@ -1,5 +1,5 @@
-import { Geofence } from "../../../src/agentkit/constants.js";
 import { describe, expect, it, vi } from "vitest";
+import { Geofence } from "../../../src/agentkit/constants.js";
 import {
     Agent,
     AgoraClient,

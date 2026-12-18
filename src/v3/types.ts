@@ -807,11 +807,11 @@ export type AgentRequest_RealtimePipeline = {
 };
 
 export type {
+    EphemeralSessionStartRequest,
     SessionGeofence,
-    SessionTransport,
     SessionStartOptions,
     SessionStartRequest,
-    EphemeralSessionStartRequest,
+    SessionTransport,
 } from "./session-lifecycle.js";
 
 export type AgentCreateRequest = AgentCreateInput;

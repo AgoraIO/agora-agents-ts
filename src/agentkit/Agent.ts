@@ -2,9 +2,9 @@ import { callSessionOptions, createStoredSession } from "./session-backend.js";
 import {
     assertNoSecretRefs,
     buildV3Agent,
-    saveAgent,
     type SavedAgent,
     type SaveOptions,
+    saveAgent,
     type VariableDefinition,
     validateVariable,
 } from "./v3.js";
@@ -34,14 +34,14 @@ import type {
     AvatarConfig,
     CallOptions,
     FillerWordsConfig,
-    LlmConfig,
     GreetingOptions,
+    LlmConfig,
     MllmConfig,
     SalConfig,
     SessionOptions,
+    SilenceConfig,
     SttConfig,
     TtsConfig,
-    SilenceConfig,
     TurnDetectionConfig,
     TurnDetectionLanguage,
 } from "./types.js";
