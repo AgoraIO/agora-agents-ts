@@ -355,7 +355,7 @@ export function buildV3Agent(
     name: string,
 ): V3.AgentCreateRequest {
     const errors: string[] = [];
-    for (const key of ["sal", "advancedFeatures", "geofence", "pipelineId"] as const)
+    for (const key of ["sal", "advancedFeatures", "pipelineId"] as const)
         if (config[key] !== undefined) errors.push(key);
     if (config.parameters) leftovers(config.parameters, [], "parameters", errors);
     if (config.mllm !== undefined)

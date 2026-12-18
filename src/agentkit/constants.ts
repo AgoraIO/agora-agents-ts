@@ -31,8 +31,18 @@ export const SilenceActionValues = { Speak: "speak", Think: "think" } as const;
 export const SalModeValues: typeof StartAgentsRequestNS.Properties.Sal.SalMode =
     StartAgentsRequestNS.Properties.Sal.SalMode;
 
-/** Geofence area and exclude area constants */
-export const Geofence: typeof StartAgentsRequestNS.Properties.Geofence = StartAgentsRequestNS.Properties.Geofence;
+const regions = {
+    NorthAmerica: "north_america",
+    Europe: "europe",
+    Asia: "asia",
+    India: "india",
+    Japan: "japan",
+} as const;
+/** RTC session regions. Only a global geofence can exclude a region. */
+export const Geofence: {
+    readonly Area: typeof regions & { readonly Global: "global" };
+    readonly ExcludeArea: typeof regions;
+} = { Area: { Global: "global", ...regions }, ExcludeArea: regions } as const;
 
 /** Filler word selection rule: `"shuffle"` | `"round_robin"` */
 export const FillerWordsSelectionRule = { Shuffle: "shuffle", RoundRobin: "round_robin" } as const;

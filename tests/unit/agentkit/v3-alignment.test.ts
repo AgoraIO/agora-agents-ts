@@ -1,3 +1,4 @@
+import { Geofence } from "../../../src/agentkit/constants.js";
 import { describe, expect, it, vi } from "vitest";
 import {
     Agent,
@@ -216,22 +217,24 @@ describe("engineering public contract", () => {
         await expect(session.stop()).rejects.toMatchObject({ statusCode: status });
         expect(session.status).toBe(expected);
     });
-    it("maps and snapshots corrected geofence options and legacy config", async () => {
-        const { client, fetch } = setup([reply(start), reply(start)]);
-        const config = new Agent({ client, geofence: { area: "GLOBAL", exclude_area: "EUROPE" } }).withVariable("x", {
-            type: "str",
-        });
-        const first = config.createSession(opts);
-        await first.start();
-        expect(body(fetch).transport.geofence).toEqual({ area: "global", exclude_area: "europe" });
-        expect(body(fetch).agent).not.toHaveProperty("geofence");
-        const fence = { area: "japan" as const };
-        const second = config.createSession({ ...opts, geofence: fence });
-        (fence as any).area = "india";
-        await second.start();
-        expect(body(fetch, 1).transport.geofence).toEqual({ area: "japan" });
-        expect(config.geofence).toEqual({ area: "GLOBAL", exclude_area: "EUROPE" });
-        expect(() => config.save()).toThrow("geofence");
+    it("scopes geofences to individual RTC sessions", async () => {
+        const { client, fetch } = setup([reply(stored), reply(start), reply(start), reply(start), reply(start)]);
+        const legacy = { client, geofence: { area: "GLOBAL" } };
+        expect(() => new Agent(legacy)).toThrow("Pass geofence to createSession()");
+        const saved = await SavedAgent.get(client, "saved");
+        for (const [index, owner] of [saved, new Agent({ client })].entries()) {
+            const fence = { area: "global" as const, exclude_area: Geofence.ExcludeArea.Europe };
+            const session = owner.createSession({ ...opts, geofence: fence });
+            Object.assign(fence, { exclude_area: "india" });
+            await session.start();
+            const request = body(fetch, 1 + index * 2);
+            expect(request.transport.geofence).toEqual({ area: "global", exclude_area: "europe" });
+            expect(request.agent ?? {}).not.toHaveProperty("geofence");
+            await owner.createSession(opts).start();
+            expect(body(fetch, 2 + index * 2).transport).not.toHaveProperty("geofence");
+            const mixed = { from: "number", to: "+12025550123", geofence: fence };
+            expect(() => owner.call(mixed)).toThrow("geofence");
+        }
     });
     it.each([
         ["agent", "user"],

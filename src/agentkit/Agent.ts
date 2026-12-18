@@ -35,7 +35,6 @@ import type {
     AvatarConfig,
     CallOptions,
     FillerWordsConfig,
-    GeofenceConfig,
     LlmConfig,
     GreetingOptions,
     MllmConfig,
@@ -159,8 +158,6 @@ export interface AgentOptions<TArea extends AgoraArea = AgoraArea> {
      * Greeting message.
      */
     greeting?: string;
-    /** Regional access restriction configuration */
-    geofence?: GeofenceConfig;
     /** Filler word configuration (plays filler words while waiting for LLM responses) */
     fillerWords?: FillerWordsConfig;
 }
@@ -205,7 +202,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     private _instructions?: string;
     private _messages?: AgentOptions["messages"];
     private _greeting?: string;
-    private _geofence?: GeofenceConfig;
     private _fillerWords?: FillerWordsConfig;
     private _greetingOptions?: GreetingOptions;
 
@@ -234,8 +230,8 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         if (options.parameters) {
             this._parameters = options.parameters;
         }
-        if (options.geofence) {
-            this._geofence = options.geofence;
+        if ("geofence" in options) {
+            throw new TypeError("Pass geofence to createSession().");
         }
         if ("labels" in options) {
             throw new TypeError("Pass labels to createSession() or call().");
@@ -463,17 +459,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Returns a new Agent with the specified geofence configuration.
-     *
-     * Restricts which geographic regions the agent's backend servers may run in.
-     */
-    withGeofence(geofence: GeofenceConfig): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._geofence = geofence;
-        return newAgent;
-    }
-
-    /**
      * Returns a new Agent with the specified filler words configuration.
      *
      * Filler words are played while the agent waits for the LLM to respond.
@@ -576,13 +561,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Get the geofence configuration.
-     */
-    get geofence(): GeofenceConfig | undefined {
-        return this._geofence;
-    }
-
-    /**
      * Get the filler words configuration.
      */
     get fillerWords(): FillerWordsConfig | undefined {
@@ -614,7 +592,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             advancedFeatures: this._advancedFeatures,
             parameters: this._parameters,
             greeting: this._greeting,
-            geofence: this._geofence,
             fillerWords: this._fillerWords,
             greetingOptions: this._greetingOptions,
             llm: this._llm,
@@ -693,19 +670,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     ): AgentSession {
         const normalized = this.config;
         const sessionOptions = { ...options };
-        if (normalized.geofence !== undefined) {
-            sessionOptions.geofence ??= {
-                area: normalized.geofence.area.toLowerCase() as NonNullable<SessionOptions["geofence"]>["area"],
-                ...(normalized.geofence.exclude_area === undefined
-                    ? {}
-                    : {
-                          exclude_area: normalized.geofence.exclude_area.toLowerCase() as NonNullable<
-                              SessionOptions["geofence"]
-                          >["exclude_area"],
-                      }),
-            };
-            normalized.geofence = undefined;
-        }
         const params = { ...normalized.parameters };
         if (params.opt_out !== undefined) {
             sessionOptions.dataPolicy ??= { retention: params.opt_out ? "none" : "30_days" };
@@ -820,7 +784,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             avatar: this._avatar,
             advanced_features: this._advancedFeatures,
             parameters: resolvedParameters,
-            geofence: this._geofence,
         };
 
         if (isMllmMode) {
@@ -920,7 +883,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         newAgent._instructions = this._instructions;
         newAgent._messages = this._messages;
         newAgent._greeting = this._greeting;
-        newAgent._geofence = this._geofence;
         newAgent._fillerWords = this._fillerWords;
         newAgent._greetingOptions = this._greetingOptions;
         return newAgent;

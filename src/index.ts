@@ -96,7 +96,6 @@ export type {
     GenericTts,
     GenericTtsParams,
     GeofenceArea,
-    GeofenceConfig,
     GeofenceExcludeArea,
     GetTurnsOptions,
     GlobalAvatarVendor,

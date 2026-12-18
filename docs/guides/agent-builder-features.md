@@ -1,7 +1,7 @@
 ---
 sidebar_position: 5
 title: Agent Builder Features
-description: Configure SAL, advanced features, parameters, geofence, filler words, and more.
+description: Configure SAL, advanced features, parameters, filler words, and more.
 ---
 
 # Agent Builder Features
@@ -22,7 +22,6 @@ Every example assumes an `AgoraClient` is created first and passed to `new Agent
 | `parameters` | `withParameters(params)` | Farewell config, data channel |
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
 | `maxHistory` | LLM vendor option | Maximum recent messages in context, excluding agent instructions |
-| `geofence` | `withGeofence(config)` | Restrict backend server regions |
 | `fillerWords` | `withFillerWords(config)` | Filler words while waiting for LLM |
 
 ## SAL (Selective Attention Locking)
@@ -143,40 +142,6 @@ const agent2 = new Agent({ client })
   .withStt(/* ... */);
 ```
 
-## Geofence
-
-Restrict which geographic regions the backend can use:
-
-```typescript
-import { AgoraClient, Area, Agent } from 'agora-agents';
-
-const client = new AgoraClient({
-  area: Area.US,
-  appId: 'your-app-id',
-  appCertificate: 'your-app-certificate',
-});
-
-const agent = new Agent({ client })
-  .withGeofence({
-    area: 'NORTH_AMERICA',
-  })
-  .withLlm(/* ... */)
-  .withTts(/* ... */)
-  .withStt(/* ... */);
-
-// Global with exclusion
-const agent2 = new Agent({ client })
-  .withGeofence({
-    area: 'GLOBAL',
-    exclude_area: 'EUROPE',
-  })
-  .withLlm(/* ... */)
-  .withTts(/* ... */)
-  .withStt(/* ... */);
-```
-
-Valid `area` values: `'GLOBAL'`, `'NORTH_AMERICA'`, `'EUROPE'`, `'ASIA'`, `'INDIA'`, `'JAPAN'`.
-
 ## Filler words
 
 While the agent waits for the LLM, it can play a short phrase. This example waits 1.5 seconds and shuffles the phrases.
@@ -205,10 +170,8 @@ const client = new AgoraClient({
   appCertificate: 'your-app-certificate',
 });
 
-const agent = new Agent({ client })
-  .withGeofence({ area: 'EUROPE' });
+const agent = new Agent({ client });
 
-agent.geofence;       // { area: 'NORTH_AMERICA' }
 agent.sal;            // SalConfig | undefined
 agent.advancedFeatures;
 agent.parameters;
@@ -249,7 +212,6 @@ const agent = new Agent({ client })
   .withParameters({
     farewell_config: { graceful_enabled: true, graceful_timeout_seconds: 5 },
   })
-  .withGeofence({ area: 'NORTH_AMERICA' })
   .withFillerWords({
     trigger: { responseWaitMs: 1500 },
     content: { mode: 'static', phrases: ['Let me check.', 'One moment.'] },

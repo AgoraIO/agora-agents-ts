@@ -237,14 +237,8 @@ export interface GetTurnsOptions {
     page_size?: number;
 }
 
-/** Regional access restriction configuration */
-export type GeofenceConfig = StartAgentsRequest.Properties.Geofence;
-
-/** Allowed geographic region for server access */
-export type GeofenceArea = StartAgentsRequest.Properties.Geofence.Area;
-
-/** Geographic region to exclude when `area` is `"GLOBAL"` */
-export type GeofenceExcludeArea = StartAgentsRequest.Properties.Geofence.ExcludeArea;
+export type GeofenceArea = import("../v3/session-lifecycle.js").SessionGeofence["area"];
+export type GeofenceExcludeArea = Exclude<GeofenceArea, "global">;
 
 /** Play a short phrase while waiting for the agent's LLM. */
 export interface FillerWordsConfig {

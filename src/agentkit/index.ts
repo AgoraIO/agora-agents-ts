@@ -171,7 +171,6 @@ export type {
     GenericTts,
     GenericTtsParams,
     GeofenceArea,
-    GeofenceConfig,
     GeofenceExcludeArea,
     GetTurnsOptions,
     GoogleTts,
