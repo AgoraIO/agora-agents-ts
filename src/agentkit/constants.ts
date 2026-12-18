@@ -17,10 +17,6 @@ export const CredentialMode = {
 
 export type CredentialMode = (typeof CredentialMode)[keyof typeof CredentialMode];
 
-/** Data channel: `"rtm"` | `"datastream"` */
-export const DataChannel: typeof StartAgentsRequestNS.Properties.Parameters.DataChannel =
-    StartAgentsRequestNS.Properties.Parameters.DataChannel;
-
 /** RTC transport audio scenario. Omit to use the server default. */
 export const AudioScenario = { Aiserver: "aiserver", Chorus: "chorus" } as const;
 

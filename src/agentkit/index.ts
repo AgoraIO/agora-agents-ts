@@ -58,7 +58,6 @@ export {
 export {
     AudioScenario,
     CredentialMode,
-    DataChannel,
     FillerWordsSelectionRule,
     Geofence,
     MllmTurnDetectionModeAgoraVad,
@@ -202,7 +201,6 @@ export type {
     MurfTtsParams,
     OpenAiTts,
     OpenAiTtsParams,
-    ParametersDataChannel,
     RimeTts,
     RimeTtsParams,
     RtzrAsr,
@@ -217,8 +215,6 @@ export type {
     SessionListResponse,
     // Session types
     SessionOptions,
-    SessionParams,
-    SessionParamsInput,
     SessionStatus,
     SessionSummary,
     SilenceAction,
@@ -228,7 +224,6 @@ export type {
     SmallestAiTts,
     SmallestAiTtsParams,
     SpatiusAvatarParams,
-    SpeakConfig,
     SpeakPriority,
     StartOfSpeechConfig,
     StartOfSpeechMode,

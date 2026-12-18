@@ -166,29 +166,11 @@ describe("Scenario 1 — BYOK pipeline properties shape", () => {
     });
 });
 
-describe("Session parameters defaults", () => {
-    test("toProperties omits the session audio scenario", () => {
-        const properties = new Agent({ client: TEST_AGENT_CLIENT })
-            .withStt(STUB_STT)
-            .withLlm(STUB_LLM)
-            .withTts(STUB_TTS)
-            .toProperties({ ...SESSION_OPTS });
-
-        expect(properties.parameters?.audio_scenario).toBeUndefined();
-    });
-
-    test("withParameters serializes speak.batch=false", () => {
-        const properties = new Agent({ client: TEST_AGENT_CLIENT })
-            .withStt(STUB_STT)
-            .withLlm(STUB_LLM)
-            .withTts(STUB_TTS)
-            .withParameters({ speak: { batch: false } })
-            .toProperties({ ...SESSION_OPTS });
-
-        expect(properties.parameters).toMatchObject({
-            speak: { batch: false },
-        });
-    });
+test("agent properties omit legacy session parameters", () => {
+    const agent = new Agent({ client: TEST_AGENT_CLIENT }).withStt(STUB_STT).withLlm(STUB_LLM).withTts(STUB_TTS);
+    expect(agent).not.toHaveProperty("withParameters");
+    expect(agent.config).not.toHaveProperty("parameters");
+    expect(agent.toProperties({ ...SESSION_OPTS })).not.toHaveProperty("parameters");
 });
 
 describe("New OpenAPI high-level adapters", () => {

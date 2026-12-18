@@ -44,7 +44,6 @@ const agent = new Agent({ client }).withGreeting('Hello! How can I help?').withI
 | `sal` | `SalConfig` | Selective Attention Locking configuration |
 | `avatar` | `AvatarConfig` | Avatar configuration (prefer `withAvatar()` for type safety) |
 | `advancedFeatures` | `AdvancedFeatures` | Enable MLLM mode, AI-VAD, etc. |
-| `parameters` | `SessionParamsInput` | Session parameters (data channel, etc.) |
 | `fillerWords` | `FillerWordsConfig` | Filler words while waiting for LLM |
 
 ## Builder methods
@@ -64,7 +63,6 @@ Each method returns a new `Agent` instance with the updated configuration. Vendo
 | `withSal` | `withSal(config: SalConfig): Agent<TTSSampleRate, TArea>` | Set SAL configuration |
 | `withAdvancedFeatures` | `withAdvancedFeatures(features: AdvancedFeatures): Agent<TTSSampleRate, TArea>` | Set advanced features |
 | `withTools` | `withTools(enabled?: boolean): Agent<TTSSampleRate, TArea>` | Enable or disable MCP tool invocation |
-| `withParameters` | `withParameters(parameters: SessionParamsInput): Agent<TTSSampleRate, TArea>` | Set session parameters, including `speak.batch` |
 | `withFillerWords` | `withFillerWords(fillerWords: FillerWordsConfig): Agent<TTSSampleRate, TArea>` | Set filler words configuration |
 
 ## Creating a session

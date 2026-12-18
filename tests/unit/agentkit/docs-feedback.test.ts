@@ -181,13 +181,6 @@ describe("Platform docs feedback", () => {
         await agent.createSession({ channel: "room", remoteUids: ["2"] }).start();
         expect(body(fetch, 2).transport.token).toBeUndefined();
     });
-    it("rejects the legacy audio scenario parameter before sending", () => {
-        const { client, fetch } = setup();
-        // @ts-expect-error JavaScript callers may still pass the old parameter.
-        const agent = new Agent({ client }).withParameters({ audio_scenario: "chorus" });
-        expect(() => agent.createSession({ channel: "room", remoteUids: ["2"] })).toThrow("parameters.audio_scenario");
-        expect(fetch).not.toHaveBeenCalled();
-    });
     it("defaults graceful stop only when configured on RTC sessions or calls", async () => {
         const { client, fetch } = setup(false, true);
         const saved = await SavedAgent.get(client, "saved");

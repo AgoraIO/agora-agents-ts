@@ -477,7 +477,7 @@ describe("v3 preview", () => {
         const agent = new Agent({
             client,
             pipelineId: "old",
-            parameters: { enable_metrics: true },
+            advancedFeatures: { enable_rtm: true },
         });
         expect(() => agent.save()).toThrow(UnsupportedFieldError);
         expect(fetch).not.toHaveBeenCalled();
@@ -485,7 +485,7 @@ describe("v3 preview", () => {
             agent.save();
         } catch (e) {
             expect((e as UnsupportedFieldError).fields).toEqual(
-                expect.arrayContaining(["pipelineId", "parameters.enable_metrics"]),
+                expect.arrayContaining(["pipelineId", "advancedFeatures"]),
             );
         }
     });
@@ -607,8 +607,8 @@ describe("v3 preview", () => {
         }
         expect(base.config.silence).toBeUndefined();
         expect(buildV3Agent(base.config, {}, "A").pipeline?.silence_config).toBeUndefined();
-        const parameters = { silence_config: { timeout_ms: 1234 } } as never;
-        expect(() => buildV3Agent({ client, parameters }, {}, "A")).toThrow(/parameters.silence_config/);
+        const legacy = { client, parameters: { silence_config: { timeout_ms: 1234 } } };
+        expect(() => buildV3Agent(legacy, {}, "A")).toThrow(/parameters/);
     });
     it("maps manual speech boundaries without RTM flags and keeps instructions on the agent", async () => {
         const { client, fetch } = setup([response(saved(), 201)]);

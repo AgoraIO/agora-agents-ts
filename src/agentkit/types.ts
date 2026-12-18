@@ -183,17 +183,6 @@ export type SalMode = StartAgentsRequest.Properties.Sal.SalMode;
 /** Advanced features configuration */
 export type AdvancedFeatures = StartAgentsRequest.Properties.AdvancedFeatures;
 
-/** Session parameters configuration */
-export type SessionParams = Omit<
-    StartAgentsRequest.Properties.Parameters,
-    "silence_config" | "audio_scenario" | "opt_out" | "farewell_config"
->;
-
-/** Speak request sentence-segmentation behavior. */
-export type SpeakConfig = StartAgentsRequest.Properties.Parameters.Speak;
-
-export type SessionParamsInput = SessionParams;
-
 /** Silence configuration */
 export interface SilenceConfig {
     timeoutMs: number;
@@ -203,9 +192,6 @@ export interface SilenceConfig {
 
 /** Silence action */
 export type SilenceAction = "speak" | "think";
-
-/** Agent data transmission channel (`"rtm"` | `"datastream"`) */
-export type ParametersDataChannel = StartAgentsRequest.Properties.Parameters.DataChannel;
 
 /** MLLM turn-detection configuration (`mllm.turn_detection`) */
 export type MllmTurnDetectionConfig = MllmTurnDetection;

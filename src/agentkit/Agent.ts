@@ -40,7 +40,6 @@ import type {
     MllmConfig,
     SalConfig,
     SessionOptions,
-    SessionParamsInput,
     SttConfig,
     TtsConfig,
     SilenceConfig,
@@ -152,8 +151,6 @@ export interface AgentOptions<TArea extends AgoraArea = AgoraArea> {
     avatar?: AvatarConfig;
     /** Advanced features */
     advancedFeatures?: AdvancedFeatures;
-    /** Session parameters */
-    parameters?: SessionParamsInput;
     /**
      * Greeting message.
      */
@@ -198,7 +195,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     private _sal?: SalConfig;
     private _avatar?: AvatarConfig;
     private _advancedFeatures?: AdvancedFeatures;
-    private _parameters?: SessionParamsInput;
     private _instructions?: string;
     private _messages?: AgentOptions["messages"];
     private _greeting?: string;
@@ -227,8 +223,10 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         if (options.advancedFeatures) {
             this._advancedFeatures = options.advancedFeatures;
         }
-        if (options.parameters) {
-            this._parameters = options.parameters;
+        if ("parameters" in options) {
+            throw new TypeError(
+                "Agent parameters were removed in v3. Pass session options to createSession() or call().",
+            );
         }
         if ("geofence" in options) {
             throw new TypeError("Pass geofence to createSession().");
@@ -448,17 +446,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Returns a new Agent with the specified session parameters.
-     *
-     * Configure graceful stop on the session.
-     */
-    withParameters(parameters: SessionParamsInput): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._parameters = parameters;
-        return newAgent;
-    }
-
-    /**
      * Returns a new Agent with the specified filler words configuration.
      *
      * Filler words are played while the agent waits for the LLM to respond.
@@ -554,13 +541,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Get the session parameters configuration.
-     */
-    get parameters(): SessionParamsInput | undefined {
-        return this._parameters;
-    }
-
-    /**
      * Get the filler words configuration.
      */
     get fillerWords(): FillerWordsConfig | undefined {
@@ -590,7 +570,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             sal: this._sal,
             avatar: this._avatar,
             advancedFeatures: this._advancedFeatures,
-            parameters: this._parameters,
             greeting: this._greeting,
             fillerWords: this._fillerWords,
             greetingOptions: this._greetingOptions,
@@ -746,14 +725,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             });
         }
 
-        // When RTM is enabled, data_channel must also be 'rtm' for the client
-        // to receive transcripts and state events. Default it automatically so
-        // callers only need to set advancedFeatures.enable_rtm: true.
-        let resolvedParameters = this._parameters;
-        if (this._advancedFeatures?.enable_rtm && !resolvedParameters?.data_channel) {
-            resolvedParameters = { ...resolvedParameters, data_channel: "rtm" as const };
-        }
-
         const base = {
             channel: opts.channel,
             token,
@@ -765,7 +736,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             sal: this._sal,
             avatar: this._avatar,
             advanced_features: this._advancedFeatures,
-            parameters: resolvedParameters,
         };
 
         if (isMllmMode) {
@@ -861,7 +831,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         newAgent._sal = this._sal;
         newAgent._avatar = this._avatar;
         newAgent._advancedFeatures = this._advancedFeatures;
-        newAgent._parameters = this._parameters;
         newAgent._instructions = this._instructions;
         newAgent._messages = this._messages;
         newAgent._greeting = this._greeting;

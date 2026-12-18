@@ -176,18 +176,18 @@ describe("engineering public contract", () => {
         await session.stop();
         expect(req(fetch, 2).init.body).toBeUndefined();
     });
-    it("rejects the legacy farewell config", () => {
+    it.each([
+        { opt_out: true },
+        { farewell_config: { graceful_enabled: true } },
+        { audio_scenario: "chorus" },
+        { speak: { batch: false } },
+        { data_channel: "rtm" },
+        { enable_metrics: true },
+        { enable_error_message: true },
+    ])("rejects legacy agent parameters %j before sending", (parameters) => {
         const { client, fetch } = setup();
-        // @ts-expect-error graceful stop belongs to the session
-        const config = new Agent({ client, parameters: { farewell_config: { graceful_enabled: true } } });
-        expect(() => config.createSession(opts)).toThrow("parameters.farewell_config");
-        expect(fetch).not.toHaveBeenCalled();
-    });
-    it("rejects legacy opt_out instead of silently retaining data", () => {
-        const { client, fetch } = setup();
-        // @ts-expect-error v2 opt_out is not a v3 agent parameter
-        const config = new Agent({ client, parameters: { opt_out: true } });
-        expect(() => config.createSession(opts)).toThrow("parameters.opt_out");
+        // @ts-expect-error AgentKit v3 no longer accepts agent-level parameters
+        expect(() => new Agent({ client, parameters })).toThrow("Agent parameters were removed");
         expect(fetch).not.toHaveBeenCalled();
     });
     it("does not replay a completed keyed session when start is called again", async () => {

@@ -357,7 +357,7 @@ export function buildV3Agent(
     const errors: string[] = [];
     for (const key of ["sal", "advancedFeatures", "pipelineId"] as const)
         if (config[key] !== undefined) errors.push(key);
-    if (config.parameters) leftovers(config.parameters, [], "parameters", errors);
+    if ("parameters" in config) errors.push("parameters");
     if (config.mllm !== undefined)
         throw new UnsupportedFieldError(["mllm (not available for saved or ephemeral preview sessions)"]);
     const pipeline: Map = { mode: "cascaded" };

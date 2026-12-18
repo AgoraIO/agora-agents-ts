@@ -44,7 +44,6 @@ new Agent<TTSSampleRate extends number = number, TArea extends AgoraArea = Agora
 | `sal` | `SalConfig` | `undefined` | Selective Attention Locking configuration |
 | `avatar` | `AvatarConfig` | `undefined` | Avatar configuration |
 | `advancedFeatures` | `AdvancedFeatures` | `undefined` | Enable MLLM mode, AI-VAD, etc. |
-| `parameters` | `SessionParamsInput` | `undefined` | Session parameters (data channel, etc.) |
 | `fillerWords` | `FillerWordsConfig` | `undefined` | Filler words while waiting for LLM |
 
 
@@ -113,15 +112,6 @@ Set advanced features (e.g. `enable_rtm`).
 
 Enable or disable MCP and inline REST tool invocation by setting `advanced_features.enable_tools`.
 
-### `withParameters(parameters: SessionParamsInput): Agent<TTSSampleRate, TArea>`
-
-Set session parameters (data channel, etc.). The generated `speak.batch` setting is configured directly here; pass `false` to skip sentence segmentation for speak requests.
-
-<!-- snippet: fragment -->
-```typescript
-agent.withParameters({ speak: { batch: false } })
-```
-
 ### `withFillerWords(fillerWords: FillerWordsConfig): Agent<TTSSampleRate, TArea>`
 
 Configure [filler words](../guides/agent-builder-features.md#filler-words) to play while waiting for the LLM. A supplied trigger defaults to `fixed_time`. Generated content uses the agent’s LLM and requires instructions.
@@ -141,7 +131,6 @@ Configure [filler words](../guides/agent-builder-features.md#filler-words) to pl
 | `greeting` | `string \| undefined` | Greeting message |
 | `sal` | `SalConfig \| undefined` | SAL configuration |
 | `advancedFeatures` | `AdvancedFeatures \| undefined` | Advanced features |
-| `parameters` | `SessionParamsInput \| undefined` | Session parameters |
 | `fillerWords` | `FillerWordsConfig \| undefined` | Filler words configuration |
 | `config` | `AgentOptions<TArea>` | Full read-only configuration snapshot |
 

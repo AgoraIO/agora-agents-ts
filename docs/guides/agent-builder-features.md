@@ -1,7 +1,7 @@
 ---
 sidebar_position: 5
 title: Agent Builder Features
-description: Configure SAL, advanced features, parameters, filler words, and more.
+description: Configure SAL, advanced features, filler words, and more.
 ---
 
 # Agent Builder Features
@@ -19,7 +19,6 @@ Every example assumes an `AgoraClient` is created first and passed to `new Agent
 | `tools` | `withTools(enabled)` | Enable MCP and inline REST tool invocation |
 | `llm.tools` | LLM vendor `tools` option | Define inline synchronous REST function-calling tools |
 | `pipeline.silence_config` | `withSilence` | Prompt the participant after silence |
-| `parameters` | `withParameters(params)` | Data channel |
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
 | `maxHistory` | LLM vendor option | Maximum recent messages in context, excluding agent instructions |
 | `fillerWords` | `withFillerWords(config)` | Filler words while waiting for LLM |
@@ -88,9 +87,9 @@ const toolsAgent = new Agent({ client })
   .withTools();
 ```
 
-## Session Parameters
+## Silence handling
 
-Configure silence handling and the data channel.
+Choose how long the agent waits before prompting the user.
 
 ```typescript
 import { AgoraClient, Area, Agent } from 'agora-agents';
@@ -109,9 +108,6 @@ const agent = new Agent({ client })
     timeoutMs: 10000,
     action: 'speak',
     content: 'I\'m still here. Take your time.',
-  })
-  .withParameters({
-    data_channel: 'rtm', // or 'datastream'
   });
 ```
 
@@ -170,7 +166,6 @@ const agent = new Agent({ client });
 
 agent.sal;            // SalConfig | undefined
 agent.advancedFeatures;
-agent.parameters;
 agent.fillerWords;
 agent.config;         // Full read-only snapshot
 ```
