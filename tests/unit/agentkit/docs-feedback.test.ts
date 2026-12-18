@@ -188,6 +188,33 @@ describe("Platform docs feedback", () => {
         expect(() => agent.createSession({ channel: "room", remoteUids: ["2"] })).toThrow("parameters.audio_scenario");
         expect(fetch).not.toHaveBeenCalled();
     });
+    it("defaults graceful stop only when configured on RTC sessions or calls", async () => {
+        const { client, fetch } = setup(false, true);
+        const saved = await SavedAgent.get(client, "saved");
+        const rtc = { channel: "room", remoteUids: ["2"] };
+        const phone = { from: "12345678-1234-1234-1234-123456789abc", to: "+12025550123" };
+        for (const owner of [saved, new Agent({ client })]) {
+            for (const gracefulStop of [
+                undefined,
+                {},
+                { timeout_ms: 0 },
+                { enabled: true },
+                { enabled: false, timeout_ms: 10000 },
+            ]) {
+                if (gracefulStop) Object.freeze(gracefulStop);
+                for (const session of [
+                    owner.createSession({ ...rtc, gracefulStop }),
+                    owner.call({ ...phone, gracefulStop }),
+                ]) {
+                    await session.start();
+                    const request = body(fetch, fetch.mock.calls.length - 1);
+                    if (gracefulStop)
+                        expect(request.lifecycle.graceful_stop).toEqual({ enabled: true, ...gracefulStop });
+                    else expect(request.lifecycle?.graceful_stop).toBeUndefined();
+                }
+            }
+        }
+    });
     it("keeps retention local to each saved or ephemeral session", async () => {
         const { client, fetch } = setup(false, true);
         const saved = await SavedAgent.get(client, "saved");

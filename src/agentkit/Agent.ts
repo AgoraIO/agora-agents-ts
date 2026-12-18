@@ -450,7 +450,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     /**
      * Returns a new Agent with the specified session parameters.
      *
-     * Use this to configure graceful hang-up, data channel, and more.
+     * Configure graceful stop on the session.
      */
     withParameters(parameters: SessionParamsInput): Agent<TTSSampleRate, TArea> {
         const newAgent = this._clone();
@@ -669,20 +669,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         transport?: import("../v3/types.js").TelephonyTransport,
     ): AgentSession {
         const normalized = this.config;
-        const sessionOptions = { ...options };
-        const params = { ...normalized.parameters };
-        if (params.farewell_config !== undefined) {
-            const farewell = params.farewell_config;
-            sessionOptions.gracefulStop ??= {
-                enabled: farewell.graceful_enabled,
-                timeout_ms:
-                    farewell.graceful_timeout_seconds === undefined
-                        ? undefined
-                        : farewell.graceful_timeout_seconds * 1000,
-            };
-            delete params.farewell_config;
-        }
-        normalized.parameters = Object.keys(params).length ? params : undefined;
         if (
             normalized.mllm === undefined &&
             (normalized.stt !== undefined || normalized.turnDetection?.language !== undefined)
@@ -690,7 +676,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             normalized.stt = this._resolvePlatformAsrConfig();
         }
         const { agent_name: _name, ...agent } = buildV3Agent(normalized, this._variables, options.name ?? "ephemeral");
-        return createStoredSession(this._client, sessionOptions, { agent }, this, transport);
+        return createStoredSession(this._client, options, { agent }, this, transport);
     }
 
     /**

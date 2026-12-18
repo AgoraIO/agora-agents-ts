@@ -186,7 +186,7 @@ export type AdvancedFeatures = StartAgentsRequest.Properties.AdvancedFeatures;
 /** Session parameters configuration */
 export type SessionParams = Omit<
     StartAgentsRequest.Properties.Parameters,
-    "silence_config" | "audio_scenario" | "opt_out"
+    "silence_config" | "audio_scenario" | "opt_out" | "farewell_config"
 >;
 
 /** Speak request sentence-segmentation behavior. */
@@ -203,9 +203,6 @@ export interface SilenceConfig {
 
 /** Silence action */
 export type SilenceAction = "speak" | "think";
-
-/** Farewell configuration */
-export type FarewellConfig = StartAgentsRequest.Properties.Parameters.FarewellConfig;
 
 /** Agent data transmission channel (`"rtm"` | `"datastream"`) */
 export type ParametersDataChannel = StartAgentsRequest.Properties.Parameters.DataChannel;
@@ -313,6 +310,7 @@ export interface SessionOptions {
     encryption?: import("../v3/session-schema.js").RtcEncryption;
     audioScenario?: import("../v3/types.js").RtcTransport["audio_scenario"];
     geofence?: import("../v3/session-lifecycle.js").SessionGeofence;
+    /** Omit to disable. Providing an object enables graceful stop unless enabled is false. */
     gracefulStop?: import("../v3/session-schema.js").GracefulStop;
     /** Omit for 30-day retention. Setting retention to "none" also disables extraction. */
     dataPolicy?: import("../v3/session-schema.js").DataPolicy;

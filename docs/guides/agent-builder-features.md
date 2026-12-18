@@ -19,7 +19,7 @@ Every example assumes an `AgoraClient` is created first and passed to `new Agent
 | `tools` | `withTools(enabled)` | Enable MCP and inline REST tool invocation |
 | `llm.tools` | LLM vendor `tools` option | Define inline synchronous REST function-calling tools |
 | `pipeline.silence_config` | `withSilence` | Prompt the participant after silence |
-| `parameters` | `withParameters(params)` | Farewell config, data channel |
+| `parameters` | `withParameters(params)` | Data channel |
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
 | `maxHistory` | LLM vendor option | Maximum recent messages in context, excluding agent instructions |
 | `fillerWords` | `withFillerWords(config)` | Filler words while waiting for LLM |
@@ -90,7 +90,7 @@ const toolsAgent = new Agent({ client })
 
 ## Session Parameters
 
-Configure silence handling, farewell behavior, and data channel:
+Configure silence handling and the data channel.
 
 ```typescript
 import { AgoraClient, Area, Agent } from 'agora-agents';
@@ -111,10 +111,6 @@ const agent = new Agent({ client })
     content: 'I\'m still here. Take your time.',
   })
   .withParameters({
-    farewell_config: {
-      graceful_enabled: true,
-      graceful_timeout_seconds: 10,
-    },
     data_channel: 'rtm', // or 'datastream'
   });
 ```
@@ -209,9 +205,6 @@ const agent = new Agent({ client })
   .withStt(new DeepgramSTT({ apiKey: 'your-key', model: 'nova-2', language: 'en-US' }))
   .withAdvancedFeatures({ enable_rtm: true })
   .withSilence({ timeoutMs: 8000, action: 'speak', content: 'I\'m listening.' })
-  .withParameters({
-    farewell_config: { graceful_enabled: true, graceful_timeout_seconds: 5 },
-  })
   .withFillerWords({
     trigger: { responseWaitMs: 1500 },
     content: { mode: 'static', phrases: ['Let me check.', 'One moment.'] },

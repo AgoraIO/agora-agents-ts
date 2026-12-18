@@ -158,7 +158,6 @@ export type {
     ElevenLabsTtsParams,
     EndOfSpeechConfig,
     EndOfSpeechMode,
-    FarewellConfig,
     FillerWordsConfig,
     FillerWordsContent,
     FillerWordsContentGeneratedConfig,

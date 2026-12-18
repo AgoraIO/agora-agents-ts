@@ -67,7 +67,7 @@ const fromSaved = saved.createSession({
   channel: 'saved-room', agentUid: '1002', remoteUids: ['1001'],
   token: process.env.AGORA_RTC_TOKEN,
   idleTimeout: 60, maxDuration: 120,
-  gracefulStop: { enabled: true, timeout_ms: 10000 },
+  gracefulStop: { timeout_ms: 10000 },
   dataPolicy: { retention: 'none' },
   audioScenario: 'aiserver', labels: { team: 'support' },
 });
@@ -83,7 +83,7 @@ Start returns the actual session ID and reports `starting` or `running` locally.
 
 Session-start idempotency keys last 24 hours. Reusing a key/body replays the original response; a changed body or in-progress request returns `409 IdempotencyKeyConflict`. Keep the same key if the outcome is uncertain. The SDK does not automatically retry writes. Secret/number creation does not accept idempotency keys.
 
-Retention `none` disables stored recordings/transcripts/turns and extraction; it does not delete saved agents, secrets, or numbers. Omit `dataPolicy` for the 30-day default. Existing farewell settings map to graceful stop during ephemeral startup. Unsupported settings fail before a request. Say, think, interrupt, history/turn controls, and legacy raw-client access remain unsupported for these sessions; no old/new ID substitution is performed.
+Retention `none` disables stored recordings/transcripts/turns and extraction; it does not delete saved agents, secrets, or numbers. Omit `dataPolicy` for the 30-day default. Passing `gracefulStop` enables it unless you set `enabled` to `false`. Unsupported settings fail before a request. Say, think, interrupt, history/turn controls, and legacy raw-client access remain unsupported for these sessions; no old/new ID substitution is performed.
 
 ## Update a running session
 

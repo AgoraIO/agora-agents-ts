@@ -66,7 +66,6 @@ export type {
     ElevenLabsTtsParams,
     EndOfSpeechConfig,
     EndOfSpeechMode,
-    FarewellConfig,
     FengmingSTTOptions,
     FillerWordsConfig,
     FillerWordsContent,

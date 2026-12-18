@@ -59,7 +59,14 @@ export function createStoredSession(
     ] as const) {
         if (options[key] !== undefined) lifecycle[wire] = options[key]! * 1000;
     }
-    if (options.gracefulStop !== undefined) lifecycle.graceful_stop = options.gracefulStop;
+    const { gracefulStop } = options;
+    if (gracefulStop !== undefined) {
+        if (!gracefulStop || typeof gracefulStop !== "object" || Array.isArray(gracefulStop))
+            throw new V3ValidationError("gracefulStop must be an object");
+        const { enabled = true } = gracefulStop;
+        if (typeof enabled !== "boolean") throw new V3ValidationError("gracefulStop.enabled must be a boolean");
+        lifecycle.graceful_stop = { ...gracefulStop, enabled };
+    }
     const payload = JSON.parse(
         JSON.stringify({
             ...source,

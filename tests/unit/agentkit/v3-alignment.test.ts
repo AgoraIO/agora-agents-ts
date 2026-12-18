@@ -176,16 +176,12 @@ describe("engineering public contract", () => {
         await session.stop();
         expect(req(fetch, 2).init.body).toBeUndefined();
     });
-    it("maps farewell settings without overriding default retention", async () => {
-        const { client, fetch } = setup([reply({ ...start, status: "RUNNING" })]);
-        const config = new Agent({
-            client,
-            parameters: { farewell_config: { graceful_enabled: true, graceful_timeout_seconds: 2 } },
-        }).withVariable("x", { type: "str" });
-        await config.createSession(opts).start();
-        expect(body(fetch)).not.toHaveProperty("data_policy");
-        expect(body(fetch).lifecycle.graceful_stop).toEqual({ enabled: true, timeout_ms: 2000 });
-        expect(body(fetch).agent).not.toHaveProperty("parameters");
+    it("rejects the legacy farewell config", () => {
+        const { client, fetch } = setup();
+        // @ts-expect-error graceful stop belongs to the session
+        const config = new Agent({ client, parameters: { farewell_config: { graceful_enabled: true } } });
+        expect(() => config.createSession(opts)).toThrow("parameters.farewell_config");
+        expect(fetch).not.toHaveBeenCalled();
     });
     it("rejects legacy opt_out instead of silently retaining data", () => {
         const { client, fetch } = setup();

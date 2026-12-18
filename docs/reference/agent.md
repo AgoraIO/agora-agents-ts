@@ -44,7 +44,7 @@ new Agent<TTSSampleRate extends number = number, TArea extends AgoraArea = Agora
 | `sal` | `SalConfig` | `undefined` | Selective Attention Locking configuration |
 | `avatar` | `AvatarConfig` | `undefined` | Avatar configuration |
 | `advancedFeatures` | `AdvancedFeatures` | `undefined` | Enable MLLM mode, AI-VAD, etc. |
-| `parameters` | `SessionParamsInput` | `undefined` | Session parameters (farewell config, data channel, etc.) |
+| `parameters` | `SessionParamsInput` | `undefined` | Session parameters (data channel, etc.) |
 | `fillerWords` | `FillerWordsConfig` | `undefined` | Filler words while waiting for LLM |
 
 
@@ -115,7 +115,7 @@ Enable or disable MCP and inline REST tool invocation by setting `advanced_featu
 
 ### `withParameters(parameters: SessionParamsInput): Agent<TTSSampleRate, TArea>`
 
-Set session parameters (farewell config, data channel, etc.). The generated `speak.batch` setting is configured directly here; pass `false` to skip sentence segmentation for speak requests.
+Set session parameters (data channel, etc.). The generated `speak.batch` setting is configured directly here; pass `false` to skip sentence segmentation for speak requests.
 
 <!-- snippet: fragment -->
 ```typescript
