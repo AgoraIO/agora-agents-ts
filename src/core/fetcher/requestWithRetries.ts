@@ -44,9 +44,37 @@ function getRetryDelayFromHeaders(response: Response, retryAttempt: number): num
     return addSymmetricJitter(Math.min(INITIAL_RETRY_DELAY * 2 ** retryAttempt, MAX_RETRY_DELAY));
 }
 
+function abortReason(abortSignal: AbortSignal): unknown {
+    if (abortSignal.reason !== undefined) return abortSignal.reason;
+    const error = new Error("The user aborted a request");
+    error.name = "AbortError";
+    return error;
+}
+
+/**
+ * Waits `delay` ms, rejecting as soon as `abortSignal` aborts. The timer and
+ * the abort listener are always released, so an abort leaks neither.
+ */
+function sleep(delay: number, abortSignal?: AbortSignal): Promise<void> {
+    if (abortSignal == null) return new Promise((resolve) => setTimeout(resolve, delay));
+    if (abortSignal.aborted) return Promise.reject(abortReason(abortSignal));
+    return new Promise((resolve, reject) => {
+        const onAbort = () => {
+            clearTimeout(timer);
+            reject(abortReason(abortSignal));
+        };
+        const timer = setTimeout(() => {
+            abortSignal.removeEventListener("abort", onAbort);
+            resolve();
+        }, delay);
+        abortSignal.addEventListener("abort", onAbort, { once: true });
+    });
+}
+
 export async function requestWithRetries(
     requestFn: () => Promise<Response>,
     maxRetries: number = DEFAULT_MAX_RETRIES,
+    abortSignal?: AbortSignal,
 ): Promise<Response> {
     let response: Response = await requestFn();
 
@@ -54,7 +82,8 @@ export async function requestWithRetries(
         if ([408, 429].includes(response.status) || response.status >= 500) {
             const delay = getRetryDelayFromHeaders(response, i);
 
-            await new Promise((resolve) => setTimeout(resolve, delay));
+            // An abort during the back-off rejects at once and sends no further attempt.
+            await sleep(delay, abortSignal);
             response = await requestFn();
         } else {
             break;

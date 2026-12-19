@@ -556,22 +556,25 @@ export function savePatch(previous: V3.AgentResponse, desired: V3.AgentCreateReq
             else if (object(value) && object(next[key]))
                 result[key] = merge(value, next[key], path ? `${path}.${key}` : key);
         }
-        if (module && object(next.credential))
-            result.credential = {
-                ...next.credential,
-                ...(next.credential.mode === "managed"
-                    ? { fields: null }
-                    : {
-                          fields: {
-                              ...Object.fromEntries(
-                                  credentialFieldNames(path.split(".")[1]!, old.vendor)
-                                      .filter((key) => !(key in next.credential.fields))
-                                      .map((key) => [key, null]),
-                              ),
-                              ...next.credential.fields,
-                          },
-                      }),
-            };
+        if (module && object(next.credential)) {
+            if (next.credential.mode === "managed") {
+                // Managed credentials have no fields. Clause GA rejects "fields": null on
+                // PATCH /agents/{id}; {"mode":"managed"} replaces a previous BYOK credential whole.
+                const { fields: _fields, ...managed } = next.credential;
+                result.credential = managed;
+            } else
+                result.credential = {
+                    ...next.credential,
+                    fields: {
+                        ...Object.fromEntries(
+                            credentialFieldNames(path.split(".")[1]!, old.vendor)
+                                .filter((key) => !(key in next.credential.fields))
+                                .map((key) => [key, null]),
+                        ),
+                        ...next.credential.fields,
+                    },
+                };
+        }
         return result;
     };
     return merge(Object.fromEntries(Object.entries(previous).filter(([key]) => mutable.includes(key))), desired);

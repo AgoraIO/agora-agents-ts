@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - Fix AgentKit turn-detection mapping rejecting `end_of_speech.max_wait_ms: -1` (wait with no timeout), which the API accepts.
 - Fix v3 request timeouts on Node 22 throwing `V3ConnectionError` instead of `V3TimeoutError`. The request timer now aborts with a `TimeoutError` `DOMException`, because Node's fetch rejects with the abort reason itself, and the timer is cleared when a request fails or is aborted as well as when it succeeds.
+- Fix `SavedAgent.update` and `save({ agentId })` sending managed credentials as `{"mode":"managed","fields":null}`, which `PATCH /agents/{id}` rejects with `400 InvalidFieldValue`. Managed credentials are now sent as `{"mode":"managed"}`, matching Go and Python. Switching to BYOK still clears the previous vendor's write-only keys.
+- Fix retries ignoring `abortSignal` during the back-off delay. Aborting while the SDK waits to retry (up to 60 seconds with `Retry-After`) now ends the request at once and sends no further attempt. Before, the SDK waited out the delay and sent another request.
 - Fix `save({ agentId })` without `name` renaming the stored agent to a generated `agent-<timestamp>` name. Redeploying without a name now keeps the stored name; pass `name` to rename.
 
 ## [v3.0.0-alpha.4] — 2026-11-06

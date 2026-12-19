@@ -528,7 +528,7 @@ describe("v3 preview", () => {
                 mode: "cascaded",
                 llm: {
                     vendor: "openai",
-                    credential: { mode: "managed", fields: null },
+                    credential: { mode: "managed" },
                     params: { bar: 2, foo: null },
                 },
             },

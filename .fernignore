@@ -43,6 +43,11 @@ src/core/fetcher/makeRequest.ts
 src/core/fetcher/Fetcher.ts
 tests/unit/fetcher/timeout.test.ts
 
+# Abort-aware retry back-off: aborting the request signal during the retry
+# delay rejects at once and clears the timer. Upstream to Fern.
+src/core/fetcher/requestWithRetries.ts
+tests/unit/fetcher/requestWithRetriesAbort.test.ts
+
 # Shared public gateway-header policy is handwritten.
 src/core/publicHeaders.ts
 

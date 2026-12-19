@@ -123,10 +123,7 @@ describe("latest public contract", () => {
             key: "$secrets.voice.key",
         });
         desired.pipeline = { mode: "cascaded", tts: { vendor: "elevenlabs", credential: { mode: "managed" } } };
-        expect((savePatch(previous, desired).pipeline as any).tts.credential).toEqual({
-            mode: "managed",
-            fields: null,
-        });
+        expect((savePatch(previous, desired).pipeline as any).tts.credential).toEqual({ mode: "managed" });
     });
     it("clears hidden credentials when the same provider changes authentication form", () => {
         const previous = {
