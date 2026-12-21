@@ -529,6 +529,7 @@ describe("v3 preview", () => {
                 llm: {
                     vendor: "openai",
                     credential: { mode: "managed" },
+                    headers: null,
                     params: { bar: 2, foo: null },
                 },
             },

@@ -188,6 +188,39 @@ describe("session actions", () => {
     });
 });
 
+describe("write-only provider headers on update", () => {
+    const stage = (vendor: string, extra = {}) => ({ vendor, credential: { mode: "managed" }, ...extra });
+    const patch = (previous: object, desired: object) =>
+        savePatch({ pipeline: previous } as never, { agent_name: "A", pipeline: desired } as never).pipeline as Record<
+            string,
+            any
+        >;
+
+    it("clears headers the new configuration does not set, only where the API has them", () => {
+        const stages = { asr: stage("ares"), llm: stage("openai"), tts: stage("rime"), avatar: stage("akool") };
+        const result = patch({ mode: "cascaded", ...stages }, { mode: "cascaded", ...stages });
+        expect(result.llm.headers).toBeNull();
+        expect(result.tts.headers).toBeNull();
+        expect(result.asr).not.toHaveProperty("headers");
+        expect(result.avatar).not.toHaveProperty("headers");
+        const realtime = { mode: "realtime", mllm: stage("openai") };
+        expect(patch(realtime, realtime).mllm.headers).toBeNull();
+    });
+
+    it("keeps headers that are set", () => {
+        const next = { mode: "cascaded", llm: stage("custom", { headers: { "X-Team": "a" } }) };
+        expect(patch({ mode: "cascaded", llm: stage("openai") }, next).llm.headers).toEqual({ "X-Team": "a" });
+    });
+
+    it("sends nothing for the stage left behind by a mode switch", () => {
+        const result = patch(
+            { mode: "cascaded", llm: stage("openai"), tts: stage("rime") },
+            { mode: "realtime", mllm: stage("openai") },
+        );
+        expect(result).toEqual({ mode: "realtime", mllm: stage("openai") });
+    });
+});
+
 describe("provider credentials", () => {
     it.each([
         [

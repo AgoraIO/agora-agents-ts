@@ -562,6 +562,9 @@ export function savePatch(previous: V3.AgentResponse, desired: V3.AgentCreateReq
             else if (object(value) && object(next[key]))
                 result[key] = merge(value, next[key], path ? `${path}.${key}` : key);
         }
+        // Provider headers are write-only, so the saved agent never shows them. Clear any that the new
+        // configuration doesn't set, so they can't reach a different provider.
+        if (/^pipeline\.(llm|tts|mllm)$/.test(path) && !("headers" in next)) result.headers = null;
         if (module && object(next.credential)) {
             if (next.credential.mode === "managed") {
                 // Managed credentials have no fields. The v3 API rejects "fields": null on
