@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildV3Agent, savePatch } from "../../../src/agentkit/v3.js";
+import { buildV3Agent, savePatch, toV3Module } from "../../../src/agentkit/v3.js";
 import {
     Agent,
     AgentSession,
@@ -11,6 +11,7 @@ import {
     GeminiLive,
     GenericTTS,
     IdempotencyKeyConflictError,
+    MiniMaxDuplexTTS,
     MiniMaxTTS,
     OpenAIGPTLive,
     OpenAIRealtime,
@@ -18,6 +19,7 @@ import {
     SarvamTTS,
     SavedAgent,
     secretRef,
+    TencentTTS,
     UnsupportedFieldError,
     V3Error,
     V3ValidationError,
@@ -183,6 +185,27 @@ describe("session actions", () => {
         expect(handle.status).toBe("stopping");
         await handle.getInfo();
         expect(handle.status).toBe("stopped");
+    });
+});
+
+describe("provider credentials", () => {
+    it.each([
+        [
+            new TencentTTS({ appId: "app", secretId: "id", secretKey: "secret", voiceType: 1 }),
+            { secret_id: "id", secret_key: "secret" },
+            { app_id: "app", voice_type: 1 },
+        ],
+        [
+            new MiniMaxDuplexTTS({ key: "secret", model: "m", voiceSetting: { voice_id: "v" } }),
+            { key: "secret" },
+            { model: "m", voice_setting: { voice_id: "v" } },
+        ],
+    ])("keeps mainland China TTS credentials out of params", (tts, fields, params) => {
+        const errors: string[] = [];
+        const module = toV3Module(tts.toConfig(), "tts", errors);
+        expect(errors).toEqual([]);
+        expect(module.credential).toEqual({ mode: "byok", fields });
+        expect(module.params).toEqual(params);
     });
 });
 

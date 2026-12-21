@@ -169,17 +169,19 @@ export function toV3Module(
                     ? { adc_credentials_string: ["adc_credentials_string", "api_key"] }
                     : c.vendor === "google" && kind === "tts"
                       ? { credentials: ["credentials", "adc_credentials_string", "api_key"] }
-                      : c.vendor === "sarvam" && kind === "tts"
-                        ? { api_subscription_key: ["api_subscription_key", "api_key"] }
-                        : (kind === "asr" && ["microsoft", "speechmatics"].includes(c.vendor)) ||
-                            (kind === "tts" &&
-                                ["elevenlabs", "microsoft", "minimax", "minimax_duplex"].includes(c.vendor))
-                          ? { key: ["key", "api_key"] }
-                          : kind === "avatar" && c.vendor === "sensetime"
-                            ? { app_key: ["app_key", "api_key"] }
-                            : kind === "avatar" && c.vendor === "spatius"
-                              ? { spatius_api_key: ["spatius_api_key", "api_key"] }
-                              : { api_key: ["api_key", "key"] };
+                      : c.vendor === "tencent" && kind === "tts"
+                        ? { secret_id: ["secret_id"], secret_key: ["secret_key"] }
+                        : c.vendor === "sarvam" && kind === "tts"
+                          ? { api_subscription_key: ["api_subscription_key", "api_key"] }
+                          : (kind === "asr" && ["microsoft", "speechmatics"].includes(c.vendor)) ||
+                              (kind === "tts" &&
+                                  ["elevenlabs", "microsoft", "minimax", "minimax_duplex"].includes(c.vendor))
+                            ? { key: ["key", "api_key"] }
+                            : kind === "avatar" && c.vendor === "sensetime"
+                              ? { app_key: ["app_key", "api_key"] }
+                              : kind === "avatar" && c.vendor === "spatius"
+                                ? { spatius_api_key: ["spatius_api_key", "api_key"] }
+                                : { api_key: ["api_key", "key"] };
     if (kind === "mllm" && c.vendor === "vertexai" && params.adc_credentials_string !== undefined) {
         fields.adc_credentials_string = params.adc_credentials_string;
         delete params.adc_credentials_string;
@@ -199,6 +201,7 @@ export function toV3Module(
         "aws_access_key_id",
         "aws_secret_access_key",
         "access_key",
+        "secret_id",
         "secret_key",
         "access_key_id",
         "secret_access_key",
@@ -519,6 +522,7 @@ function credentialFieldNames(kind: string, vendor?: string): string[] {
     if (kind === "mllm" && vendor === "vertexai") return ["api_key", "adc_credentials_string"];
     if (kind === "asr" && vendor === "google") return ["adc_credentials_string"];
     if (kind === "tts" && vendor === "google") return ["credentials"];
+    if (kind === "tts" && vendor === "tencent") return ["secret_id", "secret_key"];
     if (kind === "tts" && vendor === "sarvam") return ["api_subscription_key"];
     if (
         (kind === "asr" && ["microsoft", "speechmatics"].includes(vendor ?? "")) ||
