@@ -8,7 +8,7 @@ description: Build and run your first Agora Conversational AI agent in TypeScrip
 
 This guide starts with the standard AgentKit path:
 
-- `appId`, `appCertificate`, and `area` on `AgoraClient`
+- `appId` and `appCertificate` on `AgoraClient` (`area` is optional and defaults to `Area.US`)
 - the `Agent` builder with `.withStt()`, `.withLlm()`, and `.withTts()`
 - automatic ConvoAI REST auth and RTC join token generation
 - no vendor API keys when using supported Agora-managed global models

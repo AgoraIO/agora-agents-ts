@@ -17,7 +17,7 @@ The `agora-agents` package lets you build real-time voice AI agents on the [Agor
 ## Start here
 
 - Start with [Quick Start](./getting-started/quick-start.md). It shows the baseline app-credentials setup and starts a cascading ASR -> LLM -> TTS agent.
-- Use [MLLM Flow Guide](./guides/mllm-flow.md) when your agent uses one realtime multimodal model, including global providers and Chinese mainland Qwen Omni.
+- Use [MLLM Flow Guide](./guides/mllm-flow.md) when your agent uses one realtime multimodal model, from any global provider.
 - Use [Cascading Flow Guide](./guides/cascading-flow.md) for more examples of the default ASR -> LLM -> TTS flow, including provider-specific configuration.
 
 ## How the SDK is organized
@@ -47,7 +47,7 @@ npm install agora-agents
 | [AgentSession](./concepts/session.md) | State machine, lifecycle methods, events |
 | [Vendors](./concepts/vendors.md) | LLM, TTS, STT, MLLM, and Avatar provider catalog |
 | [Cascading Flow Guide](./guides/cascading-flow.md) | Step-by-step ASR -> LLM -> TTS |
-| [MLLM Flow Guide](./guides/mllm-flow.md) | Global MLLM providers and Chinese mainland Qwen Omni |
+| [MLLM Flow Guide](./guides/mllm-flow.md) | Global MLLM providers and Qwen Omni |
 | [Saving agents](./guides/saved-agents.md) | Configure once, then create a session or save an agent |
 | [v3 Guide](./guides/v3-preview.md) | Upgrade from v2, client setup, and how settings map to the API |
 | [v3 API Reference](./reference/v3.md) | 36 operations, pagination, ETags, errors, and AgentKit helpers |

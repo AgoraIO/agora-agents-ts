@@ -246,7 +246,7 @@ describe("latest public contract", () => {
         });
         expect(body(fetch, 1).sip_trunk.allowed_ips).toEqual(["203.0.113.1"]);
     });
-    it("does not turn release region availability into a preview SDK gate", async () => {
+    it("saves and starts in the CN region with an explicit base URL", async () => {
         const fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
             response(init?.method === "POST" && String(_input).endsWith("/sessions") ? started : saved),
         );
@@ -256,11 +256,12 @@ describe("latest public contract", () => {
             appCertificate: "cert",
             authToken: "token",
             fetch,
+            v3: { baseUrl: "https://cn.example" },
         });
         const handle = await new Agent({ client }).save({ name: "Support" });
         await handle.createSession({ channel: "room", remoteUids: ["2"] }).start();
         expect(fetch).toHaveBeenCalledTimes(2);
-        expect(String(fetch.mock.calls[1][0])).toContain("agents.api.agora.io/v1/projects/app/sessions");
+        expect(String(fetch.mock.calls[1][0])).toBe("https://cn.example/conversational-ai/v1/projects/app/sessions");
     });
     it("returns the current typed PATCH response", async () => {
         const { client } = setup([response(started)]);

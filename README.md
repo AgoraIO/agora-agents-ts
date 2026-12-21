@@ -102,7 +102,7 @@ export async function startConversation(): Promise<string> {
 
 ### Regional agent builders
 
-`client.area` selects the default ASR vendor. It does not change the API endpoint. You may combine any supported vendor class with any area. See [`docs/guides/regional-routing.md`](./docs/guides/regional-routing.md) for examples.
+`area` is optional and defaults to `Area.US`. It selects the API region and the default ASR vendor. The v3 API isn't available in mainland China yet, so use SDK v2.21 for `Area.CN`. You may combine any supported vendor class with any area. See [`docs/guides/regional-routing.md`](./docs/guides/regional-routing.md) for examples.
 
 ### BYOK version
 

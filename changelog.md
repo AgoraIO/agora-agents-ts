@@ -12,7 +12,8 @@ Version 3 moves the SDK to the v3 Conversational AI API, with agents that you ca
 
 **Client and API**
 
-- Requests go to `https://agents.api.agora.io` in every area. `area` now selects only the default ASR vendor. The domain pool methods, such as `nextRegion()`, no longer affect requests.
+- `Area.US`, `Area.EU` and `Area.AP` all use `https://agents.api.agora.io`. The domain pool methods, such as `nextRegion()`, no longer affect requests.
+- `Area.CN` requests throw `V3ConfigurationError`, because the v3 API isn't available in mainland China yet. Use v2.21 for the CN region, or set a v3 base URL.
 - `AGORA_AGENTS_API_BASE_URL` → `AGORA_AGENTS_V3_BASE_URL` or the `v3.baseUrl` option.
 - `client.agents` now manages saved agents. Use `client.sessions` to start, list, read and stop running agents.
 - `client.telephony` → `agent.call()`, `saved.call()` and `client.sessions`.
@@ -67,6 +68,7 @@ Version 3 moves the SDK to the v3 Conversational AI API, with agents that you ca
 ### Added
 
 - Save an agent with `agent.save()`, load it with `SavedAgent.get()`, and run it with `saved.createSession()`. `saved.update()` clears the optional settings you removed, including provider `headers`. It keeps the saved LLM or TTS if you leave it out. `agent.createSession()` still runs a configuration without saving it.
+- `area` is optional on `AgoraClient` and defaults to `Area.US`.
 - Make outbound calls with `agent.call()` and `saved.call()`. Assign phone numbers with `saved.assignNumber()`.
 - Store provider keys with `client.secrets` and use them through `secretRef()`. Saved agents require secret references.
 - Run outbound call campaigns with `client.campaigns`.

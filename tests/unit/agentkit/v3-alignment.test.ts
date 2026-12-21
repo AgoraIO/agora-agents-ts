@@ -317,7 +317,7 @@ describe("engineering public contract", () => {
         await client.agents.get({ id: "a" });
         expect(req(fetch).url).toBe(expected);
     });
-    it.each([Area.US, Area.EU, Area.AP, Area.CN])("uses the production endpoint for area %s", async (area) => {
+    it.each([undefined, Area.US, Area.EU, Area.AP])("uses the production endpoint for area %s", async (area) => {
         const fetch = vi.fn(async () => reply({}));
         const client = new AgoraClient({ area, appId: "app", authToken: "token", fetch });
         await client.agents.get({ id: "a" });

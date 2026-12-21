@@ -12,7 +12,21 @@ import { isInternalHeader } from "./core/publicHeaders.js";
 import { isSessionEnded, isSessionStopping } from "./v3/session-lifecycle.js";
 
 const API_BASE_URL_ENV = "AGORA_AGENTS_API_BASE_URL";
-const DEFAULT_PLATFORM_ORIGIN = "https://agents.api.agora.io";
+
+/** The v3 API host for each region. A region without a host needs an explicit base URL. */
+const PLATFORM_ORIGINS: Record<"global" | "cn", string | undefined> = {
+    global: "https://agents.api.agora.io",
+    cn: undefined,
+};
+
+function platformOrigin(area: AgoraArea): string {
+    const origin = PLATFORM_ORIGINS[area === Area.CN ? "cn" : "global"];
+    if (origin === undefined)
+        throw new V3ConfigurationError(
+            "The v3 API isn't available in mainland China yet. Use SDK v2.21 for the CN region, or set a v3 base URL.",
+        );
+    return origin;
+}
 
 function getConfiguredApiBaseUrl(): string | undefined {
     const baseUrl = process.env[API_BASE_URL_ENV]?.trim();
@@ -73,8 +87,11 @@ export declare namespace AgoraClient {
 
     interface BaseOptions<TArea extends AgoraArea = AgoraArea>
         extends Omit<BaseClientOptions, "baseUrl" | "environment" | "username" | "password" | "authorization"> {
-        /** Selects the default ASR vendor. Platform requests use one endpoint, whatever the area. */
-        area: TArea;
+        /**
+         * Selects the API region and the default ASR vendor. Defaults to `Area.US`. `US`, `EU` and `AP` use
+         * the global API. The v3 API isn't available in `CN` yet, so requests fail unless you set `v3.baseUrl`.
+         */
+        area?: TArea;
         /** Optional public origin override; baseUrl is a host, without the API prefix. */
         v3?: V3Options;
         /** Agora App ID — used as the `appid` path parameter and for RTC token generation */
@@ -153,7 +170,8 @@ export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends V3Client {
     public readonly area: TArea;
 
     constructor(options: AgoraClient.Options<TArea>) {
-        const pool = createClientPool(options.area);
+        const area: AgoraArea = options.area ?? Area.US;
+        const pool = createClientPool(area);
 
         for (const key of Object.keys(options)) {
             if (key === "customerId" || key === "customerSecret") continue;
@@ -234,7 +252,7 @@ export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends V3Client {
             new V3Transport(
                 transportOptions,
                 appId,
-                () => v3Base ?? DEFAULT_PLATFORM_ORIGIN,
+                () => v3Base ?? platformOrigin(area),
                 () => authorization().replace(/^agora token=(.+)$/, 'agora token="$1"'),
                 options.v3?.headers,
                 authMode === "basic",
@@ -244,7 +262,7 @@ export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends V3Client {
         this.appId = appId;
         this.appCertificate = appCertificate;
         this.authMode = authMode;
-        this.area = options.area as TArea;
+        this.area = area as TArea;
     }
 
     /**
