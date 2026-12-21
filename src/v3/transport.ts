@@ -183,22 +183,32 @@ export class V3Transport {
                         "turn_detection and silence_config belong on pipeline, not pipeline.mllm",
                     );
             }
+            const knownGaMllmVendors = new Set(["openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai"]);
             for (const pipeline of [bodySnapshot?.pipeline, bodySnapshot?.agent?.pipeline]) {
                 if (method !== "POST" || (!pipeline?.mllm && pipeline?.mode !== "realtime")) continue;
                 const stage = pipeline.mllm;
                 if (
                     pipeline.mode !== "realtime" ||
-                    !["openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai"].includes(stage?.vendor) ||
+                    typeof stage?.vendor !== "string" ||
+                    !stage.vendor.trim() ||
                     stage?.credential?.mode !== "byok" ||
                     ["asr", "tts", "llm"].some((key) => key in pipeline)
                 )
                     throw new V3ValidationError("Invalid realtime pipeline");
-                const keys = Object.keys(stage.credential.fields ?? {});
-                if (
-                    keys.length !== 1 ||
-                    !(keys[0] === "api_key" || (stage.vendor === "vertexai" && keys[0] === "adc_credentials_string"))
-                )
-                    throw new V3ValidationError("Expected one MLLM provider credential");
+                const fields = stage.credential.fields ?? {};
+                const keys = Object.keys(fields);
+                if (knownGaMllmVendors.has(stage.vendor)) {
+                    if (
+                        keys.length !== 1 ||
+                        !(
+                            keys[0] === "api_key" ||
+                            (stage.vendor === "vertexai" && keys[0] === "adc_credentials_string")
+                        )
+                    )
+                        throw new V3ValidationError("Expected one MLLM provider credential");
+                } else if (keys.length === 0) {
+                    throw new V3ValidationError("Expected at least one MLLM provider credential");
+                }
                 if (stage.vendor === "azure" && !stage.url)
                     throw new V3ValidationError("Azure requires a realtime endpoint");
                 if (stage.url) {
@@ -217,8 +227,10 @@ export class V3Transport {
                     )
                         throw new V3ValidationError("Invalid realtime endpoint");
                 }
-                if (typeof stage.credential.fields[keys[0]] !== "string" || !stage.credential.fields[keys[0]])
-                    throw new V3ValidationError("Empty MLLM credential");
+                for (const key of keys) {
+                    if (typeof fields[key] !== "string" || !fields[key])
+                        throw new V3ValidationError("Empty MLLM credential");
+                }
             }
             if (path === "/agents" || path.startsWith("/agents/")) {
                 const fields = bodySnapshot?.pipeline?.mllm?.credential?.fields ?? {};

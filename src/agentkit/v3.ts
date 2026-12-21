@@ -257,7 +257,9 @@ export function toV3Module(
     if (kind === "mllm") {
         // Realtime turn detection belongs to the pipeline; buildV3Agent moves it there.
         if (result.turn_detection !== undefined) result.turn_detection = realtimeTurns(result.turn_detection, errors);
-        if (Object.keys(fields).length !== 1) errors.push("pipeline.mllm.credential");
+        const fieldCount = Object.keys(fields).length;
+        const knownGaMllm = ["openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai"].includes(c.vendor);
+        if (knownGaMllm ? fieldCount !== 1 : fieldCount === 0) errors.push("pipeline.mllm.credential");
         if (["gemini", "vertexai"].includes(c.vendor) || !result.url) delete result.url;
         if (c.vendor === "azure" && !result.url) errors.push("pipeline.mllm.url");
     }
