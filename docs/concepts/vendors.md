@@ -147,6 +147,8 @@ See [MLLM Flow Guide](../guides/mllm-flow.md) for full examples.
 
 ## CN vendors (Chinese mainland)
 
+> The v3 API isn't available in mainland China yet. Use SDK v2.21 for the CN region.
+
 CN vendor classes use the same builder methods (`.withLlm()`, `.withStt()`, `.withTts()`, `.withMllm()`, `.withAvatar()`). `client.area` does not restrict which explicit vendor classes you can pass, and it also affects the default ASR vendor when `.withStt()` is omitted:
 
 - `Area.CN` defaults to `FengmingSTT`

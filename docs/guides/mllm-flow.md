@@ -8,7 +8,7 @@ description: Use global or Chinese mainland MLLM providers for end-to-end audio 
 
 For v3, use OpenAI Realtime, Azure OpenAI, Gemini Live, Vertex AI, OpenAI GPT Live or xAI. Rime Prism, Soniox Omnio, Fish Audio Realtime, Gemini Live Duplex and the Gemini Live preview models are in [early access](./preview-endpoint.md).
 
-In MLLM mode, a single multimodal model handles audio input and output end-to-end — no separate STT or TTS step. AgentKit supports global OpenAI Realtime, Azure OpenAI Realtime, Gemini Live, Vertex AI, and xAI Grok providers, plus Qwen Omni for Chinese mainland deployments.
+In MLLM mode, a single multimodal model handles audio input and output end-to-end — no separate STT or TTS step. AgentKit supports global OpenAI Realtime, Azure OpenAI Realtime, Gemini Live, Vertex AI, and xAI Grok providers. Qwen Omni is for mainland China, where the v3 API isn't available yet.
 
 ## When to use MLLM
 
@@ -20,7 +20,7 @@ In MLLM mode, a single multimodal model handles audio input and output end-to-en
 
 Call `agent.withMllm(vendor)` — that's it. MLLM mode is enabled automatically through `mllm.enable`. The `withLlm()`, `withTts()`, and `withStt()` methods are not needed — the MLLM vendor handles everything.
 
-`AzureOpenAIRealtime` is a global MLLM (`GlobalMllmVendor`). `QwenOmni` is a Chinese mainland MLLM (`CNMllmVendor`). As with the other explicit vendor helpers, `client.area` controls Agora REST routing but does not prevent you from selecting a provider explicitly.
+`AzureOpenAIRealtime` is a global MLLM (`GlobalMllmVendor`). `QwenOmni` is a Chinese mainland MLLM (`CNMllmVendor`). As with the other explicit vendor helpers, `client.area` selects the API region but does not prevent you from selecting a provider explicitly.
 
 All MLLM helpers accept inline REST `tools` and `mcpServers`: OpenAI Realtime, Azure OpenAI Realtime, Gemini Live, Vertex AI, xAI Grok, GPT Live, and CN Qwen Omni.
 
@@ -150,6 +150,8 @@ console.log('Grok agent running:', agentId);
 ```
 
 ## Example: Qwen Omni (Chinese mainland)
+
+> The v3 API isn't available in mainland China yet. Use SDK v2.21 for the CN region. This example needs a v3 base URL to run.
 
 ```typescript
 import { AgoraClient, Area, Agent, QwenOmni } from 'agora-agents';

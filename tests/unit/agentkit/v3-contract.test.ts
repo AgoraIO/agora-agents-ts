@@ -36,7 +36,9 @@ const reply = (body: unknown, status = 200, headers: Record<string, string> = {}
     });
 function setup(replies: Response[] = [], area: Area = Area.US) {
     const fetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => replies.shift() ?? reply({}));
-    const client = new AgoraClient({ area, appId: "app", customerId: "id", customerSecret: "secret", fetch });
+    // The CN region has no default host.
+    const v3 = area === Area.CN && { v3: { baseUrl: "https://cn.example" } };
+    const client = new AgoraClient({ area, appId: "app", customerId: "id", customerSecret: "secret", fetch, ...v3 });
     return { client, fetch };
 }
 const call = (fetch: ReturnType<typeof vi.fn>, i = 0) => ({

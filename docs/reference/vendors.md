@@ -20,6 +20,8 @@ The cascaded pipeline supports separate speech recognition, language model and s
 
 Gemini ASR also accepts `gemini-transcribe-live-1` and `gemini-transcribe-1`. These are transcription models.
 
+The v3 API isn't available in mainland China yet. Use SDK v2.21 for the CN region.
+
 Use a secret reference for each saved provider key. Speko LLM defaults to model `auto` and reasoning effort `none`. Speko TTS requires a positive sample rate. Soniox accepts speed from 0.7 through 1.3.
 
 V3 has no skip-pattern setting. TTS vendors still accept `skipPatterns`, but creating a session with it throws `UnsupportedFieldError`.
@@ -64,7 +66,7 @@ const session = agent.createSession({
 });
 ```
 
-CN example:
+CN example. The v3 API isn't available in mainland China yet, so use SDK v2.21 for the CN region or set a v3 base URL:
 
 ```typescript
 import { AgoraClient, Area, AliyunLLM, FengmingSTT, MiniMaxCNTTS } from 'agora-agents';

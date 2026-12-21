@@ -10,7 +10,7 @@ description: AgoraClient constructor options and public methods.
 
 Pass `appId` and `appCertificate` only for the recommended app-credentials mode. The SDK mints fresh REST tokens per request and generates RTC join tokens at session start.
 
-`area` selects the default cascading-pipeline ASR vendor used when an `Agent` omits `.withStt()` (`Area.CN` → `fengming`, all other areas → `ares`). It does not select an endpoint: Platform requests go to `https://agents.api.agora.io` unless you set `v3.baseUrl`.
+`area` selects the default cascading-pipeline ASR vendor used when an `Agent` omits `.withStt()` (`Area.CN` → `fengming`, all other areas → `ares`). It also selects the API region. `Area.US` (the default), `Area.EU` and `Area.AP` use `https://agents.api.agora.io`. The v3 API isn't available in mainland China yet, so requests from an `Area.CN` client throw `V3ConfigurationError` unless you set `v3.baseUrl`. Use SDK v2.21 for the CN region.
 
 <!-- snippet: fragment -->
 ```typescript
@@ -28,7 +28,7 @@ const client = new AgoraClient<TArea>(options: AgoraClient.Options<TArea>);
 
 | Option | Type | Required | Description |
 |---|---|---|---|
-| `area` | `AgoraArea` | Yes | Selects the default ASR vendor (`Area.US`, `Area.EU`, `Area.AP`, `Area.CN`) |
+| `area` | `AgoraArea` | No | Selects the API region and the default ASR vendor. Defaults to `Area.US` (`Area.US`, `Area.EU`, `Area.AP`, `Area.CN`) |
 | `appId` | `string` | Yes | Agora App ID |
 | `appCertificate` | `string` | For generated REST tokens | Optional with Basic or `authToken`; enables automatic RTC signing |
 | `authToken` | `string` | No | Raw Agora token; the SDK adds `agora token=` |
