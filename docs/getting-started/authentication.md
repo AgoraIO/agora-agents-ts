@@ -24,7 +24,7 @@ const agent = new Agent({ client })
   .withInstructions('Be concise.').withLlm(new OpenAI({
     model: 'gpt-4o-mini',
   }))
-  .withTts(new MiniMaxTTS({ model: 'speech_2_6_turbo', voiceId: 'English_captivating_female1' }));
+  .withTts(new MiniMaxTTS({ model: 'speech-2.6-turbo', voiceId: 'English_captivating_female1' }));
 
 const session = agent.createSession({
   name: `conversation-${Date.now()}`,

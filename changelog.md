@@ -60,6 +60,7 @@ Version 3 moves the SDK to the v3 Conversational AI API, with agents that you ca
 
 **Vendors and types**
 
+- Agora-managed MiniMax TTS models `speech_2_6_turbo` and `speech_2_8_turbo` → `speech-2.6-turbo` and `speech-2.8-turbo`. The v3 API rejects the underscore spelling.
 - `RimePrism`, `SonioxOmnio`, `FishAudioRealtime` and `GeminiLiveDuplex` are removed, with their options and constants.
 - The preview models `gemini-4-live`, `gemini-4-live-translate` and `models/gemini-live-1` are removed from `GeminiLiveModels`, with the `translateTo` and `echoTargetLanguage` options and the `GeminiLive` model tables.
 - Type names for removed settings are gone, including `AdvancedFeatures`, `SessionParams`, `InterruptionConfig`, `RtcConfig`, `GeofenceConfig`, `TurnDetectionNestedConfig`, `LlmGreetingConfigs` and their constants. `SonioxTts`, `SpekoAsr`, `SpekoTts`, `StepfunAsr` and `MinimaxDuplexTts` are also no longer exported.

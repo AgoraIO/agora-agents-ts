@@ -31,7 +31,7 @@ async function main(): Promise<void> {
       model: 'gpt-4o-mini',
       maxHistory: 10,
     }))
-    .withTts(new MiniMaxTTS({ model: 'speech_2_6_turbo', voiceId: 'English_captivating_female1' }));
+    .withTts(new MiniMaxTTS({ model: 'speech-2.6-turbo', voiceId: 'English_captivating_female1' }));
 
   const session = agent.createSession({
     name: `conversation-${Date.now()}`,
