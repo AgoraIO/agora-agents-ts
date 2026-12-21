@@ -32,7 +32,7 @@ Use `withMllm` with a single realtime vendor. AgentKit sets `pipeline.mode` to `
 
 The contract lists `openai`, `azure`, `gemini`, `vertexai`, `openai_gpt_live` and `xai`. Supply a secret reference for a saved agent. An ephemeral session also accepts a direct provider credential. Vertex AI takes either an API key or an ADC credential string. Azure requires a `wss://` resource URL. Gemini and Vertex AI use provider-managed endpoints.
 
-Gemini 4 Live and Gemini Live Translate require preview access and RTC. Check model access with your project administrator. For an assigned gateway, set `v3.baseUrl` on a separate client or set `AGORA_AGENTS_V3_BASE_URL` for the process. The client option takes precedence. Use an origin without a path. The global and Japan origins `https://agents.api.agora.io` and `https://jp.agents.api.agora.io` use `/v1/projects/{appid}`. Other origins use the preview path `/conversational-ai/v1/projects/{appid}`. Selecting a model never changes the gateway or adds a feature header.
+Gemini 4 Live and Gemini Live Translate require preview access and RTC. Check model access with your project administrator. For an assigned gateway, set `v3.baseUrl` on a separate client or set `AGORA_AGENTS_V3_BASE_URL` for the process. The client option takes precedence. Use an origin without a path. The SDK selects the API path for the origin. For the preview gateway, use `https://preview.ai.agora.io`. Selecting a model never changes the gateway or adds a feature header.
 
 Define function tools and MCP servers directly on the model. Remove the old advanced-feature and tool switches. A session update can replace `agent.overrides.pipeline.mllm.messages` or `params`. Send the complete replacement for each field. To change model, credentials, endpoint, Vertex project or location, or translation settings, start a new session.
 
@@ -269,7 +269,7 @@ const client = new AgoraClient({
 });
 ```
 
-The public default is `https://preview.ai.agora.io/conversational-ai/v1/projects/{appid}`. The SDK supplies the path and project. Optional `v3.baseUrl` or `AGORA_AGENTS_V3_BASE_URL` changes the origin; the explicit option wins. A blank or whitespace-only value counts as unset, and surrounding whitespace is ignored.
+The default is `https://agents.api.agora.io/v1/projects/{appid}`. The SDK supplies the path and project. Optional `v3.baseUrl` or `AGORA_AGENTS_V3_BASE_URL` changes the origin; the explicit option wins. A blank or whitespace-only value counts as unset, and surrounding whitespace is ignored.
 
 Use app credentials for fresh ConvoAI REST tokens, supply `authToken`, or configure `customerId` and `customerSecret` for HTTP Basic authentication. Basic credentials and an explicit `authToken` are mutually exclusive; an optional App Certificate still enables RTC token signing. Do not supply internal gateway headers or `X-Studio-Region`; they are rejected before network calls. Normal custom headers, timeout, cancellation, and custom fetch remain available. See the [release notes](../../changelog.md) for current regional availability. Preview availability is release guidance rather than an SDK region restriction; existing inline-session regional routing remains intact.
 

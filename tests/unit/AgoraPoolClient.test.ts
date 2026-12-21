@@ -68,7 +68,7 @@ describe("AgoraClient configured base URL", () => {
 
         expect(fetchMock).toHaveBeenCalledOnce();
         expect(fetchMock.mock.calls[0]?.[0]).toBe(
-            "https://preview.ai.agora.io/conversational-ai/v1/projects/test-app-id/sessions/test-session-id:stop",
+            "https://agents.api.agora.io/v1/projects/test-app-id/sessions/test-session-id:stop",
         );
     });
 

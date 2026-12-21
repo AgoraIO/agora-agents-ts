@@ -1029,7 +1029,7 @@ describe("realtime profiles", () => {
             customerId: "id",
             customerSecret: "secret",
             fetch,
-            v3: { baseUrl: "https://jp.agents.api.agora.io" },
+            v3: { baseUrl: "https://gateway.example" },
         });
         for (const vendor of [
             new OpenAIRealtime({
@@ -1056,7 +1056,7 @@ describe("realtime profiles", () => {
         ]) {
             await new Agent({ client }).withMllm(vendor).save({ name: "test" });
             const [url, init] = fetch.mock.calls.at(-1) as unknown as [string, RequestInit];
-            expect(String(url)).toBe("https://jp.agents.api.agora.io/v1/projects/app/agents");
+            expect(String(url)).toBe("https://gateway.example/conversational-ai/v1/projects/app/agents");
             const stage = JSON.parse(init.body as string).pipeline.mllm;
             expect(stage.vendor).toBe(vendor.toConfig().vendor);
             expect(Object.values(stage.credential.fields)).toEqual([apiKey]);

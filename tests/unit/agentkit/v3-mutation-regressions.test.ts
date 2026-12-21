@@ -27,7 +27,7 @@ const call = (fetch: ReturnType<typeof vi.fn>, i = 0) => ({
     init: fetch.mock.calls[i][1] as RequestInit,
 });
 const body = (fetch: ReturnType<typeof vi.fn>, i = 0) => JSON.parse(call(fetch, i).init.body as string);
-const base = "https://preview.ai.agora.io/conversational-ai/v1/projects/app";
+const base = "https://agents.api.agora.io/v1/projects/app";
 const stale = () => reply({ detail: "stale etag", reason: "PreconditionFailed" }, 412);
 
 // TS-12: PreconditionFailedError.latest() must reload the exact resource that failed.

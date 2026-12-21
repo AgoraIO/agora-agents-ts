@@ -76,9 +76,7 @@ describe("engineering public contract", () => {
         const fetch = vi.fn(async () => reply({}));
         const client = new AgoraClient({ area: Area.US, appId: "a".repeat(32), appCertificate: "b".repeat(32), fetch });
         await client.agents.get({ id: "a" });
-        expect(req(fetch).url).toBe(
-            `https://preview.ai.agora.io/conversational-ai/v1/projects/${"a".repeat(32)}/agents/a`,
-        );
+        expect(req(fetch).url).toBe(`https://agents.api.agora.io/v1/projects/${"a".repeat(32)}/agents/a`);
         expect(new Headers(req(fetch).init.headers).get("authorization")).toMatch(/^agora token=.+/);
     });
     it("rejects obsolete numbers create idempotency arguments", async () => {
@@ -286,7 +284,7 @@ describe("engineering public contract", () => {
             const fetch = vi.fn(async () => reply({}));
             const client = new AgoraClient({ area: Area.US, appId: "app", authToken: "token", fetch, ...extra });
             await client.agents.get({ id: "a" });
-            expect(req(fetch).url).toBe("https://preview.ai.agora.io/conversational-ai/v1/projects/app/agents/a");
+            expect(req(fetch).url).toBe("https://agents.api.agora.io/v1/projects/app/agents/a");
         } finally {
             vi.unstubAllEnvs();
         }
@@ -310,6 +308,21 @@ describe("engineering public contract", () => {
         } finally {
             vi.unstubAllEnvs();
         }
+    });
+    it.each([
+        ["https://preview.ai.agora.io", "https://preview.ai.agora.io/conversational-ai/v1/projects/app/agents/a"],
+        ["https://agents.api.agora.io", "https://agents.api.agora.io/v1/projects/app/agents/a"],
+    ])("maps the explicit origin %s to its API path", async (baseUrl, expected) => {
+        const fetch = vi.fn(async () => reply({}));
+        const client = new AgoraClient({ area: Area.US, appId: "app", authToken: "token", fetch, v3: { baseUrl } });
+        await client.agents.get({ id: "a" });
+        expect(req(fetch).url).toBe(expected);
+    });
+    it.each([Area.US, Area.EU, Area.AP, Area.CN])("uses the production endpoint for area %s", async (area) => {
+        const fetch = vi.fn(async () => reply({}));
+        const client = new AgoraClient({ area, appId: "app", authToken: "token", fetch });
+        await client.agents.get({ id: "a" });
+        expect(req(fetch).url).toBe("https://agents.api.agora.io/v1/projects/app/agents/a");
     });
     it("lets a nonblank environment origin apply when the option is blank", async () => {
         vi.stubEnv("AGORA_AGENTS_V3_BASE_URL", "https://env.example");

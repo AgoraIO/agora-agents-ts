@@ -52,7 +52,7 @@ const session = (extra: Record<string, unknown> = {}) => ({
     failure: null,
     ...extra,
 });
-const base = "https://preview.ai.agora.io/conversational-ai/v1/projects/app";
+const base = "https://agents.api.agora.io/v1/projects/app";
 
 describe("session actions", () => {
     it("speaks, injects and interrupts with typed receipts", async () => {

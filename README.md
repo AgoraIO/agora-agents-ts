@@ -97,7 +97,7 @@ export async function startConversation(): Promise<string> {
 
 ### Regional agent builders
 
-`client.area` controls API routing only. You may combine any supported vendor class with any area. See [`docs/guides/regional-routing.md`](./docs/guides/regional-routing.md) for examples.
+`client.area` selects the default ASR vendor. It does not change the API endpoint. You may combine any supported vendor class with any area. See [`docs/guides/regional-routing.md`](./docs/guides/regional-routing.md) for examples.
 
 ## AI Studio pipeline IDs
 

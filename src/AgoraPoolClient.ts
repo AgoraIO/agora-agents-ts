@@ -12,6 +12,7 @@ import { isInternalHeader } from "./core/publicHeaders.js";
 import { V3Error } from "./v3/errors.js";
 
 const API_BASE_URL_ENV = "AGORA_AGENTS_API_BASE_URL";
+const DEFAULT_PLATFORM_ORIGIN = "https://agents.api.agora.io";
 
 function getConfiguredApiBaseUrl(): string | undefined {
     const baseUrl = process.env[API_BASE_URL_ENV]?.trim();
@@ -72,7 +73,7 @@ export declare namespace AgoraClient {
 
     interface BaseOptions<TArea extends AgoraArea = AgoraArea>
         extends Omit<BaseClientOptions, "baseUrl" | "environment" | "username" | "password" | "authorization"> {
-        /** The area to use for regional URL selection */
+        /** Selects the default ASR vendor. Platform requests use one endpoint, whatever the area. */
         area: TArea;
         /** Optional public origin override; baseUrl is a host, without the API prefix. */
         v3?: V3Options;
@@ -233,7 +234,7 @@ export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends V3Client {
             new V3Transport(
                 transportOptions,
                 appId,
-                () => v3Base ?? "https://preview.ai.agora.io",
+                () => v3Base ?? DEFAULT_PLATFORM_ORIGIN,
                 () => authorization().replace(/^agora token=(.+)$/, 'agora token="$1"'),
                 options.v3?.headers,
                 authMode === "basic",
@@ -247,31 +248,31 @@ export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends V3Client {
     }
 
     /**
-     * Get the underlying domain pool for advanced usage.
-     * You can use this to manually cycle regions or select the best domain.
+     * Get the legacy domain pool.
+     * It does not change the endpoint used by Platform requests.
      */
     public get pool(): Pool {
         return this._pool;
     }
 
     /**
-     * Cycle to the next region prefix in the pool.
-     * Call this when a request fails to try a different region.
+     * Cycle the legacy domain pool to its next region prefix.
+     * This does not change the endpoint used by Platform requests.
      */
     public nextRegion(): void {
         this._pool.nextRegion();
     }
 
     /**
-     * Select the best domain using DNS resolution.
-     * This is automatically called periodically, but you can call it manually.
+     * Select the best legacy pool domain using DNS resolution.
+     * This does not change the endpoint used by Platform requests.
      */
     public async selectBestDomain(signal?: AbortSignal): Promise<void> {
         await this._pool.selectBestDomain(signal);
     }
 
     /**
-     * Get the current URL being used for requests.
+     * Get the legacy domain pool URL. Platform requests do not use it.
      */
     public getCurrentURL(): string {
         return this._pool.getCurrentURL();

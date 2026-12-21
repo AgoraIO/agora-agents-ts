@@ -259,9 +259,7 @@ describe("latest public contract", () => {
         const handle = await new Agent({ client }).save({ name: "Support" });
         await handle.createSession({ channel: "room", remoteUids: ["2"] }).start();
         expect(fetch).toHaveBeenCalledTimes(2);
-        expect(String(fetch.mock.calls[1][0])).toContain(
-            "preview.ai.agora.io/conversational-ai/v1/projects/app/sessions",
-        );
+        expect(String(fetch.mock.calls[1][0])).toContain("agents.api.agora.io/v1/projects/app/sessions");
     });
     it("returns the current typed PATCH response", async () => {
         const { client } = setup([response(started)]);

@@ -54,7 +54,7 @@ npm install agora-agents@3.0.0
 | [Preview Endpoint](./guides/preview-endpoint.md) | Legacy preview routing and production migration compatibility |
 | [Avatar Integration](./guides/avatars.md) | LiveAvatar, Generic Avatar, Anam, Akool, SenseTime (CN), and HeyGen integration |
 | [Agent Builder Features](./guides/agent-builder-features.md) | Turn detection, SAL, filler words, and advanced agent options |
-| [Regional Routing](./guides/regional-routing.md) | Area enum, domain pool, failover |
+| [Area and Endpoint](./guides/regional-routing.md) | What `area` controls and how to change the endpoint |
 | [Error Handling](./guides/error-handling.md) | AgoraError and API error handling |
 | [Error Reference](./reference/errors.md) | v2.7 status codes and error reason values |
 | [Pagination](./guides/pagination.md) | Iterate over paginated list endpoints |

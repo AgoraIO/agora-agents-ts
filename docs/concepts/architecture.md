@@ -6,7 +6,7 @@ description: How the TypeScript SDK layers are structured and when to use each.
 
 # Architecture
 
-The SDK is built in three layers: a hand-written AgentKit layer on top of a regional client wrapper and a Fern-generated core.
+The SDK is built in three layers: a hand-written AgentKit layer on top of a client wrapper and a Fern-generated core.
 
 ```
 ┌──────────────────────────────────────────────────────────┐
@@ -40,7 +40,7 @@ The SDK is built in three layers: a hand-written AgentKit layer on top of a regi
 - The `reference.md` file at the repo root
 
 **Hand-written** (protected by `.fernignore`):
-- `AgoraPoolClient.ts` — `AgoraClient` with regional domain pool, three auth modes
+- `AgoraPoolClient.ts` — `AgoraClient` with the Platform endpoint and three auth modes
 - `agentkit/Agent.ts` — immutable builder pattern with phantom-type avatar safety
 - `agentkit/AgentSession.ts` — state machine, events, lifecycle methods
 - `agentkit/vendors/` — typed vendor classes for all LLM, TTS, STT, MLLM, and Avatar providers
