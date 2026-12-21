@@ -7,7 +7,7 @@ description: Configure once, start a conversation or save the configuration, the
 
 `Agent` is an immutable configuration builder. Choose `createSession()` for an idle session that you start, or `await save()` for a saved configuration. Continue with the returned session or `SavedAgent` handle. Saving never starts a conversation.
 
-AgentKit supports cascaded and realtime pipelines. Saving, ephemeral sessions, and project provisioning are part of SDK preview `3.0.0-alpha.4`. Configure a client with app credentials, `authToken`, or `customerId`/`customerSecret` for Basic authentication; [public transport setup](./v3-preview.md#1-configure-client) needs no internal gateway headers.
+AgentKit supports cascaded and realtime pipelines. Saving, ephemeral sessions, and project provisioning are part of SDK `3.0.0`. Configure a client with app credentials, `authToken`, or `customerId`/`customerSecret` for Basic authentication; [public transport setup](./v3-preview.md#1-configure-client) needs no internal gateway headers.
 
 ```ts
 import { Agent, AgoraClient, Area, OpenAI, SavedAgent, secretRef } from 'agora-agents';

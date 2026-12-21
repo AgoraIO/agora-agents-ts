@@ -1,6 +1,6 @@
 {
     "name": "agora-agents",
-    "version": "3.0.0-alpha.4",
+    "version": "3.0.0",
     "private": false,
     "repository": "github:AgoraIO/agora-agents-ts",
     "type": "commonjs",
