@@ -118,10 +118,10 @@ Write clear, descriptive commit messages that explain what changed and why.
 
 ### Release Tags
 
-Before creating a release tag, prepare the package metadata with the target version:
+Follow [RELEASING.md](RELEASING.md) for the full steps. Before creating a release tag, prepare the package metadata with the target version:
 
 ```bash
-pnpm release:prepare 2.0.2
+pnpm release:prepare 2.21.1
 ```
 
 Commit the generated `package.json` changes first, then create the matching tag from that commit. The release workflow checks that the root package, compatibility package, and compatibility dependency all match the tag version.
