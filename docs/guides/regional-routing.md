@@ -71,7 +71,7 @@ const session = agent.createSession({
   name: `conversation-${Date.now()}`,
   channel: `demo-channel-${Date.now()}`,
   agentUid: '1001',
-  remoteUids: ['*'],
+  remoteUids: ['<END_USER_UID>'], // Replace with the UID your end user joins with
 });
 ```
 
@@ -106,7 +106,7 @@ const session = agent.createSession({
   name: `conversation-${Date.now()}`,
   channel: `demo-channel-${Date.now()}`,
   agentUid: '1001',
-  remoteUids: ['*'],
+  remoteUids: ['<END_USER_UID>'], // Replace with the UID your end user joins with
 });
 ```
 

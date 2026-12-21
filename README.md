@@ -36,6 +36,9 @@ const GREETING = 'Hi there! I am your Agora voice assistant. How can I help?';
 export async function startConversation(): Promise<string> {
   const appId = process.env.AGORA_APP_ID!;
   const appCertificate = process.env.AGORA_APP_CERTIFICATE!;
+  // The UID your end user joins the channel with. The agent listens to this user only.
+  const userUid = process.env.AGORA_USER_UID;
+  if (!userUid) throw new Error('Set AGORA_USER_UID to the UID your end user joins with');
 
   const client = new AgoraClient({
     area: Area.US,
@@ -81,7 +84,7 @@ export async function startConversation(): Promise<string> {
     name: `conversation-${Date.now()}`,
     channel: `demo-channel-${Date.now()}`,  // Unique channel name
     agentUid: '123456',                     // Unique agent UID. Can be a random number or a specific user ID.
-    remoteUids: ['*'],                     // '*' is a wildcard, or use a specific user ID.
+    remoteUids: [userUid],                  // Exactly one UID. Wildcards are not supported.
     idleTimeout: 30,
     expiresIn: ExpiresIn.hours(1),
     debug: false,
