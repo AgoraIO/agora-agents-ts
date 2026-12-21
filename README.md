@@ -23,6 +23,16 @@ Upgrading from v2? Follow the [upgrade guide](docs/guides/v3-preview.md#upgrade-
 npm install agora-agents
 ```
 
+### Not ready to upgrade?
+
+You can keep using v2. Installing without a version gets v3, so set the version:
+
+```sh
+npm install agora-agents@2
+```
+
+See the [v2 documentation](https://github.com/AgoraIO/agora-agents-ts/tree/release/v2.x).
+
 ## Quick Start
 
 Start with the `Agent` builder: create a client with app credentials, configure ASR, LLM, and TTS with vendor classes, then start a session. Omit vendor API keys for supported Agora-managed models, or provide keys when you want BYOK.
@@ -98,11 +108,11 @@ export async function startConversation(): Promise<string> {
 
 ### Why no token or vendor key in the example?
 
-`AgoraClient` generates the required ConvoAI REST auth and RTC join tokens automatically when you provide `appId` and `appCertificate`. For supported Agora-managed global models, leave vendor API keys unset; provide keys when you want BYOK. CN MiniMax TTS is not Agora-managed and always requires `key`. CN custom LLM routing reuses `CustomLLM`, so `apiKey` is also required.
+`AgoraClient` generates the required ConvoAI REST auth and RTC join tokens automatically when you provide `appId` and `appCertificate`. For supported Agora-managed global models, leave vendor API keys unset; provide keys when you want BYOK.
 
 ### Regional agent builders
 
-`area` is optional and defaults to `Area.US`. It selects the API region and the default ASR vendor. The v3 API isn't available in mainland China yet, so use SDK v2.21 for `Area.CN`. You may combine any supported vendor class with any area. See [`docs/guides/regional-routing.md`](./docs/guides/regional-routing.md) for examples.
+`area` is optional and defaults to `Area.US`. It selects the API region and the default ASR vendor. You may combine any supported vendor class with any area. See [`docs/guides/regional-routing.md`](./docs/guides/regional-routing.md) for examples.
 
 ### BYOK version
 
@@ -197,7 +207,7 @@ See the [MLLM Flow guide](./docs/guides/mllm-flow.md) for full examples with Gem
 
 ## Avatars
 
-AgentKit supports LiveAvatar, Generic Avatar (including Tavus, Protoface, and LemonSlice), Anam, Akool, SenseTime (CN), and deprecated HeyGen. Avatar `agoraToken` is optional: when omitted, `session.start()` generates a token using the same ConvoAI token format as the agent token, scoped to the avatar `agoraUid`. Avatars require the cascading ASR + LLM + TTS pipeline (not MLLM).
+AgentKit supports LiveAvatar, Generic Avatar (including Tavus, Protoface, and LemonSlice), Anam, Akool, and deprecated HeyGen. Avatar `agoraToken` is optional: when omitted, `session.start()` generates a token using the same ConvoAI token format as the agent token, scoped to the avatar `agoraUid`. Avatars require the cascading ASR + LLM + TTS pipeline (not MLLM).
 
 See the [Avatar Integration guide](./docs/guides/avatars.md) for sample-rate requirements, provider URL defaults, LemonSlice image/agent selectors and aspect ratios, and Generic Avatar setup.
 
