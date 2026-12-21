@@ -9662,7 +9662,7 @@ export const contract: Record<string, any> = {
         properties: {
             vendor: {
                 type: "string",
-                enum: ["openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai"],
+                minLength: 1,
                 title: "Vendor",
             },
             model: {
@@ -9797,7 +9797,7 @@ export const contract: Record<string, any> = {
         properties: {
             vendor: {
                 type: "string",
-                enum: ["openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai"],
+                minLength: 1,
                 title: "Vendor",
             },
             model: {
@@ -10434,7 +10434,7 @@ export const contract: Record<string, any> = {
         properties: {
             vendor: {
                 type: "string",
-                enum: ["openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai"],
+                minLength: 1,
                 title: "Vendor",
             },
             model: {

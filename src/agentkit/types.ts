@@ -127,9 +127,9 @@ export type LlmToolExecution = LlmToolExecutionType;
 export type LlmToolFunction = LlmToolFunctionType;
 export type LlmToolServer = LlmToolServerType;
 
-/** MLLM configuration, including production vendors not present in the generated schema yet. */
+/** MLLM configuration, including extensible realtime vendor identifiers validated by Platform. */
 export type MllmConfig = Omit<Mllm, "vendor"> & {
-    vendor?: Mllm.Vendor | "openai_gpt_live";
+    vendor?: Mllm.Vendor | "openai_gpt_live" | (string & {});
     /** Non-sensitive WebSocket metadata headers (write-only). */
     headers?: Record<string, string>;
 };

@@ -584,4 +584,76 @@ describe("numbers and campaigns", () => {
         const initialMethods = initial.fetch.mock.calls.map(([, init]) => (init?.method ?? "GET").toUpperCase());
         expect(initialMethods).toEqual(["GET", "GET"]);
     });
+
+    it("treats mllm.vendor as an extensible string while rejecting blank vendors", async () => {
+        const { client, fetch } = setup([
+            reply({ agent_session_id: "s1", status: "running", create_ts: 1 }, 201),
+            reply(
+                {
+                    agent_id: "a1",
+                    agent_name: "Rime Agent",
+                    create_ts: 1,
+                    update_ts: 1,
+                    pipeline: {
+                        mode: "realtime",
+                        mllm: { vendor: "soniox", credential: { mode: "byok" }, model: "omnio-v1" },
+                    },
+                },
+                201,
+            ),
+        ]);
+        await client.sessions.startEphemeral({
+            agent: {
+                instructions: "Help the caller.",
+                pipeline: {
+                    mode: "realtime",
+                    mllm: {
+                        vendor: "rime",
+                        url: "wss://prism.api.rime.ai/v1/realtime",
+                        credential: { mode: "byok", fields: { api_key: "rime-inline-key" } },
+                        params: { voice: "aurora" },
+                    },
+                    turn_detection: { type: "server_vad" },
+                },
+            },
+            transport: { type: "rtc", channel: "support", uid: "1002", subscribe_uids: ["1001"] },
+        });
+        expect(body(fetch, 0).agent.pipeline.mllm).toMatchObject({
+            vendor: "rime",
+            url: "wss://prism.api.rime.ai/v1/realtime",
+            params: { voice: "aurora" },
+        });
+
+        const saved = await client.agents.create({
+            agent_name: "Soniox Agent",
+            pipeline: {
+                mode: "realtime",
+                mllm: {
+                    vendor: "soniox",
+                    model: "omnio-v1",
+                    url: "wss://interactions-rt.soniox.com/v1/interactions-websocket",
+                    credential: { mode: "byok", fields: { custom_token: "$secrets.prod.soniox" } },
+                },
+            },
+        });
+        expect((saved.pipeline as V3.ResolvedRealtimePipeline).mllm.vendor).toBe("soniox");
+        expect(body(fetch, 1).pipeline.mllm).toMatchObject({
+            vendor: "soniox",
+            model: "omnio-v1",
+            credential: { mode: "byok", fields: { custom_token: "$secrets.prod.soniox" } },
+        });
+
+        await expect(
+            client.agents.create({
+                agent_name: "Blank Vendor",
+                pipeline: {
+                    mode: "realtime",
+                    mllm: {
+                        vendor: "   ",
+                        credential: { mode: "byok", fields: { api_key: "$secrets.prod.k" } },
+                    },
+                },
+            }),
+        ).rejects.toThrow("Invalid realtime pipeline");
+    });
 });

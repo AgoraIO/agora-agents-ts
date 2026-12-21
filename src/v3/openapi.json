@@ -14583,7 +14583,7 @@
                 "properties": {
                     "vendor": {
                         "type": "string",
-                        "enum": ["openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai"],
+                        "minLength": 1,
                         "title": "Vendor"
                     },
                     "model": {
@@ -14717,7 +14717,7 @@
                 "properties": {
                     "vendor": {
                         "type": "string",
-                        "enum": ["openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai"],
+                        "minLength": 1,
                         "title": "Vendor"
                     },
                     "model": {
@@ -15344,7 +15344,7 @@
                 "properties": {
                     "vendor": {
                         "type": "string",
-                        "enum": ["openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai"],
+                        "minLength": 1,
                         "title": "Vendor"
                     },
                     "model": {

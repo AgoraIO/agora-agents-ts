@@ -814,7 +814,7 @@ export type MllmParams = {
     [key: string]: unknown;
 };
 export type Mllm = {
-    vendor: "openai" | "azure" | "gemini" | "vertexai" | "openai_gpt_live" | "xai";
+    vendor: string;
     model?: string;
     credential: PublicByokCredential;
     url?: string;
@@ -834,7 +834,7 @@ export type RealtimePipeline = {
     avatar?: AvatarInput | null;
 };
 export type AgentRequest_Mllm = {
-    vendor: "openai" | "azure" | "gemini" | "vertexai" | "openai_gpt_live" | "xai";
+    vendor: string;
     model?: string;
     credential: AgentRequest_PublicByokCredential;
     url?: string;
@@ -916,7 +916,7 @@ export type SessionMllmParams = {
     sample_rate?: number;
 };
 export type ResolvedMllm = {
-    vendor: "openai" | "azure" | "gemini" | "vertexai" | "openai_gpt_live" | "xai";
+    vendor: string;
     model?: string;
     credential: ResolvedCredential;
     url?: string;
