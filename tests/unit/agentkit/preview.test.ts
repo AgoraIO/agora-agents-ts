@@ -2,18 +2,15 @@ import { describe, expect, test, vi } from "vitest";
 import { AgoraClient } from "../../../src/AgoraPoolClient.js";
 import { Agent } from "../../../src/agentkit/Agent.js";
 import {
-    applyPreviewShape,
     GeminiLiveModels,
     GeminiSTT,
     OpenAIGPTLive,
-    PREVIEW_API_BASE_URL,
     requiredPreviewFeatures,
 } from "../../../src/agentkit/preview/index.js";
 import { Gemini, OpenAI } from "../../../src/agentkit/vendors/llm.js";
 import { GeminiLive } from "../../../src/agentkit/vendors/mllm.js";
 import { DeepgramSTT } from "../../../src/agentkit/vendors/stt.js";
 import { GoogleTTS, MiniMaxTTS } from "../../../src/agentkit/vendors/tts.js";
-import type * as Agora from "../../../src/api/index.js";
 import { Area } from "../../../src/core/domain/index.js";
 
 const API_KEY = "AIza-test-key";
@@ -47,11 +44,11 @@ describe("Gemini 3.8 production MLLM routing", () => {
             expect(config.params?.thinking_level).toBe(
                 model === GeminiLiveModels.Live38ExtendedThinking ? thinkingLevel : undefined,
             );
-            expect(requiredPreviewFeatures({ mllm: config } as Agora.StartAgentsRequest.Properties)).toEqual([]);
+            expect(requiredPreviewFeatures({ mllm: config })).toEqual([]);
             expect(
                 requiredPreviewFeatures({
                     mllm: { vendor: "gemini", params: { model } },
-                } as Agora.StartAgentsRequest.Properties),
+                }),
             ).toEqual([]);
         }
     });
@@ -60,40 +57,11 @@ describe("Gemini 3.8 production MLLM routing", () => {
             new GeminiLive({ apiKey: API_KEY, model: GeminiLiveModels.Live38 }),
             new GeminiLive({ apiKey: API_KEY, model: GeminiLiveModels.Live38ExtendedThinking }),
         ]) {
-            const properties = { mllm: vendor.toConfig() } as Agora.StartAgentsRequest.Properties;
+            const properties = { mllm: vendor.toConfig() };
             expect(requiredPreviewFeatures(properties)).toEqual([]);
         }
-        const gpt = { mllm: new OpenAIGPTLive({ apiKey: API_KEY }).toConfig() } as Agora.StartAgentsRequest.Properties;
+        const gpt = { mllm: new OpenAIGPTLive({ apiKey: API_KEY }).toConfig() };
         expect(requiredPreviewFeatures(gpt)).toEqual([]);
-    });
-
-    test("keeps the builder greeting in Gemini's production wire field", () => {
-        const properties = {
-            mllm: {
-                ...new GeminiLive({ apiKey: API_KEY, model: GeminiLiveModels.Live38 }).toConfig(),
-                greeting_message: "Hello",
-            },
-        } as Agora.StartAgentsRequest.Properties;
-        applyPreviewShape(properties);
-        expect((properties.mllm as Record<string, unknown>).greeting).toBeUndefined();
-        expect((properties.mllm as Record<string, unknown>).greeting_message).toBe("Hello");
-    });
-
-    test("normalizes the legacy preview greeting for production", () => {
-        const properties = {
-            mllm: {
-                ...new GeminiLive({
-                    apiKey: API_KEY,
-                    model: GeminiLiveModels.Live38,
-                }).toConfig(),
-                greeting: "Hello",
-                greeting_message: undefined,
-            },
-        } as Agora.StartAgentsRequest.Properties;
-        applyPreviewShape(properties);
-        expect((properties.mllm as Record<string, unknown>).greeting).toBeUndefined();
-        expect((properties.mllm as Record<string, unknown>).greeting_message).toBe("Hello");
-        expect((properties.mllm?.params as Record<string, unknown>).api_key).toBeUndefined();
     });
 });
 
@@ -269,7 +237,7 @@ describe("session-scoped preview routing", () => {
         await session.start();
 
         expect(fetchMock).toHaveBeenCalledOnce();
-        expect(String(fetchMock.mock.calls[0]?.[0]).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
+        expect(new URL(String(fetchMock.mock.calls[0]?.[0])).hostname).toBe("agents.api.agora.io");
 
         const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
         expect(headers.get("agora-feature")).toBeNull();
@@ -305,7 +273,7 @@ describe("session-scoped preview routing", () => {
         expect(fetchMock.mock.calls.length).toBe(6);
         for (const [url, init] of fetchMock.mock.calls) {
             const headers = new Headers(init?.headers);
-            expect(String(url).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
+            expect(new URL(String(url)).hostname).toBe("agents.api.agora.io");
             expect(headers.get("agora-feature")).toBeNull();
         }
     });
@@ -350,22 +318,18 @@ describe("session-scoped preview routing", () => {
         await session.start();
 
         const [url, init] = fetchMock.mock.calls[0] ?? [];
-        expect(String(url).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
+        expect(new URL(String(url)).hostname).toBe("agents.api.agora.io");
         expect(new Headers(init?.headers).get("agora-feature")).toBeNull();
     });
 });
 
 describe("preview feature detection", () => {
     test("leaves the GA Gemini ASR vendor off preview routing", () => {
-        expect(
-            requiredPreviewFeatures({ asr: { vendor: "gemini" } } as unknown as Agora.StartAgentsRequest.Properties),
-        ).toEqual([]);
+        expect(requiredPreviewFeatures({ asr: { vendor: "gemini" } })).toEqual([]);
     });
 
     test("leaves a GA pipeline alone", () => {
-        expect(
-            requiredPreviewFeatures({ asr: { vendor: "microsoft" } } as unknown as Agora.StartAgentsRequest.Properties),
-        ).toEqual([]);
+        expect(requiredPreviewFeatures({ asr: { vendor: "microsoft" } })).toEqual([]);
     });
 
     test("standard AgoraClient accepts Gemini ASR", async () => {
@@ -403,7 +367,7 @@ test("legacy GPT Live integration routes the full session to production without 
     await session.stop();
     expect(fetchMock.mock.calls).toHaveLength(4);
     for (const [url, init] of fetchMock.mock.calls) {
-        expect(String(url).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
+        expect(new URL(String(url)).hostname).toBe("agents.api.agora.io");
         expect(new Headers(init?.headers).get("agora-feature")).toBeNull();
     }
     const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
@@ -446,7 +410,7 @@ test("Gemini 3.8 MLLM routes its full session through production", async () => {
 
     expect(fetchMock.mock.calls).toHaveLength(4);
     for (const [url, init] of fetchMock.mock.calls) {
-        expect(String(url).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
+        expect(new URL(String(url)).hostname).toBe("agents.api.agora.io");
         expect(new Headers(init?.headers).get("agora-feature")).toBe("wrong");
     }
     const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));

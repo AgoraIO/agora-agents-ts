@@ -15,6 +15,7 @@ import {
     V3TimeoutError,
     V3ValidationError,
 } from "./errors.js";
+import { PREVIEW_FEATURE_HEADER, previewFeatureHeader } from "./preview-features.js";
 
 export { IdempotencyKeyConflictError, PreconditionFailedError, V3Error } from "./errors.js";
 
@@ -280,6 +281,10 @@ export class V3Transport {
                         );
                     resolved[key] = value;
                 }
+            }
+            if (method === "POST" && path === "/sessions/ephemeral") {
+                const features = previewFeatureHeader(bodySnapshot?.agent?.pipeline, resolved[PREVIEW_FEATURE_HEADER]);
+                if (features !== undefined) resolved[PREVIEW_FEATURE_HEADER] = features;
             }
             if (pstn && !/^Basic /i.test(resolved.authorization ?? "")) throw new V3ConfigurationError(pstnError);
             // Observe the last attempt so failures keep their cause and late

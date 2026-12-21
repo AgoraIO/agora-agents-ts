@@ -51,7 +51,7 @@ npm install agora-agents@3.0.0
 | [Saving agents](./guides/saved-agents.md) | Configure once, then create a session or save an agent |
 | [v3 Preview Guide](./guides/v3-preview.md) | Staging setup, stored-agent deployment, secrets, numbers, and v2 migration |
 | [v3 Preview Reference](./reference/v3.md) | 32 operations, pagination, ETags, errors, and AgentKit helpers |
-| [Preview Endpoint](./guides/preview-endpoint.md) | Legacy preview routing and production migration compatibility |
+| [Early access providers](./guides/preview-endpoint.md) | Providers available in ephemeral sessions before general release |
 | [Avatar Integration](./guides/avatars.md) | LiveAvatar, Generic Avatar, Anam, Akool, SenseTime (CN), and HeyGen integration |
 | [Agent Builder Features](./guides/agent-builder-features.md) | Turn detection, SAL, filler words, and advanced agent options |
 | [Area and Endpoint](./guides/regional-routing.md) | What `area` controls and how to change the endpoint |

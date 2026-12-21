@@ -228,7 +228,7 @@ const geminiAgent = new Agent({ client }).withGreeting('Hello! Ready to chat.').
 }));
 ```
 
-Use `models/gemini-3.8-live` without `thinkingLevel` for the lower-latency model. Gemini sessions use the preview gateway and `agora-feature: gemini-live`; the Google key is sent as `mllm.api_key`. See the [Preview Endpoint guide](./docs/guides/preview-endpoint.md).
+Use `models/gemini-3.8-live` without `thinkingLevel` for the lower-latency model. Rime Prism, Soniox Omnio, Fish Audio Realtime and the Gemini Live preview models are available in ephemeral sessions. See [early access providers](./docs/guides/preview-endpoint.md).
 
 See the [MLLM Flow guide](./docs/guides/mllm-flow.md) for full examples with Gemini Live, Vertex AI, and xAI Grok.
 
