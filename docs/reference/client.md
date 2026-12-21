@@ -63,7 +63,7 @@ See [Authentication](../getting-started/authentication.md) for details on each m
 
 ### `stopAgent(agentId: string): Promise<void>`
 
-Stop a running agent by ID without holding an `AgentSession` reference. Uses the same credentials as this client. Returns successfully if the agent has already stopped (404 is treated as success). When `authMode` is `"app-credentials"`, the SDK mints a short-lived REST token for the stop request.
+Stop a running agent by ID without holding an `AgentSession` reference. Uses the same credentials as this client. Returns successfully if the agent has already stopped or is already stopping. When `authMode` is `"app-credentials"`, the SDK mints a short-lived REST token for the stop request.
 
 ### `nextRegion(): void`
 

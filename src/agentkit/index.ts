@@ -28,8 +28,10 @@ export type {
     AgentSessionEvent,
     AgentSessionEventHandler,
     AgentSessionOptions,
+    AgentSessionStatus,
+    KnownAgentSessionStatus,
 } from "./AgentSession.js";
-export { AgentSession } from "./AgentSession.js";
+export { AgentSession, isKnownAgentSessionStatus } from "./AgentSession.js";
 // Vendor-specific avatar types with strict constraints
 export type {
     AkoolAvatarConfig,

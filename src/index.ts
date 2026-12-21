@@ -1,5 +1,6 @@
 export type { AgoraAuthMode } from "./AgoraPoolClient.js";
 export { AgoraClient } from "./AgoraPoolClient.js";
+export { isKnownAgentSessionStatus } from "./agentkit/AgentSession.js";
 export type { AgoraArea, AreaScope, GlobalArea } from "./agentkit/area.js";
 export type {
     AgentConfig,
@@ -11,6 +12,7 @@ export type {
     AgentSessionEvent,
     AgentSessionEventHandler,
     AgentSessionOptions,
+    AgentSessionStatus,
     AgentsClient,
     AkoolAvatarConfig,
     AkoolAvatarOptions,
@@ -116,6 +118,7 @@ export type {
     HeyGenSampleRate,
     HistoryMessage,
     InjectOptions,
+    KnownAgentSessionStatus,
     Labels,
     LemonSliceOptions,
     LiveAvatarAvatarConfig,

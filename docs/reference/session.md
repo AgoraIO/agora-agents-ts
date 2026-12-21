@@ -32,11 +32,21 @@ idle ──► starting ──► running ──► stopping ──► stopped
 | `starting → running` | API responds with agent ID                             |
 | `starting → error`   | API request fails                                      |
 | `running → stopping` | `stop()` called                                        |
-| `stopping → stopped` | API confirms agent stopped                             |
-| `stopping → error`   | Stop request fails (and agent was not already stopped) |
+| `stopping → stopped` | API confirms the session ended                         |
+| `stopping → error`   | Stop request fails. `stop()` can be called again       |
 | `running → error`    | Unrecoverable error during interaction                 |
 
-`start()` can also be called from `stopped` or `error` state to restart.
+`start()` can also be called again to run a new session. See [stop and restart](#stop-and-restart).
+
+`AgentSessionStatus` also admits values this SDK version doesn't know. Use `isKnownAgentSessionStatus(status)` to narrow it to `KnownAgentSessionStatus` before an exhaustive `switch`.
+
+### Stop and restart
+
+- If `stop()` fails, for example on a timeout, the handle keeps its session ID. Call `stop()` again.
+- If the previous session is `stopping`, or its stop failed, `start()` checks it first. It throws while that session is still active.
+- If that check fails, an RTC start goes ahead because the API rejects a second agent with the same channel and UID. A phone start throws, because it would dial again.
+- If a phone call's first start times out, the call may have been placed. `start()` then throws unless you set `idempotencyKey`. List sessions to check before calling again.
+- A new session handle is never blocked by an earlier one.
 
 ## Methods
 
@@ -45,7 +55,7 @@ idle ──► starting ──► running ──► stopping ──► stopped
 Start the agent session. Validates avatar/TTS configuration, sends the start request, and returns the agent ID.
 
 - Transitions: `idle` / `stopped` / `error` → `starting` → `running`
-- Throws if called in `starting`, `running`, or `stopping` state
+- Throws if called while this session is `starting` or `running`, or if a `stopping` session is still active
 - Throws if avatar config is invalid (wrong TTS sample rate)
 - Throws if MLLM is enabled together with an enabled avatar — avatars are only supported with the cascading ASR + LLM + TTS pipeline
 - Applies explicit `preset` values when provided and sends Agora-managed configuration when supported vendor credentials are omitted
@@ -55,10 +65,11 @@ Start the agent session. Validates avatar/TTS configuration, sends the start req
 
 ### `stop(): Promise<void>`
 
-Stop the agent session. If the agent has already stopped (e.g., timed out), resolves silently instead of throwing a 404 error.
+Stop the agent session. Resolves when the API accepts the stop. If the session already ended or is already stopping, it resolves too.
 
-- Transitions: `running` → `stopping` → `stopped`
-- Throws if called outside `running` state
+- Transitions: any active state → `stopping` or `stopped`. Call `getInfo()` to confirm that a `stopping` session ended
+- Throws if the session never started or is known to have ended
+- If the request fails, throws and keeps the session ID so you can call `stop()` again
 
 ### `say(text: string, options?: SayOptions): Promise<void>`
 
@@ -134,7 +145,7 @@ Unsubscribe from a session event.
 | Event       | Payload type          | Description                           |
 | ----------- | --------------------- | ------------------------------------- |
 | `"started"` | `{ agentId: string }` | Agent successfully joined the channel |
-| `"stopped"` | `{ agentId: string }` | Agent left the channel                |
+| `"stopped"` | `{ agentId: string }` | A `stop()` call succeeded. Fires once per call, and the session can still be `stopping` |
 | `"error"`   | `Error`               | An unrecoverable error occurred       |
 
 Event type: `AgentSessionEvent = "started" | "stopped" | "error"`
@@ -145,7 +156,7 @@ Handler type: `AgentSessionEventHandler<T> = (data: T) => void`
 
 | Property | Type                                                                      | Description                                                                |
 | -------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `status` | `"idle" \| "starting" \| "running" \| "stopping" \| "stopped" \| "error"` | Current session state                                                      |
+| `status` | `AgentSessionStatus` | Current session state. An unknown service status is returned unchanged |
 | `id`     | `string \| null`                                                          | Agent ID (populated after `start()` resolves)                              |
 | `agent`  | `Agent`                                                                   | The agent configuration this session was created from                      |
 | `appId`  | `string`                                                                  | The App ID for this session                                                |

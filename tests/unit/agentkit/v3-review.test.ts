@@ -70,7 +70,7 @@ describe("preview review regressions", () => {
                 await releaseRead.promise;
                 return reply({ agent_session_id: "session-1", status: restart ? "FAILED" : "RUNNING", start_ts: 1 });
             }
-            if (String(input).endsWith(":stop")) return reply({});
+            if (String(input).endsWith(":stop")) return reply({ status: "STOPPED" });
             return reply({ agent_session_id: `session-${++starts}`, status: "RUNNING", create_ts: 1 });
         });
         const session = inline(clientFor(fetch)).createSession(options);
@@ -92,7 +92,7 @@ describe("preview review regressions", () => {
             if (String(input).endsWith(":stop")) {
                 stopStarted.resolve();
                 await releaseStop.promise;
-                return reply({});
+                return reply({ status: "STOPPED" });
             }
             if (init?.method === "GET") return reply({ agent_session_id: "session", status: "RUNNING", start_ts: 1 });
             return reply({ agent_session_id: "session", status: "RUNNING", create_ts: 1 });
@@ -118,7 +118,7 @@ describe("preview review regressions", () => {
             if (String(input).endsWith(":stop")) {
                 stopStarted.resolve();
                 await releaseStop.promise;
-                return reply({});
+                return reply({ status: "STOPPED" });
             }
             if (init?.method === "GET") {
                 readStarted.resolve();
@@ -148,7 +148,7 @@ describe("preview review regressions", () => {
         });
         const session = inline(clientFor(fetch)).createSession(options);
         await session.start();
-        await expect(session.stop()).rejects.toMatchObject({ statusCode: 409 });
+        await session.stop();
         expect(session.status).toBe("stopping");
         await session.getInfo();
         expect(session.status).toBe("stopped");
@@ -185,7 +185,7 @@ describe("preview review regressions", () => {
         const fetch = vi.fn(async (input: RequestInfo | URL) => {
             if (String(input).endsWith(":stop")) {
                 ++stops;
-                return reply({});
+                return reply({ status: "STOPPED" });
             }
             if (++starts === 2) {
                 restartStarted.resolve();
@@ -198,9 +198,10 @@ describe("preview review regressions", () => {
         await session.stop();
         const restart = session.start();
         await restartStarted.promise;
-        expect(session.id).toBeNull();
-        await expect(session.stop()).rejects.toThrow("No session ID");
-        await expect(session.getInfo()).rejects.toThrow("No session ID");
+        expect(session.id).toBe("session-1");
+        await expect(session.stop()).rejects.toThrow("starting state");
+        await expect(session.say("Hi")).rejects.toThrow("starting state");
+        await expect(session.start()).rejects.toThrow("starting state");
         releaseRestart.resolve();
         expect(await restart).toBe("session-2");
         expect(stops).toBe(1);

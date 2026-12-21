@@ -19,8 +19,13 @@ import type {
 } from "./types.js";
 
 export interface SessionBackend {
-    start?(): Promise<{ id: string; status: "starting" | "running" }>;
-    stop(id: string): Promise<{ status?: string } | void>;
+    /** `status` is the server's lowercase status, or its raw value when this SDK doesn't know it. */
+    start?(): Promise<{ id: string; status: string }>;
+    /** Set for phone sessions, where a repeated start dials again. */
+    phone?: boolean;
+    /** Set when starts carry an idempotency key. */
+    keyed?: boolean;
+    stop(id: string): Promise<{ status?: string } | undefined>;
     update(id: string, config: AgentConfigUpdate): Promise<void>;
     getInfo(id: string): Promise<SessionInfo>;
     speak(id: string, text: string, options?: SayOptions): Promise<SessionActionReceipt>;
@@ -143,13 +148,9 @@ export function createStoredSession(
     let successfullyStarted = false;
     const backend: SessionBackend = {
         async start() {
-            if (payload.idempotencyKey && successfullyStarted)
-                throw new V3ValidationError(
-                    "This idempotency key already started a session; create a new handle with a new key for another session",
-                );
-            if (successfullyStarted && !payload.idempotencyKey) {
+            if (successfullyStarted) {
                 // A new unkeyed session needs a fresh token. Failed starts retain
-                // their request snapshot, and keyed starts cannot be reused.
+                // their request snapshot. AgentSession never repeats a completed keyed start.
                 if (signing) delete payload.transport.token;
                 successfullyStarted = false;
             }
@@ -175,21 +176,18 @@ export function createStoredSession(
                 signing && client.authMode === "app-credentials" && payload.transport.token
                     ? { authorization: `agora token="${payload.transport.token}"` }
                     : undefined;
-            const { data: result, rawResponse } = await ("agent_id" in payload
+            const { data: result } = await ("agent_id" in payload
                 ? client.sessions.start(payload, auth)
                 : client.sessions.startEphemeral(payload, auth)
             ).withRawResponse();
-            if (typeof result.agent_session_id !== "string" || !result.agent_session_id.trim()) {
-                throw new V3Error(rawResponse.status, result, rawResponse, {
-                    message: "Session start response is missing agent_session_id",
-                });
-            }
             successfullyStarted = true;
             return {
                 id: result.agent_session_id,
-                status: result.status === "starting" || result.status === "idle" ? "starting" : "running",
+                status: typeof result.status === "string" && result.status.trim() ? result.status : "running",
             };
         },
+        phone: telephony !== undefined,
+        keyed: payload.idempotencyKey !== undefined,
         ...sessionControls(client),
     };
     return new AgentSession({

@@ -9,7 +9,7 @@ import { BasicAuth } from "./core/auth/BasicAuth.js";
 import { validateBasicCredentials, validatePublicAuthorization } from "./core/auth/publicAuthorization.js";
 import { Area, CNAPIPath, GlobalAPIPath, Pool } from "./core/domain/index.js";
 import { isInternalHeader } from "./core/publicHeaders.js";
-import { V3Error } from "./v3/errors.js";
+import { isSessionEnded, isSessionStopping } from "./v3/session-lifecycle.js";
 
 const API_BASE_URL_ENV = "AGORA_AGENTS_API_BASE_URL";
 const DEFAULT_PLATFORM_ORIGIN = "https://agents.api.agora.io";
@@ -285,8 +285,8 @@ export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends V3Client {
      * button) without holding an `AgentSession` reference. Create a client with the
      * same credentials used to start the agent and call this method.
      *
-     * If the agent has already stopped (e.g., timed out or crashed), this method
-     * returns successfully rather than throwing.
+     * If the agent has already stopped (e.g., timed out or crashed) or is already
+     * stopping, this method returns successfully rather than throwing.
      *
      * @param agentId - The agent instance ID returned by `AgentSession.start()`
      *
@@ -299,9 +299,7 @@ export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends V3Client {
         try {
             await this.sessions.stop({ agentSessionId: agentId });
         } catch (error) {
-            if (error instanceof V3Error && error.statusCode === 404) {
-                return; // Agent already stopped — treat as success
-            }
+            if (isSessionEnded(error) || isSessionStopping(error)) return;
             throw error;
         }
     }

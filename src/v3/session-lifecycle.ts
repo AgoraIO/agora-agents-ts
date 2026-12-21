@@ -7,7 +7,7 @@ import type { BaseRequestOptions } from "../BaseClient.js";
 import type { HttpResponsePromise } from "../core/fetcher/HttpResponsePromise.js";
 import { HttpResponsePromise as ResponsePromise } from "../core/fetcher/HttpResponsePromise.js";
 import type { RawResponse } from "../core/fetcher/RawResponse.js";
-import { V3Error, V3ValidationError } from "./errors.js";
+import { V3ConnectionError, V3Error, V3ValidationError } from "./errors.js";
 import type * as Schema from "./session-schema.js";
 import { omit, segment, type V3Transport, validateIdempotencyKey } from "./transport.js";
 
@@ -62,26 +62,38 @@ export function normalizeSessionStatus(value: unknown): Schema.SessionStatus | u
     return SESSION_STATUSES.includes(status as Schema.SessionStatus) ? (status as Schema.SessionStatus) : undefined;
 }
 
+/** The session no longer exists or has ended. A 404 for the route itself says nothing about the session. */
+export function isSessionEnded(error: unknown): boolean {
+    if (!(error instanceof V3Error)) return false;
+    if (error.statusCode === 404) return error.reason === undefined || error.reason === "TaskNotFound";
+    return error.statusCode === 409 && error.reason === "TaskNotRunning";
+}
+
+/** A stop request found the session already stopping. */
+export function isSessionStopping(error: unknown): boolean {
+    return error instanceof V3Error && error.statusCode === 409 && error.reason === "TaskConflict";
+}
+
+/** The start request failed without telling us whether the service created a session. */
+export function isAmbiguousStart(error: unknown): boolean {
+    if (error instanceof V3ConnectionError) return true;
+    return error instanceof V3Error && (error.statusCode === 504 || error.statusCode < 300);
+}
+
 export function normalizeSessionStart(value: unknown, rawResponse: RawResponse): Schema.SessionStartResponse {
     const data = value as Record<string, unknown>;
-    const status = normalizeSessionStatus(data?.status);
-    const timestamp = data?.create_ts ?? data?.created_at;
-    if (
-        !data ||
-        typeof data.agent_session_id !== "string" ||
-        !data.agent_session_id.trim() ||
-        status === undefined ||
-        typeof timestamp !== "number" ||
-        !Number.isInteger(timestamp) ||
-        timestamp < 0
-    )
-        throw new V3Error(rawResponse.status, value, rawResponse, { message: "Invalid session start response" });
+    // The session exists once the response names it. Rejecting any other field would lose the only
+    // handle to it, so unknown statuses and unexpected timestamps pass through unchanged.
+    if (!data || typeof data.agent_session_id !== "string" || !data.agent_session_id.trim())
+        throw new V3Error(rawResponse.status, value, rawResponse, {
+            message: "Session start response is missing agent_session_id",
+        });
     const { created_at: _createdAt, ...rest } = data;
     return {
         ...rest,
         agent_session_id: data.agent_session_id,
-        status,
-        create_ts: timestamp,
+        status: normalizeSessionStatus(data.status) ?? data.status,
+        create_ts: data.create_ts ?? data.created_at,
         stop_ts: (data.stop_ts as number | null | undefined) ?? null,
         failure: (data.failure as Schema.Failure | null | undefined) ?? null,
     } as Schema.SessionStartResponse;

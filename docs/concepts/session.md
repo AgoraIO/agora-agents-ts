@@ -40,11 +40,11 @@ idle ──► starting ──► running ──► stopping ──► stopped
 | `idle` | Session created but not yet started |
 | `starting` | `start()` called; waiting for the API response |
 | `running` | Agent is active in the channel; you can call `say()`, `interrupt()`, `update()` |
-| `stopping` | `stop()` called; waiting for the agent to leave |
+| `stopping` | Stop accepted; waiting for the agent to leave |
 | `stopped` | Agent has left the channel; session is finished |
-| `error` | An unrecoverable error occurred during `start()` or `stop()` |
+| `error` | The session failed, or a `start()` or `stop()` request failed |
 
-Read the current state with `session.status`.
+Read the current state with `session.status`. If the service reports a status this SDK version doesn't know, you get that value unchanged. See [stop and restart](../reference/session.md#stop-and-restart) for what to do after a failed request.
 
 ## Methods
 
@@ -53,7 +53,7 @@ All interaction methods require the session to be in the `running` state.
 | Method | Returns | Description |
 |---|---|---|
 | `start()` | `Promise<string>` | Start the agent. Transitions `idle → starting → running`. Returns the `agentId`. |
-| `stop()` | `Promise<void>` | Stop the agent. Transitions `running → stopping → stopped`. Handles already-stopped agents gracefully. |
+| `stop()` | `Promise<void>` | Stop the agent. Resolves when the stop is accepted, so the status is usually `stopping`. Succeeds if the session already ended, and can be retried if the request fails. |
 | `say(text, options?)` | `Promise<void>` | Instruct the agent to speak `text`. Optional `priority` and `interruptable` fields. |
 | `interrupt()` | `Promise<void>` | Interrupt the agent's current speech. |
 | `update(config)` | `Promise<void>` | Update the agent configuration mid-session (LLM params, TTS, etc.). |
@@ -149,7 +149,7 @@ await session.stop();
 
 | Property | Type | Description |
 |---|---|---|
-| `status` | `"idle" \| "starting" \| "running" \| "stopping" \| "stopped" \| "error"` | Current state |
+| `status` | `AgentSessionStatus` | Current state |
 | `id` | `string \| null` | Agent ID (available after `start()` resolves) |
 | `agent` | `Agent` | The agent configuration this session was created from |
 | `appId` | `string` | The App ID for this session |

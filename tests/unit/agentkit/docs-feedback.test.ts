@@ -357,6 +357,7 @@ describe("Platform docs feedback", () => {
                 remoteUids: ["2"],
             });
             await session.start();
+            fetch.mockResolvedValueOnce(new Response(JSON.stringify({ status: "stopped" }), { status: 200 }));
             await session.stop();
             fetch.mockResolvedValueOnce(new Response(JSON.stringify({ reason: "TemporaryFailure" }), { status: 503 }));
             await expect(session.start()).rejects.toThrow();

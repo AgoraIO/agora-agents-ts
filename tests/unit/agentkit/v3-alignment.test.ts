@@ -230,9 +230,7 @@ describe("engineering public contract", () => {
         expect(result.rawResponse.headers.get("Idempotent-Replayed")).toBe("true");
     });
     it.each([
-        [404, "TaskNotFound", "error"],
-        [409, "TaskConflict", "stopping"],
-        [409, "TaskNotRunning", "stopped"],
+        [404, "NotFound", "error"],
         [409, "Other", "error"],
     ] as const)("propagates stop errors %s even from STARTING", async (status, reason, expected) => {
         const { client } = setup([reply(stored), reply(start), reply({ reason }, status)]);

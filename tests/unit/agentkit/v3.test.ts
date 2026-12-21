@@ -862,7 +862,7 @@ describe("configuration lifecycle", () => {
                 start_ts: 123,
                 analysis: { result: { resolved: true } },
             }),
-            response({}),
+            response({ status: "stopped" }),
         ]);
         const stored = await SavedAgent.get(client, "agent-1");
         const options = {
@@ -1004,7 +1004,7 @@ describe("configuration lifecycle", () => {
         }
         expect(fetch).not.toHaveBeenCalled();
     });
-    it("propagates TaskNotFound stop responses", async () => {
+    it("treats a TaskNotFound stop response as an ended session", async () => {
         const { client, fetch } = setup([
             response({ agent_session_id: "s", status: "running", created_at: 1 }, 201),
             response({ reason: "TaskNotFound" }, 404),
@@ -1013,8 +1013,8 @@ describe("configuration lifecycle", () => {
             .withVariable("choice", { type: "bool" })
             .createSession({ channel: "room", agentUid: "1", remoteUids: ["2"] });
         await session.start();
-        await expect(session.stop()).rejects.toMatchObject({ statusCode: 404, body: { reason: "TaskNotFound" } });
-        expect(session.status).toBe("error");
+        await session.stop();
+        expect(session.status).toBe("stopped");
         expect(fetch).toHaveBeenCalledTimes(2);
     });
 });
