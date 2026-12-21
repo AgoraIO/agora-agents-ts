@@ -351,7 +351,7 @@ export type CallOptions = Pick<
     callPolicy?: import("../v3/types.js").CallPolicy;
 };
 
-/** Platform session status. The GA contract uses lowercase values. */
+/** Platform session status. The v3 API contract uses lowercase values. */
 export type SessionStatus = import("../v3/types.js").SessionStatus;
 
 /** Platform session from `GET /sessions/{agent_session_id}`, including optional extraction analysis. */

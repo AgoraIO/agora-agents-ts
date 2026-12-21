@@ -131,7 +131,7 @@ const session = agent.createSession({
 
 Region constants now use lowercase values. Choose `global`, `north_america`, `europe`, `asia`, `india`, or `japan`. Only `global` allows excluding one non-global region.
 
-**Rollout pending.** The engineering OpenAPI file omits this field. Confirm backend support before relying on regional restrictions.
+**Rollout pending.** The v3 API contract omits this field. Confirm backend support before relying on regional restrictions.
 
 ## RTC media encryption
 

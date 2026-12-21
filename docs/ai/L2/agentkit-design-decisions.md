@@ -1,4 +1,4 @@
-# GrillMe decisions
+# AgentKit design decisions
 
 Read before changing builder ownership, aliases or defaults. These are the TypeScript consequences of the shared decisions in the Fern configuration repository.
 

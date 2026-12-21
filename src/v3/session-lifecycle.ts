@@ -1,6 +1,6 @@
-/** Session lifecycle and action adapter for the Platform GA contract.
+/** Session lifecycle and action adapter for the v3 API contract.
  * Generated schema remains intact; this adapter validates requests, normalizes rollout start
- * responses (uppercase statuses, `created_at`) to the GA `Session` and exposes the
+ * responses (uppercase statuses, `created_at`) to the v3 `Session` and exposes the
  * `:stop`, `:speak`, `:inject` and `:interrupt` actions.
  */
 import type { BaseRequestOptions } from "../BaseClient.js";

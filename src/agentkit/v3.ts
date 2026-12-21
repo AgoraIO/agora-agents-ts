@@ -560,7 +560,7 @@ export function savePatch(previous: V3.AgentResponse, desired: V3.AgentCreateReq
         }
         if (module && object(next.credential)) {
             if (next.credential.mode === "managed") {
-                // Managed credentials have no fields. Clause GA rejects "fields": null on
+                // Managed credentials have no fields. The v3 API rejects "fields": null on
                 // PATCH /agents/{id}; {"mode":"managed"} replaces a previous BYOK credential whole.
                 const { fields: _fields, ...managed } = next.credential;
                 result.credential = managed;

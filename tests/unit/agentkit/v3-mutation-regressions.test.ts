@@ -83,7 +83,7 @@ describe("PreconditionFailedError.latest() reload path", () => {
     });
 });
 
-// Clause GA rejects "fields": null on PATCH /agents/{id}; managed credentials are {"mode":"managed"}.
+// The v3 API rejects "fields": null on PATCH /agents/{id}; managed credentials are {"mode":"managed"}.
 describe("managed credentials on SavedAgent.update", () => {
     const byokSnapshot = {
         agent_id: "a1",

@@ -27,7 +27,7 @@ import type * as V3 from "../../../src/v3/types.js";
 const reply = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
     new Response(JSON.stringify(body), {
         status,
-        headers: { "Content-Type": "application/json", ETag: '"1"', "Agora-Request-Id": "req-ga", ...headers },
+        headers: { "Content-Type": "application/json", ETag: '"1"', "Agora-Request-Id": "req-1", ...headers },
     });
 function setup(replies: Response[] = []) {
     const fetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => replies.shift() ?? reply({}));
@@ -133,7 +133,7 @@ describe("session actions", () => {
             statusCode: 409,
             reason: "TaskNotRunning",
             detail: "Session is not running",
-            requestId: "req-ga",
+            requestId: "req-1",
         });
         expect(fetch).toHaveBeenCalledTimes(1);
     });
@@ -187,7 +187,7 @@ describe("session actions", () => {
 });
 
 describe("session lifecycle", () => {
-    it("returns the created GA Session from both starts (201)", async () => {
+    it("returns the created Session from both starts (201)", async () => {
         const created = session();
         const { client } = setup([reply(created, 201), reply({ ...created, agent_id: null, agent_name: "" }, 201)]);
         const transport = { type: "rtc" as const, channel: "room", uid: "1", subscribe_uids: ["2"] };
@@ -233,7 +233,7 @@ describe("session lifecycle", () => {
         });
         const error = await handle.start().catch((e: unknown) => e);
         expect(error).toBeInstanceOf(IdempotencyKeyConflictError);
-        expect(error).toMatchObject({ statusCode: 409, reason: "IdempotencyKeyConflict", requestId: "req-ga" });
+        expect(error).toMatchObject({ statusCode: 409, reason: "IdempotencyKeyConflict", requestId: "req-1" });
         expect(handle.status).toBe("error");
     });
 
@@ -254,7 +254,7 @@ describe("session lifecycle", () => {
         await expect(client.sessions.list({}, { queryParams: { order: "create_ts.desc" } })).rejects.toThrow("order");
     });
 
-    it("accepts 72-hour lifecycles and the GA RTC limits", async () => {
+    it("accepts 72-hour lifecycles and the RTC limits", async () => {
         const { client, fetch } = setup([reply(session(), 201)]);
         await new Agent({ client })
             .createSession({ channel: "c".repeat(64), agentUid: 2147483647, remoteUids: [1], maxDuration: 259200 })
@@ -271,7 +271,7 @@ describe("session lifecycle", () => {
 });
 
 describe("realtime pipeline", () => {
-    it("puts turn detection and silence on the realtime pipeline with GA sensitivity values", async () => {
+    it("puts turn detection and silence on the realtime pipeline with the contract sensitivity values", async () => {
         const { client } = setup();
         const agent = buildV3Agent(
             new Agent({ client })
