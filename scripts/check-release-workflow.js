@@ -25,11 +25,21 @@ if (compatDependency !== `^${rootVersion}`) {
     fail(`Compat package dependency on agora-agents (${compatDependency}) must be ^${rootVersion}.`);
 }
 
+if (!rootVersion.startsWith("2.")) {
+    fail(`Package version (${rootVersion}) must be 2.x on the v2 maintenance branch.`);
+}
+
 const releaseWorkflow = fs.readFileSync(".github/workflows/release.yml", "utf8");
 const requiredWorkflowMarkers = [
     ["contents: write", "release workflow must have contents: write so it can create GitHub releases"],
     ["gh release create", "release workflow must create a GitHub release when one does not exist"],
     ["gh release edit", "release workflow must update an existing GitHub release"],
+    ["--latest=false", "release workflow must not mark a v2 patch as latest once a newer major is stable"],
+    ["scripts/npm-dist-tag.js", "release workflow must choose the npm dist-tag for v2 patches"],
+    [
+        'npm publish --access public --tag "$NPM_DIST_TAG"',
+        "release workflow must publish with an explicit npm dist-tag",
+    ],
     ["release_notes.md", "release workflow must generate and use a release notes file"],
 ];
 
