@@ -12,6 +12,7 @@ import {
     SpeechmaticsSTT,
     secretRef,
 } from "../../../src/index.js";
+import { cascadedAgent } from "./cascaded.js";
 
 const vendors = (key: string) => [
     new AssemblyAISTT({ apiKey: key, language: "en" }),
@@ -52,8 +53,8 @@ describe("Platform provider parameters", () => {
                     ),
             );
             const client = new AgoraClient({ appId: "app", authToken: "token", area: Area.US, fetch });
-            const agent = new Agent({ client }).withStt(vendor).withTurnDetection({ language: "en-US" });
-            await new Agent({ client })
+            const agent = cascadedAgent({ client }).withStt(vendor).withTurnDetection({ language: "en-US" });
+            await cascadedAgent({ client })
                 .withStt(vendors(secretRef("asr", "key"))[index])
                 .withTurnDetection({ language: "en-US" })
                 .save();
@@ -89,8 +90,8 @@ describe("Platform provider parameters", () => {
                 ),
         );
         const client = new AgoraClient({ appId: "app", authToken: "token", area: Area.US, fetch });
-        const agent = new Agent({ client }).withTts(vendor);
-        await new Agent({ client })
+        const agent = cascadedAgent({ client }).withTts(vendor);
+        await cascadedAgent({ client })
             .withTts(
                 new SarvamTTS({ key: secretRef("tts", "key"), speaker: "anushka", targetLanguageCode: "hi-IN", model }),
             )

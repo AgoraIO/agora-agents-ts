@@ -702,9 +702,9 @@ export interface GradiumTTSOptions {
     /** Gradium voice identifier. Cannot be combined with `speakers`. */
     voiceId?: string;
     /**
-     * Two-voice speakers, sent as `params.speakers` in order. Each reply starts
+     * Speakers for Full-Duplex TTS (multi-speaker), sent as `params.speakers` in order. Each reply starts
      * with the first speaker; a `{Name}` tag in the LLM output switches voice
-     * until the next tag. Confirm multi-speaker access on the configured gateway.
+     * until the next tag. Early access: available to ephemeral sessions.
      */
     speakers?: GradiumSpeaker[];
     /** Audio sample rate in Hz */
@@ -745,7 +745,7 @@ function validateGradiumSpeakers(options: GradiumTTSOptions): void {
     }
 }
 
-/** Gradium TTS vendor. Set `speakers` for two-voice output. */
+/** Gradium TTS vendor. Set `speakers` for Full-Duplex TTS (multi-speaker). */
 export class GradiumTTS extends BaseTTS {
     private readonly options: GradiumTTSOptions;
 

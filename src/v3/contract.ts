@@ -363,29 +363,6 @@ export const contract: Record<string, any> = {
                                         required: ["vendor"],
                                     },
                                 },
-                                {
-                                    properties: {
-                                        vendor: {
-                                            not: {
-                                                enum: [
-                                                    "amazon",
-                                                    "ares",
-                                                    "assemblyai",
-                                                    "deepgram",
-                                                    "gemini",
-                                                    "google",
-                                                    "microsoft",
-                                                    "openai",
-                                                    "rtzr",
-                                                    "sarvam",
-                                                    "smallestai",
-                                                    "speechmatics",
-                                                    "xai",
-                                                ],
-                                            },
-                                        },
-                                    },
-                                },
                             ],
                         },
                         {
@@ -1272,6 +1249,9 @@ export const contract: Record<string, any> = {
                             format: "uuid",
                         },
                         type: "array",
+                        minItems: 1,
+                        maxItems: 100,
+                        uniqueItems: true,
                     },
                 ],
                 title: "From",
@@ -1390,24 +1370,10 @@ export const contract: Record<string, any> = {
                 ],
             },
             tts: {
-                anyOf: [
-                    {
-                        $ref: "#/components/schemas/TtsInput",
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
+                $ref: "#/components/schemas/TtsInput",
             },
             llm: {
-                anyOf: [
-                    {
-                        $ref: "#/components/schemas/LlmInput",
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
+                $ref: "#/components/schemas/LlmInput",
             },
             silence_config: {
                 anyOf: [
@@ -1422,7 +1388,7 @@ export const contract: Record<string, any> = {
         },
         additionalProperties: false,
         type: "object",
-        required: ["mode"],
+        required: ["mode", "llm", "tts"],
         title: "CascadedPipelineInput",
     },
     ContactInput: {
@@ -1638,6 +1604,8 @@ export const contract: Record<string, any> = {
                 type: "string",
                 pattern: "^(?![mM][cC][pP])[A-Za-z][A-Za-z0-9]{0,63}$",
                 title: "Name",
+                minLength: 1,
+                maxLength: 64,
             },
             description: {
                 type: "string",
@@ -1738,6 +1706,9 @@ export const contract: Record<string, any> = {
         type: "object",
         required: ["mode"],
         title: "ImmediateSchedule",
+        dependentRequired: {
+            days: ["timezone"],
+        },
     },
     InboundCallPolicy: {
         type: "object",
@@ -1879,10 +1850,12 @@ export const contract: Record<string, any> = {
             keywords: {
                 items: {
                     type: "string",
+                    minLength: 1,
                 },
                 type: "array",
                 title: "Keywords",
                 maxItems: 128,
+                minItems: 1,
             },
         },
         additionalProperties: false,
@@ -2047,26 +2020,6 @@ export const contract: Record<string, any> = {
                                         required: ["vendor"],
                                     },
                                 },
-                                {
-                                    properties: {
-                                        vendor: {
-                                            not: {
-                                                enum: [
-                                                    "amazon",
-                                                    "azure",
-                                                    "anthropic",
-                                                    "custom",
-                                                    "dify",
-                                                    "gemini",
-                                                    "vertexai",
-                                                    "groq",
-                                                    "openai",
-                                                    "xai",
-                                                ],
-                                            },
-                                        },
-                                    },
-                                },
                             ],
                         },
                         {
@@ -2228,6 +2181,7 @@ export const contract: Record<string, any> = {
                             type: "string",
                         },
                         type: "object",
+                        maxProperties: 32,
                     },
                     {
                         type: "null",
@@ -2240,8 +2194,11 @@ export const contract: Record<string, any> = {
                     {
                         items: {
                             type: "string",
+                            enum: ["text", "image", "audio"],
                         },
                         type: "array",
+                        minItems: 1,
+                        maxItems: 3,
                     },
                     {
                         type: "null",
@@ -2254,8 +2211,11 @@ export const contract: Record<string, any> = {
                     {
                         items: {
                             type: "string",
+                            enum: ["text", "audio"],
                         },
                         type: "array",
+                        minItems: 1,
+                        maxItems: 2,
                     },
                     {
                         type: "null",
@@ -2324,6 +2284,8 @@ export const contract: Record<string, any> = {
                 type: "string",
                 pattern: "^[A-Za-z0-9]{1,48}$",
                 title: "Name",
+                minLength: 1,
+                maxLength: 48,
             },
             endpoint: {
                 type: "string",
@@ -2366,6 +2328,7 @@ export const contract: Record<string, any> = {
                             minLength: 1,
                         },
                         type: "array",
+                        uniqueItems: true,
                     },
                     {
                         type: "null",
@@ -2721,6 +2684,9 @@ export const contract: Record<string, any> = {
                             },
                         },
                         type: "object",
+                        propertyNames: {
+                            pattern: "^[a-z][a-z0-9_]{0,63}$",
+                        },
                     },
                     {
                         type: "null",
@@ -2813,6 +2779,9 @@ export const contract: Record<string, any> = {
                             },
                         },
                         type: "object",
+                        propertyNames: {
+                            pattern: "^[a-z][a-z0-9_]{0,63}$",
+                        },
                     },
                     {
                         type: "null",
@@ -3907,6 +3876,9 @@ export const contract: Record<string, any> = {
                             },
                         },
                         type: "object",
+                        propertyNames: {
+                            pattern: "^[a-z][a-z0-9_]{0,63}$",
+                        },
                     },
                     {
                         type: "null",
@@ -4996,35 +4968,6 @@ export const contract: Record<string, any> = {
                                         required: ["vendor"],
                                     },
                                 },
-                                {
-                                    properties: {
-                                        vendor: {
-                                            not: {
-                                                enum: [
-                                                    "amazon",
-                                                    "cartesia",
-                                                    "deepgram",
-                                                    "elevenlabs",
-                                                    "fishaudio",
-                                                    "gemini",
-                                                    "generic_http",
-                                                    "google",
-                                                    "gradium",
-                                                    "microsoft",
-                                                    "minimax",
-                                                    "mistral",
-                                                    "murf",
-                                                    "openai",
-                                                    "rime",
-                                                    "sarvam",
-                                                    "smallestai",
-                                                    "typecast",
-                                                    "xai",
-                                                ],
-                                            },
-                                        },
-                                    },
-                                },
                             ],
                         },
                         {
@@ -5309,6 +5252,7 @@ export const contract: Record<string, any> = {
                             type: "string",
                         },
                         type: "object",
+                        maxProperties: 32,
                     },
                     {
                         type: "null",
@@ -5553,6 +5497,7 @@ export const contract: Record<string, any> = {
                         type: "array",
                         maxItems: 100,
                         minItems: 1,
+                        uniqueItems: true,
                     },
                     {
                         type: "null",
@@ -5653,6 +5598,9 @@ export const contract: Record<string, any> = {
                             },
                         },
                         type: "object",
+                        propertyNames: {
+                            pattern: "^[a-z][a-z0-9_]{0,63}$",
+                        },
                     },
                     {
                         type: "null",
@@ -5703,6 +5651,8 @@ export const contract: Record<string, any> = {
                 anyOf: [
                     {
                         type: "string",
+                        minLength: 1,
+                        maxLength: 255,
                     },
                     {
                         type: "null",
@@ -5765,6 +5715,9 @@ export const contract: Record<string, any> = {
                             },
                         },
                         type: "object",
+                        propertyNames: {
+                            pattern: "^[a-z][a-z0-9_]{0,63}$",
+                        },
                     },
                     {
                         type: "null",
@@ -5955,29 +5908,6 @@ export const contract: Record<string, any> = {
                                 {
                                     not: {
                                         required: ["vendor"],
-                                    },
-                                },
-                                {
-                                    properties: {
-                                        vendor: {
-                                            not: {
-                                                enum: [
-                                                    "amazon",
-                                                    "ares",
-                                                    "assemblyai",
-                                                    "deepgram",
-                                                    "gemini",
-                                                    "google",
-                                                    "microsoft",
-                                                    "openai",
-                                                    "rtzr",
-                                                    "sarvam",
-                                                    "smallestai",
-                                                    "speechmatics",
-                                                    "xai",
-                                                ],
-                                            },
-                                        },
                                     },
                                 },
                             ],
@@ -6488,26 +6418,10 @@ export const contract: Record<string, any> = {
                 default: null,
             },
             tts: {
-                anyOf: [
-                    {
-                        $ref: "#/components/schemas/AgentRequest_TtsInput",
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
-                default: null,
+                $ref: "#/components/schemas/AgentRequest_TtsInput",
             },
             llm: {
-                anyOf: [
-                    {
-                        $ref: "#/components/schemas/AgentRequest_LlmInput",
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
-                default: null,
+                $ref: "#/components/schemas/AgentRequest_LlmInput",
             },
             silence_config: {
                 anyOf: [
@@ -6521,7 +6435,7 @@ export const contract: Record<string, any> = {
                 default: null,
             },
         },
-        required: ["mode"],
+        required: ["mode", "llm", "tts"],
         title: "CascadedPipelineInput",
         type: "object",
     },
@@ -6935,6 +6849,8 @@ export const contract: Record<string, any> = {
                 pattern: "^(?![mM][cC][pP])[A-Za-z][A-Za-z0-9]{0,63}$",
                 title: "Name",
                 type: "string",
+                minLength: 1,
+                maxLength: 64,
             },
             description: {
                 maxLength: 1024,
@@ -7115,10 +7031,12 @@ export const contract: Record<string, any> = {
             keywords: {
                 items: {
                     type: "string",
+                    minLength: 1,
                 },
                 title: "Keywords",
                 type: "array",
                 maxItems: 128,
+                minItems: 1,
             },
         },
         required: ["mode", "keywords"],
@@ -7250,26 +7168,6 @@ export const contract: Record<string, any> = {
                                 {
                                     not: {
                                         required: ["vendor"],
-                                    },
-                                },
-                                {
-                                    properties: {
-                                        vendor: {
-                                            not: {
-                                                enum: [
-                                                    "amazon",
-                                                    "azure",
-                                                    "anthropic",
-                                                    "custom",
-                                                    "dify",
-                                                    "gemini",
-                                                    "vertexai",
-                                                    "groq",
-                                                    "openai",
-                                                    "xai",
-                                                ],
-                                            },
-                                        },
                                     },
                                 },
                             ],
@@ -7441,6 +7339,7 @@ export const contract: Record<string, any> = {
                             type: "string",
                         },
                         type: "object",
+                        maxProperties: 32,
                     },
                     {
                         type: "null",
@@ -7454,8 +7353,11 @@ export const contract: Record<string, any> = {
                     {
                         items: {
                             type: "string",
+                            enum: ["text", "image", "audio"],
                         },
                         type: "array",
+                        minItems: 1,
+                        maxItems: 3,
                     },
                     {
                         type: "null",
@@ -7469,8 +7371,11 @@ export const contract: Record<string, any> = {
                     {
                         items: {
                             type: "string",
+                            enum: ["text", "audio"],
                         },
                         type: "array",
+                        minItems: 1,
+                        maxItems: 2,
                     },
                     {
                         type: "null",
@@ -7748,6 +7653,8 @@ export const contract: Record<string, any> = {
                 pattern: "^[A-Za-z0-9]{1,48}$",
                 title: "Name",
                 type: "string",
+                minLength: 1,
+                maxLength: 48,
             },
             endpoint: {
                 maxLength: 2048,
@@ -7791,6 +7698,7 @@ export const contract: Record<string, any> = {
                             type: "string",
                         },
                         type: "array",
+                        uniqueItems: true,
                     },
                     {
                         type: "null",
@@ -8397,35 +8305,6 @@ export const contract: Record<string, any> = {
                                         required: ["vendor"],
                                     },
                                 },
-                                {
-                                    properties: {
-                                        vendor: {
-                                            not: {
-                                                enum: [
-                                                    "amazon",
-                                                    "cartesia",
-                                                    "deepgram",
-                                                    "elevenlabs",
-                                                    "fishaudio",
-                                                    "gemini",
-                                                    "generic_http",
-                                                    "google",
-                                                    "gradium",
-                                                    "microsoft",
-                                                    "minimax",
-                                                    "mistral",
-                                                    "murf",
-                                                    "openai",
-                                                    "rime",
-                                                    "sarvam",
-                                                    "smallestai",
-                                                    "typecast",
-                                                    "xai",
-                                                ],
-                                            },
-                                        },
-                                    },
-                                },
                             ],
                         },
                         {
@@ -8715,6 +8594,7 @@ export const contract: Record<string, any> = {
                             type: "string",
                         },
                         type: "object",
+                        maxProperties: 32,
                     },
                     {
                         type: "null",
@@ -9180,6 +9060,7 @@ export const contract: Record<string, any> = {
                         maxItems: 100,
                         minItems: 1,
                         type: "array",
+                        uniqueItems: true,
                     },
                     {
                         type: "null",
@@ -9261,6 +9142,7 @@ export const contract: Record<string, any> = {
                         maxItems: 100,
                         minItems: 1,
                         type: "array",
+                        uniqueItems: true,
                     },
                     {
                         type: "null",
@@ -9612,6 +9494,7 @@ export const contract: Record<string, any> = {
                 exclusiveMinimum: 0,
                 maximum: 2147483647,
                 title: "Max Tokens",
+                minimum: 1,
             },
             max_output_tokens: {
                 oneOf: [
@@ -9626,12 +9509,14 @@ export const contract: Record<string, any> = {
                     },
                 ],
                 title: "Max Output Tokens",
+                minimum: 1,
             },
             sample_rate: {
                 type: "integer",
                 exclusiveMinimum: 0,
                 maximum: 2147483647,
                 title: "Sample Rate",
+                minimum: 1,
             },
             project_id: {
                 type: "string",

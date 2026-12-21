@@ -13,6 +13,7 @@ import {
     SavedAgent,
     secretRef,
 } from "../../../src/index.js";
+import { cascadedAgent } from "./cascaded.js";
 
 const response = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ETag: '"next"' } });
@@ -34,7 +35,7 @@ const started = { agent_session_id: "session", status: "RUNNING", create_ts: 1 }
 describe("latest public contract", () => {
     it("maps multipart credentials from public Amazon builders without storing inline secrets", async () => {
         const { client, fetch } = setup([response(saved)]);
-        const config = new Agent({ client })
+        const config = cascadedAgent({ client })
             .withStt(
                 new AmazonSTT({
                     accessKey: secretRef("aws", "id"),
@@ -73,7 +74,7 @@ describe("latest public contract", () => {
     });
     it("maps the public Bedrock builder's top-level multipart credentials", async () => {
         const { client, fetch } = setup([response(saved)]);
-        const config = new Agent({ client }).withLlm(
+        const config = cascadedAgent({ client }).withLlm(
             new AmazonBedrock({
                 accessKey: secretRef("aws", "id"),
                 secretKey: secretRef("aws", "secret"),
@@ -93,7 +94,7 @@ describe("latest public contract", () => {
     });
     it("rejects inline saved credentials but accepts the same builder for ephemeral sessions with automatic UID", async () => {
         const { client, fetch } = setup([response(started)]);
-        const config = new Agent({ client }).withLlm(
+        const config = cascadedAgent({ client }).withLlm(
             new OpenAI({ apiKey: "inline", url: "https://api.openai.com/v1/chat/completions", model: "gpt-4o-mini" }),
         );
         await expect(config.save()).rejects.toThrow();
@@ -245,7 +246,7 @@ describe("latest public contract", () => {
         });
         expect(body(fetch, 1).sip_trunk.allowed_ips).toEqual(["203.0.113.1"]);
     });
-    it("does not turn release region availability into a preview SDK gate", async () => {
+    it("saves and starts in the CN region with an explicit base URL", async () => {
         const fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
             response(init?.method === "POST" && String(_input).endsWith("/sessions") ? started : saved),
         );
@@ -255,13 +256,12 @@ describe("latest public contract", () => {
             appCertificate: "cert",
             authToken: "token",
             fetch,
+            v3: { baseUrl: "https://cn.example" },
         });
         const handle = await new Agent({ client }).save({ name: "Support" });
         await handle.createSession({ channel: "room", remoteUids: ["2"] }).start();
         expect(fetch).toHaveBeenCalledTimes(2);
-        expect(String(fetch.mock.calls[1][0])).toContain(
-            "preview.ai.agora.io/conversational-ai/v1/projects/app/sessions",
-        );
+        expect(String(fetch.mock.calls[1][0])).toBe("https://cn.example/conversational-ai/v1/projects/app/sessions");
     });
     it("returns the current typed PATCH response", async () => {
         const { client } = setup([response(started)]);

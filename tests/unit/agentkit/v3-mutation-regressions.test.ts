@@ -27,7 +27,7 @@ const call = (fetch: ReturnType<typeof vi.fn>, i = 0) => ({
     init: fetch.mock.calls[i][1] as RequestInit,
 });
 const body = (fetch: ReturnType<typeof vi.fn>, i = 0) => JSON.parse(call(fetch, i).init.body as string);
-const base = "https://preview.ai.agora.io/conversational-ai/v1/projects/app";
+const base = "https://agents.api.agora.io/v1/projects/app";
 const stale = () => reply({ detail: "stale etag", reason: "PreconditionFailed" }, 412);
 
 // TS-12: PreconditionFailedError.latest() must reload the exact resource that failed.
@@ -83,7 +83,7 @@ describe("PreconditionFailedError.latest() reload path", () => {
     });
 });
 
-// Clause GA rejects "fields": null on PATCH /agents/{id}; managed credentials are {"mode":"managed"}.
+// The v3 API rejects "fields": null on PATCH /agents/{id}; managed credentials are {"mode":"managed"}.
 describe("managed credentials on SavedAgent.update", () => {
     const byokSnapshot = {
         agent_id: "a1",
@@ -169,5 +169,37 @@ describe("managed credentials on SavedAgent.update", () => {
         } as unknown as V3.AgentCreateRequest;
         savePatch({ agent_id: "a1", agent_name: "Support" } as unknown as V3.AgentResponse, desired);
         expect(credential).toEqual({ mode: "managed", fields: { api_key: "x" } });
+    });
+});
+
+describe("realtime turn detection updates", () => {
+    const patchTurns = (saved: object, turns?: object) => {
+        const pipeline = (turn_detection?: object) => ({
+            mode: "realtime",
+            mllm: { vendor: "openai", credential: { mode: "byok", fields: { api_key: "$secrets.s.k" } } },
+            ...(turn_detection && { turn_detection }),
+        });
+        const previous = { agent_id: "a1", agent_name: "A", pipeline: pipeline(saved) };
+        const desired = { agent_name: "A", pipeline: pipeline(turns) };
+        return (savePatch(previous as any, desired as any) as any).pipeline.turn_detection;
+    };
+    const saved = { type: "server_vad", threshold: 0.5, silence_duration_ms: 500, prefix_padding_ms: null };
+
+    it("clears dropped fields of the same type", () => {
+        expect(patchTurns(saved, { type: "server_vad", threshold: 0.7 })).toEqual({
+            type: "server_vad",
+            threshold: 0.7,
+            silence_duration_ms: null,
+        });
+    });
+    it("sends no nulls when nothing was dropped", () => {
+        const same = { type: "server_vad", threshold: 0.5, silence_duration_ms: 500 };
+        expect(patchTurns(saved, same)).toEqual(same);
+    });
+    it("sends only the new variant when the type changes", () => {
+        expect(patchTurns(saved, { type: "semantic_vad" })).toEqual({ type: "semantic_vad" });
+    });
+    it("clears the whole setting when it is removed", () => {
+        expect(patchTurns(saved)).toBeNull();
     });
 });

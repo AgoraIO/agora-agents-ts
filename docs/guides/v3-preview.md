@@ -1,13 +1,77 @@
 ---
-title: Stored-agent API transport
-description: Public routing, token and Basic authentication, supported configuration mappings, and update semantics.
+title: v3 guide
+description: Upgrade from v2, configure the client, and map settings to the v3 API.
 ---
 
-# Stored-agent API transport
+# v3 guide
 
-Start with [Saving agents](./saved-agents.md) for the configuration → session or saved-agent workflow. This guide covers the advanced transport, configuration mapping, and rollout limits for SDK preview `3.0.0-alpha.4`.
+Start with [Saving agents](./saved-agents.md) for the configuration, session and saved-agent workflow. This guide covers the upgrade from v2, the client setup and how settings map to the v3 API.
 
-## Migrating from v2
+## Upgrade from v2
+
+Install the new version with `npm install agora-agents`. The package name and import path stay the same. The [changelog](../../changelog.md) lists every breaking change.
+
+The v3 API isn't available in mainland China yet. Stay on v2.21 if your client uses `Area.CN`.
+
+This is a v2.21 agent:
+
+```ts
+import { Agent, AgoraClient, Area, MiniMaxTTS, OpenAI } from "agora-agents";
+
+const client = new AgoraClient({ area: Area.US, appId: "app-id", appCertificate: "app-certificate" });
+
+const agent = new Agent({ client })
+  .withLlm(
+    new OpenAI({
+      model: "gpt-4o-mini",
+      systemMessages: [{ role: "system", content: "Be concise." }],
+      greetingMessage: "Hello!",
+      failureMessage: "Please wait a moment.",
+    }),
+  )
+  .withTts(new MiniMaxTTS({ model: "speech-2.6-turbo", voiceId: "English_captivating_female1" }))
+  .withMaxHistory(20)
+  .withLabels({ team: "support" })
+  .withInterruption({ enable: true, mode: "keywords", keywords_config: { trigger_keywords: ["stop"] } })
+  .withParameters({ silence_config: { timeout_ms: 10000, action: "speak", content: "Are you still there?" } });
+
+export async function run(): Promise<void> {
+  const session = agent.createSession({ channel: "room", agentUid: "1", remoteUids: ["*"] });
+  await session.start();
+  await session.say("One moment.", { priority: "APPEND", interruptable: false });
+  await session.stop();
+}
+```
+
+This is the same agent in v3:
+
+```ts
+import { Agent, AgoraClient, Area, MiniMaxTTS, OpenAI } from "agora-agents";
+
+const client = new AgoraClient({ area: Area.US, appId: "app-id", appCertificate: "app-certificate" });
+
+const agent = new Agent({ client })
+  .withInstructions("Be concise.")
+  .withGreeting("Hello!")
+  .withLlm(new OpenAI({ model: "gpt-4o-mini", failureMessage: "Please wait a moment.", maxHistory: 20 }))
+  .withTts(new MiniMaxTTS({ model: "speech-2.6-turbo", voiceId: "English_captivating_female1" }))
+  .withTurnDetection({ interruption: { mode: "keywords", keywords: ["stop"] } })
+  .withSilence({ timeoutMs: 10000, action: "speak", content: "Are you still there?" });
+
+export async function run(): Promise<void> {
+  const session = agent.createSession({
+    channel: "room",
+    agentUid: "1",
+    remoteUids: ["1001"], // The UID your user joins with
+    labels: { team: "support" },
+  });
+  await session.start();
+  await session.say("One moment.", { ifBusy: "queue", interruption: "off" });
+  await session.stop();
+}
+```
+
+Prompts, the greeting and turn-taking belong to the agent. Model settings belong to the vendor. Labels and encryption belong to the session. Pass exactly one user UID, because wildcards are rejected.
 
 The client exposes `client.agents`, `client.sessions`, `client.secrets`, `client.numbers`, `client.campaigns`. Use `agents` for saved configurations and `sessions` for individual runs.
 
@@ -32,17 +96,19 @@ Use `withMllm` with a single realtime vendor. AgentKit sets `pipeline.mode` to `
 
 `mllm.vendor` is an extensible string (for example `openai`, `azure`, `gemini`, `vertexai`, `openai_gpt_live`, `xai`, or early-access providers); Platform validates provider availability and entitlement. Supply a secret reference for a saved agent. An ephemeral session also accepts a direct provider credential. Vertex AI takes either an API key or an ADC credential string. Azure requires a `wss://` resource URL. Gemini and Vertex AI use provider-managed endpoints.
 
-Gemini 4 Live and Gemini Live Translate require preview access and RTC. Check model access with your project administrator. For an assigned gateway, set `v3.baseUrl` on a separate client or set `AGORA_AGENTS_V3_BASE_URL` for the process. The client option takes precedence. Use an origin without a path. The global and Japan origins `https://agents.api.agora.io` and `https://jp.agents.api.agora.io` use `/v1/projects/{appid}`. Other origins use the preview path `/conversational-ai/v1/projects/{appid}`. Selecting a model never changes the gateway or adds a feature header.
+[Early access providers](./preview-endpoint.md), such as Gemini 4 Live, Rime Prism and Soniox Omnio, work in ephemeral RTC sessions with no extra configuration. For an assigned gateway, set `v3.baseUrl` on a separate client or set `AGORA_AGENTS_V3_BASE_URL` for the process. The client option takes precedence. Use an origin without a path. The SDK selects the API path for the origin. Selecting a model never changes the gateway.
 
 Define function tools and MCP servers directly on the model. Remove the old advanced-feature and tool switches. A session update can replace `agent.overrides.pipeline.mllm.messages` or `params`. Send the complete replacement for each field. To change model, credentials, endpoint, Vertex project or location, or translation settings, start a new session.
 
-Audit preset and pipeline IDs, speech controls, history and turn retrieval before switching.
+V3 has no preset or AI Studio pipeline IDs, and no replacement for `getTurns()`. Set the vendors on the agent, and read the conversation with `history()`.
 
 ### Provider changes since v2.21
 
-Gradium supports ordered `speakers` in `pipeline.tts.params`. Choose either a single voice or a speaker list. Confirm access on the configured gateway before using multiple speakers. The SDK does not switch gateways automatically.
+Gradium supports ordered `speakers` in `pipeline.tts.params` (Full-Duplex TTS). Choose either a single voice or a speaker list. Speaker lists are in [early access](./preview-endpoint.md).
 
-Rime Prism speech-to-speech (`rime`), `parameters.mllm_direct_audio` and the v2 `agora-feature: avatar-actions` routing rule have no equivalent in the current Platform contract. Use v2.21 for those features until Platform support is confirmed. Rime TTS is a separate provider option.
+Rime Prism, Soniox Omnio, Fish Audio Realtime and Gemini Live Duplex are available in ephemeral sessions through [early access](./preview-endpoint.md).
+
+The v2.21 setting `parameters.mllm_direct_audio` streams the caller’s audio straight to the speech-to-speech model for lower latency. V3 has no field for it yet, so stay on v2.21 if you need it.
 
 ## Move behavioral instructions to the agent
 
@@ -120,18 +186,9 @@ The option works the same way for saved and ephemeral agents. Set it at session 
 
 ## RTC session geofencing
 
-Replace `withGeofence()` with a geofence on each RTC session. The SDK sends it under `transport.geofence` for both saved and ephemeral agents. Phone calls reject this option.
+**Not supported by the v3 API yet.** A session start that sets `geofence` fails with an API error. Stay on v2.21 if you need geofencing.
 
-```ts
-const session = agent.createSession({
-  channel: "room", remoteUids: ["2"],
-  geofence: { area: "europe" },
-});
-```
-
-Region constants now use lowercase values. Choose `global`, `north_america`, `europe`, `asia`, `india`, or `japan`. Only `global` allows excluding one non-global region.
-
-**Rollout pending.** The engineering OpenAPI file omits this field. Confirm backend support before relying on regional restrictions.
+V3 moves the setting from `withGeofence()` to the `geofence` option of `createSession()`, for saved and ephemeral agents. The region constants are now lowercase: `global`, `north_america`, `europe`, `asia`, `india` and `japan`. Only `global` accepts an excluded region. Phone calls reject the option.
 
 ## RTC media encryption
 
@@ -260,7 +317,7 @@ A retrieved handle controls only that run. It cannot start another session or re
 ## 1. Configure client
 
 ```ts
-import { Agent, AgoraClient, Area, OpenAI, SavedAgent, PreconditionFailedError, secretRef } from 'agora-agents';
+import { Agent, AgoraClient, Area, OpenAI, OpenAITTS, SavedAgent, PreconditionFailedError, secretRef } from 'agora-agents';
 
 const client = new AgoraClient({
   area: Area.US,
@@ -269,9 +326,9 @@ const client = new AgoraClient({
 });
 ```
 
-The public default is `https://preview.ai.agora.io/conversational-ai/v1/projects/{appid}`. The SDK supplies the path and project. Optional `v3.baseUrl` or `AGORA_AGENTS_V3_BASE_URL` changes the origin; the explicit option wins. A blank or whitespace-only value counts as unset, and surrounding whitespace is ignored.
+The default is `https://agents.api.agora.io/v1/projects/{appid}`. The SDK supplies the path and project. Optional `v3.baseUrl` or `AGORA_AGENTS_V3_BASE_URL` changes the origin; the explicit option wins. A blank or whitespace-only value counts as unset, and surrounding whitespace is ignored.
 
-Use app credentials for fresh ConvoAI REST tokens, supply `authToken`, or configure `customerId` and `customerSecret` for HTTP Basic authentication. Basic credentials and an explicit `authToken` are mutually exclusive; an optional App Certificate still enables RTC token signing. Do not supply internal gateway headers or `X-Studio-Region`; they are rejected before network calls. Normal custom headers, timeout, cancellation, and custom fetch remain available. See the [release notes](../../changelog.md) for current regional availability. Preview availability is release guidance rather than an SDK region restriction; existing inline-session regional routing remains intact.
+Use app credentials for fresh ConvoAI REST tokens, supply `authToken`, or configure `customerId` and `customerSecret` for HTTP Basic authentication. Basic credentials and an explicit `authToken` are mutually exclusive; an optional App Certificate still enables RTC token signing. Do not supply internal gateway headers or `X-Studio-Region`; they are rejected before network calls. Normal custom headers, timeout, cancellation, and custom fetch remain available. The v3 API isn't available in mainland China yet, so use SDK v2.21 for the CN region.
 
 ## 2. Session routing
 
@@ -286,11 +343,12 @@ const config = new Agent({ client }).withInstructions('Help {{customer}} resolve
   apiKey: secretRef('support', 'openai'),
   model: 'gpt-4o-mini',
   url: 'https://api.openai.com/v1/chat/completions',
-})).withVariable('customer', { type: 'str', required: true });
+})).withTts(new OpenAITTS({ voice: 'alloy' }))
+  .withVariable('customer', { type: 'str', required: true });
 const saved = await config.save({ name: 'Support' });
 ```
 
-This saves an LLM configuration; configure the complete supported pipeline before answering calls. Managed modules omit both top-level and nested provider URLs. The server chooses managed endpoints; BYOK endpoints are preserved. This does not promise availability of every model.
+A cascaded agent needs both an LLM and a TTS vendor. Managed modules omit both top-level and nested provider URLs. The server chooses managed endpoints; BYOK endpoints are preserved. This does not promise availability of every model.
 
 Saved BYOK credentials require explicit secret references; ephemeral input accepts inline credentials. The SDK does not create secret sets automatically. Secret set names and newly written keys use 1–64 ASCII letters, digits, or underscores. Secret values are write-only. `secretRef(set,key)` creates a validated reference string without a request. Direct conversion to the old inline wire format still rejects references, while `createSession()` uses ephemeral startup. Variables are definitions; runtime values belong to session `values`. `extract:true` requires a description. `dataPolicy.retention:'none'` disables post-call extraction.
 
@@ -313,7 +371,7 @@ try {
 
 Names are not unique. `save()` without an ID creates another agent; persist the ID and use `saved.update(config)`. Updates preserve the handle's name unless overridden, require the same client instance, fetch the current ETag, and make one conditional PATCH. The builder remains unchanged.
 
-**Full replacement and creation upsert are planned, not currently assumed.** Until confirmed available, the SDK keeps the supported merge-patch adapter: recursively null stale readable mutable fields and explicitly resubmit credentials. GET hides write-only settings, so the adapter cannot guarantee removal of every stale hidden field. Use a deliberate low-level patch or create a new agent when exact removal is required. Do not search by name as an upsert key.
+An update is a merge patch. The SDK sets the optional settings you removed to null and sends credentials again. GET hides write-only settings, so the adapter cannot guarantee removal of every stale hidden field. Use a deliberate low-level patch or create a new agent when exact removal is required. Do not search by name as an upsert key.
 
 ## Mapping supported by deployment
 
@@ -331,10 +389,10 @@ ASR interaction language follows existing builder precedence and remains separat
 
 For semantic and VAD starts, use `interruptDurationMs` and `speakingInterruptDurationMs` (120–1200 ms) and `prefixPaddingMs` (0–5000 ms). Semantic ends accept `maxWaitMs` (500–10000 ms or -1 to wait indefinitely) and `pauseStateEnabled`.
 
-SAL/voiceprint is deferred. RTM/data-channel and metrics/error-message switches are unsupported. RTC accepts matching numeric/string UID types and omitted UID or UID `0` for auto-selection, with exactly one nonzero, non-wildcard subscriber; servers awaiting rollout may reject string UIDs.
+SAL/voiceprint is deferred. RTM/data-channel and metrics/error-message switches are unsupported. RTC accepts matching numeric/string UID types and omitted UID or UID `0` for auto-selection, with exactly one nonzero, non-wildcard subscriber. The SDK sends numeric UIDs as decimal strings, such as `"1002"`, which keeps them numeric. A non-numeric UID switches the session to string user accounts.
 
 ## Source contract and maintenance
 
-The [OpenAPI handoff](../../openapi.yaml) and [JSON generation snapshot](../../src/v3/openapi.json) describe the same corrected contract, including cascaded pipelines and 24-hour idempotency. `python3 scripts/generate-v3-preview.py` regenerates wire types, resource methods, and mapping validators from that single JSON snapshot; run the repository formatter afterward. The handwritten session adapter preserves lifecycle normalization and survives regeneration. This remains a custom generator, not Fern; `.fernignore` protects the source and handoff. Schema inclusion does not claim that every rollout-dependent feature is live.
+The [OpenAPI handoff](../../openapi.yaml) and [JSON generation snapshot](../../src/v3/openapi.json) describe the same corrected contract, including cascaded pipelines and 24-hour idempotency. `python3 scripts/generate-v3-preview.py` regenerates wire types, resource methods, and mapping validators from that single JSON snapshot; run the repository formatter afterward. The handwritten session adapter preserves lifecycle normalization and survives regeneration. This remains a custom generator, not Fern; `.fernignore` protects the source and handoff.
 
 See the [36-operation reference](../reference/v3.md). Tests are mocked and examples are compiled; no live endpoint verification is claimed.

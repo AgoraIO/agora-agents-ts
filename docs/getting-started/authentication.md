@@ -24,7 +24,7 @@ const agent = new Agent({ client })
   .withInstructions('Be concise.').withLlm(new OpenAI({
     model: 'gpt-4o-mini',
   }))
-  .withTts(new MiniMaxTTS({ model: 'speech_2_6_turbo', voiceId: 'English_captivating_female1' }));
+  .withTts(new MiniMaxTTS({ model: 'speech-2.6-turbo', voiceId: 'English_captivating_female1' }));
 
 const session = agent.createSession({
   name: `conversation-${Date.now()}`,
@@ -70,7 +70,7 @@ The SDK sends `Authorization: Basic <base64(customerId:customerSecret)>`; `authM
 
 The existing public authorization/header overrides accept Agora tokens or Basic authorization. `clientId`/`clientSecret`, `username`/`password`, internal gateway headers, and `X-Studio-Region` are not public constructor options.
 
-Saved-agent/session/campaign resources use `https://preview.ai.agora.io/conversational-ai/v1/projects/{appid}` by default. Existing ordinary inline sessions retain their established endpoint routing and use the configured authentication mode.
+Agents, sessions, secrets, numbers and campaigns use `https://agents.api.agora.io/v1/projects/{appid}` with the configured authentication mode.
 
 ## Client tokens
 

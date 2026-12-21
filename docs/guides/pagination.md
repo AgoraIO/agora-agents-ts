@@ -6,7 +6,7 @@ description: Iterate over paginated list endpoints.
 
 # Pagination
 
-List endpoints are paginated. The SDK provides an iterator so you can loop over items:
+List endpoints are paginated. Use `listAll()` to loop over every item:
 
 ```typescript
 import { AgoraClient, Area } from "agora-agents";
@@ -17,53 +17,22 @@ const client = new AgoraClient({
   appCertificate: "your-app-certificate",
 });
 
-const pageableResponse = await client.agents.list({ appid: "appid" });
-
-for await (const item of pageableResponse) {
-  console.log(item);
+for await (const session of client.sessions.listAll({ limit: 100 })) {
+  console.log(session.agent_session_id, session.status);
 }
 ```
+
+`client.agents`, `client.secrets`, `client.numbers` and `client.campaigns` have the same method.
 
 ## Manual page-by-page iteration
 
 ```typescript
-let page = await client.agents.list({ appid: "appid" });
-
-while (page.hasNextPage()) {
-  page = page.getNextPage();
-}
-
-const response = page.response;
+let cursor: string | null = null;
+do {
+  const page = await client.sessions.list({ limit: 100, cursor });
+  for (const session of page.data.list) console.log(session.agent_session_id);
+  cursor = page.has_more ? page.next_cursor : null;
+} while (cursor);
 ```
 
-## Agent turn analytics
-
-`AgentSession.getTurns()` supports the Conversational AI turn analytics pagination parameters directly:
-
-```typescript
-const firstPage = await session.getTurns({ page_index: 1, page_size: 20 });
-```
-
-Use `getAllTurns()` when you want AgentKit to fetch and merge every page:
-
-```typescript
-const allTurns = await session.getAllTurns({ page_size: 20 });
-```
-
-For very long sessions, prefer page-by-page processing with `getTurns()` to avoid holding all turn data in memory.
-
-## Agent turn analytics
-
-`AgentSession.getTurns()` supports the Conversational AI turn analytics pagination parameters directly:
-
-```typescript
-const firstPage = await session.getTurns({ page_index: 1, page_size: 20 });
-```
-
-Use `getAllTurns()` when you want AgentKit to fetch and merge every page:
-
-```typescript
-const allTurns = await session.getAllTurns({ page_size: 20 });
-```
-
-For very long sessions, prefer page-by-page processing with `getTurns()` to avoid holding all turn data in memory.
+See the [v3 API reference](../reference/v3.md#pagination) for filters and limits.

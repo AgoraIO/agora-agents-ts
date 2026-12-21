@@ -109,8 +109,8 @@ export type CascadedPipelineInput = {
     avatar?: AvatarInput | null;
     turn_detection?: TurnDetection | null;
     asr?: AsrInput | null;
-    tts?: TtsInput | null;
-    llm?: LlmInput | null;
+    tts: TtsInput;
+    llm: LlmInput;
     silence_config?: SilenceConfig | null;
 };
 export type ContactInput = { phone: string; values?: { [key: string]: string | number | number | boolean } };
@@ -195,8 +195,8 @@ export type LlmInput = {
     style?: string | null;
     model?: string | null;
     headers?: { [key: string]: string } | null;
-    input_modalities?: Array<string> | null;
-    output_modalities?: Array<string> | null;
+    input_modalities?: Array<"text" | "image" | "audio"> | null;
+    output_modalities?: Array<"text" | "audio"> | null;
     max_history?: number | null;
     failure_message?: string | null;
 };
@@ -541,8 +541,8 @@ export type AgentRequest_CascadedPipelineInput = {
     avatar?: AgentRequest_AvatarInput | null;
     turn_detection?: AgentRequest_TurnDetection | null;
     asr?: AgentRequest_AsrInput | null;
-    tts?: AgentRequest_TtsInput | null;
-    llm?: AgentRequest_LlmInput | null;
+    tts: AgentRequest_TtsInput;
+    llm: AgentRequest_LlmInput;
     silence_config?: AgentRequest_SilenceConfig | null;
 };
 export type AgentRequest_CascadedPipelinePatch = {
@@ -618,8 +618,8 @@ export type AgentRequest_LlmInput = {
     style?: string | null;
     model?: string | null;
     headers?: { [key: string]: string } | null;
-    input_modalities?: Array<string> | null;
-    output_modalities?: Array<string> | null;
+    input_modalities?: Array<"text" | "image" | "audio"> | null;
+    output_modalities?: Array<"text" | "audio"> | null;
     max_history?: number | null;
     failure_message?: string | null;
 };

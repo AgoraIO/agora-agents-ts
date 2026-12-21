@@ -54,6 +54,36 @@
                             }
                         },
                         "description": "Server Error"
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "requestBody": {
@@ -154,6 +184,26 @@
                             }
                         },
                         "description": "Server Error"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -216,6 +266,36 @@
                             }
                         },
                         "description": "Server Error"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -287,6 +367,66 @@
                             }
                         },
                         "description": "Server Error"
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "requestBody": {
@@ -357,6 +497,46 @@
                             }
                         },
                         "description": "Server Error"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -594,6 +774,16 @@
                             }
                         },
                         "description": "Gateway Timeout"
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -851,6 +1041,16 @@
                             }
                         },
                         "description": "Gateway Timeout"
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1087,6 +1287,16 @@
                             }
                         },
                         "description": "Gateway Timeout"
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1323,6 +1533,16 @@
                             }
                         },
                         "description": "Gateway Timeout"
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1559,6 +1779,16 @@
                             }
                         },
                         "description": "Gateway Timeout"
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1771,6 +2001,16 @@
                             }
                         },
                         "description": "Gateway Timeout"
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -2002,6 +2242,16 @@
                             }
                         },
                         "description": "Gateway Timeout"
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -2212,6 +2462,16 @@
                             }
                         },
                         "description": "Gateway Timeout"
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -2290,6 +2550,46 @@
                     },
                     "409": {
                         "description": "Conflict (secret set already exists or idempotency key conflict)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2387,6 +2687,26 @@
                             }
                         },
                         "description": "Server Error"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -2451,6 +2771,36 @@
                             }
                         },
                         "description": "Server Error"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -2534,6 +2884,66 @@
                             }
                         },
                         "description": "Server Error"
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -2624,6 +3034,56 @@
                             }
                         },
                         "description": "Server Error"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -2697,6 +3157,66 @@
                             }
                         },
                         "description": "Server Error"
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -2828,6 +3348,46 @@
                             }
                         },
                         "description": "Created"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -2920,6 +3480,56 @@
                             }
                         },
                         "description": "Server Error"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -3132,6 +3742,16 @@
                             }
                         },
                         "description": "Gateway Timeout"
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -3157,7 +3777,7 @@
                         "required": false,
                         "schema": {
                             "type": "integer",
-                            "maximum": 100,
+                            "maximum": 200,
                             "minimum": 1,
                             "default": 50,
                             "title": "Limit"
@@ -3372,6 +3992,16 @@
                             }
                         },
                         "description": "Gateway Timeout"
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -3584,6 +4214,16 @@
                             }
                         },
                         "description": "Gateway Timeout"
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -3815,6 +4455,16 @@
                             }
                         },
                         "description": "Gateway Timeout"
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -4025,6 +4675,16 @@
                             }
                         },
                         "description": "Gateway Timeout"
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -4127,6 +4787,86 @@
                             }
                         },
                         "description": "Server Error"
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service unavailable",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "504": {
+                        "description": "Gateway timeout",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -4266,6 +5006,26 @@
                             }
                         },
                         "description": "Server Error"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -4368,6 +5128,86 @@
                             }
                         },
                         "description": "Server Error"
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service unavailable",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "504": {
+                        "description": "Gateway timeout",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -4430,6 +5270,36 @@
                             }
                         },
                         "description": "Server Error"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -4500,6 +5370,56 @@
                             }
                         },
                         "description": "Server Error"
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -4562,6 +5482,56 @@
                             }
                         },
                         "description": "Server Error"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "504": {
+                        "description": "Gateway timeout",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -4638,6 +5608,56 @@
                     },
                     "5XX": {
                         "description": "Server Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4728,6 +5748,56 @@
                                 }
                             }
                         }
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -4794,6 +5864,56 @@
                     },
                     "5XX": {
                         "description": "Server Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4910,6 +6030,26 @@
                     },
                     "5XX": {
                         "description": "Server Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -5285,29 +6425,6 @@
                                         {
                                             "not": {
                                                 "required": ["vendor"]
-                                            }
-                                        },
-                                        {
-                                            "properties": {
-                                                "vendor": {
-                                                    "not": {
-                                                        "enum": [
-                                                            "amazon",
-                                                            "ares",
-                                                            "assemblyai",
-                                                            "deepgram",
-                                                            "gemini",
-                                                            "google",
-                                                            "microsoft",
-                                                            "openai",
-                                                            "rtzr",
-                                                            "sarvam",
-                                                            "smallestai",
-                                                            "speechmatics",
-                                                            "xai"
-                                                        ]
-                                                    }
-                                                }
                                             }
                                         }
                                     ]
@@ -6195,7 +7312,10 @@
                                     "type": "string",
                                     "format": "uuid"
                                 },
-                                "type": "array"
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 100,
+                                "uniqueItems": true
                             }
                         ],
                         "title": "From"
@@ -6314,24 +7434,10 @@
                         ]
                     },
                     "tts": {
-                        "anyOf": [
-                            {
-                                "$ref": "#/components/schemas/TtsInput"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
+                        "$ref": "#/components/schemas/TtsInput"
                     },
                     "llm": {
-                        "anyOf": [
-                            {
-                                "$ref": "#/components/schemas/LlmInput"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
+                        "$ref": "#/components/schemas/LlmInput"
                     },
                     "silence_config": {
                         "anyOf": [
@@ -6346,7 +7452,7 @@
                 },
                 "additionalProperties": false,
                 "type": "object",
-                "required": ["mode"],
+                "required": ["mode", "llm", "tts"],
                 "title": "CascadedPipelineInput"
             },
             "ContactInput": {
@@ -6561,7 +7667,9 @@
                     "name": {
                         "type": "string",
                         "pattern": "^(?![mM][cC][pP])[A-Za-z][A-Za-z0-9]{0,63}$",
-                        "title": "Name"
+                        "title": "Name",
+                        "minLength": 1,
+                        "maxLength": 64
                     },
                     "description": {
                         "type": "string",
@@ -6661,7 +7769,10 @@
                 "additionalProperties": false,
                 "type": "object",
                 "required": ["mode"],
-                "title": "ImmediateSchedule"
+                "title": "ImmediateSchedule",
+                "dependentRequired": {
+                    "days": ["timezone"]
+                }
             },
             "InboundCallPolicy": {
                 "type": "object",
@@ -6802,11 +7913,13 @@
                     },
                     "keywords": {
                         "items": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                         },
                         "type": "array",
                         "title": "Keywords",
-                        "maxItems": 128
+                        "maxItems": 128,
+                        "minItems": 1
                     }
                 },
                 "additionalProperties": false,
@@ -6970,26 +8083,6 @@
                                             "not": {
                                                 "required": ["vendor"]
                                             }
-                                        },
-                                        {
-                                            "properties": {
-                                                "vendor": {
-                                                    "not": {
-                                                        "enum": [
-                                                            "amazon",
-                                                            "azure",
-                                                            "anthropic",
-                                                            "custom",
-                                                            "dify",
-                                                            "gemini",
-                                                            "vertexai",
-                                                            "groq",
-                                                            "openai",
-                                                            "xai"
-                                                        ]
-                                                    }
-                                                }
-                                            }
                                         }
                                     ]
                                 },
@@ -7151,7 +8244,8 @@
                                 "additionalProperties": {
                                     "type": "string"
                                 },
-                                "type": "object"
+                                "type": "object",
+                                "maxProperties": 32
                             },
                             {
                                 "type": "null"
@@ -7163,9 +8257,12 @@
                         "anyOf": [
                             {
                                 "items": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "enum": ["text", "image", "audio"]
                                 },
-                                "type": "array"
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 3
                             },
                             {
                                 "type": "null"
@@ -7177,9 +8274,12 @@
                         "anyOf": [
                             {
                                 "items": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "enum": ["text", "audio"]
                                 },
-                                "type": "array"
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 2
                             },
                             {
                                 "type": "null"
@@ -7247,7 +8347,9 @@
                     "name": {
                         "type": "string",
                         "pattern": "^[A-Za-z0-9]{1,48}$",
-                        "title": "Name"
+                        "title": "Name",
+                        "minLength": 1,
+                        "maxLength": 48
                     },
                     "endpoint": {
                         "type": "string",
@@ -7289,7 +8391,8 @@
                                     "type": "string",
                                     "minLength": 1
                                 },
-                                "type": "array"
+                                "type": "array",
+                                "uniqueItems": true
                             },
                             {
                                 "type": "null"
@@ -7643,7 +8746,10 @@
                                         "$ref": "#/components/schemas/VariableDefinition"
                                     }
                                 },
-                                "type": "object"
+                                "type": "object",
+                                "propertyNames": {
+                                    "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                }
                             },
                             {
                                 "type": "null"
@@ -7733,7 +8839,10 @@
                                         ]
                                     }
                                 },
-                                "type": "object"
+                                "type": "object",
+                                "propertyNames": {
+                                    "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                }
                             },
                             {
                                 "type": "null"
@@ -8824,7 +9933,10 @@
                                         ]
                                     }
                                 },
-                                "type": "object"
+                                "type": "object",
+                                "propertyNames": {
+                                    "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                }
                             },
                             {
                                 "type": "null"
@@ -9913,35 +11025,6 @@
                                             "not": {
                                                 "required": ["vendor"]
                                             }
-                                        },
-                                        {
-                                            "properties": {
-                                                "vendor": {
-                                                    "not": {
-                                                        "enum": [
-                                                            "amazon",
-                                                            "cartesia",
-                                                            "deepgram",
-                                                            "elevenlabs",
-                                                            "fishaudio",
-                                                            "gemini",
-                                                            "generic_http",
-                                                            "google",
-                                                            "gradium",
-                                                            "microsoft",
-                                                            "minimax",
-                                                            "mistral",
-                                                            "murf",
-                                                            "openai",
-                                                            "rime",
-                                                            "sarvam",
-                                                            "smallestai",
-                                                            "typecast",
-                                                            "xai"
-                                                        ]
-                                                    }
-                                                }
-                                            }
                                         }
                                     ]
                                 },
@@ -10226,7 +11309,8 @@
                                 "additionalProperties": {
                                     "type": "string"
                                 },
-                                "type": "object"
+                                "type": "object",
+                                "maxProperties": 32
                             },
                             {
                                 "type": "null"
@@ -10470,7 +11554,8 @@
                                 },
                                 "type": "array",
                                 "maxItems": 100,
-                                "minItems": 1
+                                "minItems": 1,
+                                "uniqueItems": true
                             },
                             {
                                 "type": "null"
@@ -10570,7 +11655,10 @@
                                         "$ref": "#/components/schemas/AgentRequest_VariableDefinition"
                                     }
                                 },
-                                "type": "object"
+                                "type": "object",
+                                "propertyNames": {
+                                    "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                }
                             },
                             {
                                 "type": "null"
@@ -10619,7 +11707,9 @@
                     "agent_name": {
                         "anyOf": [
                             {
-                                "type": "string"
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 255
                             },
                             {
                                 "type": "null"
@@ -10681,7 +11771,10 @@
                                         ]
                                     }
                                 },
-                                "type": "object"
+                                "type": "object",
+                                "propertyNames": {
+                                    "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                }
                             },
                             {
                                 "type": "null"
@@ -10872,29 +11965,6 @@
                                         {
                                             "not": {
                                                 "required": ["vendor"]
-                                            }
-                                        },
-                                        {
-                                            "properties": {
-                                                "vendor": {
-                                                    "not": {
-                                                        "enum": [
-                                                            "amazon",
-                                                            "ares",
-                                                            "assemblyai",
-                                                            "deepgram",
-                                                            "gemini",
-                                                            "google",
-                                                            "microsoft",
-                                                            "openai",
-                                                            "rtzr",
-                                                            "sarvam",
-                                                            "smallestai",
-                                                            "speechmatics",
-                                                            "xai"
-                                                        ]
-                                                    }
-                                                }
                                             }
                                         }
                                     ]
@@ -11405,26 +12475,10 @@
                         "default": null
                     },
                     "tts": {
-                        "anyOf": [
-                            {
-                                "$ref": "#/components/schemas/AgentRequest_TtsInput"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "default": null
+                        "$ref": "#/components/schemas/AgentRequest_TtsInput"
                     },
                     "llm": {
-                        "anyOf": [
-                            {
-                                "$ref": "#/components/schemas/AgentRequest_LlmInput"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "default": null
+                        "$ref": "#/components/schemas/AgentRequest_LlmInput"
                     },
                     "silence_config": {
                         "anyOf": [
@@ -11438,7 +12492,7 @@
                         "default": null
                     }
                 },
-                "required": ["mode"],
+                "required": ["mode", "llm", "tts"],
                 "title": "CascadedPipelineInput",
                 "type": "object"
             },
@@ -11851,7 +12905,9 @@
                     "name": {
                         "pattern": "^(?![mM][cC][pP])[A-Za-z][A-Za-z0-9]{0,63}$",
                         "title": "Name",
-                        "type": "string"
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
                     },
                     "description": {
                         "maxLength": 1024,
@@ -12031,11 +13087,13 @@
                     },
                     "keywords": {
                         "items": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                         },
                         "title": "Keywords",
                         "type": "array",
-                        "maxItems": 128
+                        "maxItems": 128,
+                        "minItems": 1
                     }
                 },
                 "required": ["mode", "keywords"],
@@ -12167,26 +13225,6 @@
                                         {
                                             "not": {
                                                 "required": ["vendor"]
-                                            }
-                                        },
-                                        {
-                                            "properties": {
-                                                "vendor": {
-                                                    "not": {
-                                                        "enum": [
-                                                            "amazon",
-                                                            "azure",
-                                                            "anthropic",
-                                                            "custom",
-                                                            "dify",
-                                                            "gemini",
-                                                            "vertexai",
-                                                            "groq",
-                                                            "openai",
-                                                            "xai"
-                                                        ]
-                                                    }
-                                                }
                                             }
                                         }
                                     ]
@@ -12357,7 +13395,8 @@
                                 "additionalProperties": {
                                     "type": "string"
                                 },
-                                "type": "object"
+                                "type": "object",
+                                "maxProperties": 32
                             },
                             {
                                 "type": "null"
@@ -12370,9 +13409,12 @@
                         "anyOf": [
                             {
                                 "items": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "enum": ["text", "image", "audio"]
                                 },
-                                "type": "array"
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 3
                             },
                             {
                                 "type": "null"
@@ -12385,9 +13427,12 @@
                         "anyOf": [
                             {
                                 "items": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "enum": ["text", "audio"]
                                 },
-                                "type": "array"
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 2
                             },
                             {
                                 "type": "null"
@@ -12664,7 +13709,9 @@
                     "name": {
                         "pattern": "^[A-Za-z0-9]{1,48}$",
                         "title": "Name",
-                        "type": "string"
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 48
                     },
                     "endpoint": {
                         "maxLength": 2048,
@@ -12707,7 +13754,8 @@
                                     "minLength": 1,
                                     "type": "string"
                                 },
-                                "type": "array"
+                                "type": "array",
+                                "uniqueItems": true
                             },
                             {
                                 "type": "null"
@@ -13317,35 +14365,6 @@
                                             "not": {
                                                 "required": ["vendor"]
                                             }
-                                        },
-                                        {
-                                            "properties": {
-                                                "vendor": {
-                                                    "not": {
-                                                        "enum": [
-                                                            "amazon",
-                                                            "cartesia",
-                                                            "deepgram",
-                                                            "elevenlabs",
-                                                            "fishaudio",
-                                                            "gemini",
-                                                            "generic_http",
-                                                            "google",
-                                                            "gradium",
-                                                            "microsoft",
-                                                            "minimax",
-                                                            "mistral",
-                                                            "murf",
-                                                            "openai",
-                                                            "rime",
-                                                            "sarvam",
-                                                            "smallestai",
-                                                            "typecast",
-                                                            "xai"
-                                                        ]
-                                                    }
-                                                }
-                                            }
                                         }
                                     ]
                                 },
@@ -13635,7 +14654,8 @@
                                 "additionalProperties": {
                                     "type": "string"
                                 },
-                                "type": "object"
+                                "type": "object",
+                                "maxProperties": 32
                             },
                             {
                                 "type": "null"
@@ -14100,7 +15120,8 @@
                                 },
                                 "maxItems": 100,
                                 "minItems": 1,
-                                "type": "array"
+                                "type": "array",
+                                "uniqueItems": true
                             },
                             {
                                 "type": "null"
@@ -14181,7 +15202,8 @@
                                 },
                                 "maxItems": 100,
                                 "minItems": 1,
-                                "type": "array"
+                                "type": "array",
+                                "uniqueItems": true
                             },
                             {
                                 "type": "null"
@@ -14532,7 +15554,8 @@
                         "type": "integer",
                         "exclusiveMinimum": 0,
                         "maximum": 2147483647,
-                        "title": "Max Tokens"
+                        "title": "Max Tokens",
+                        "minimum": 1
                     },
                     "max_output_tokens": {
                         "oneOf": [
@@ -14546,13 +15569,15 @@
                                 "const": "inf"
                             }
                         ],
-                        "title": "Max Output Tokens"
+                        "title": "Max Output Tokens",
+                        "minimum": 1
                     },
                     "sample_rate": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
                         "maximum": 2147483647,
-                        "title": "Sample Rate"
+                        "title": "Sample Rate",
+                        "minimum": 1
                     },
                     "project_id": {
                         "type": "string",
@@ -15555,10 +16580,6 @@
         {
             "url": "https://agents.api.agora.io",
             "description": "Global endpoint for the Conversational AI Platform REST API."
-        },
-        {
-            "url": "https://jp.agents.api.agora.io",
-            "description": "Japan endpoint. Use it for projects that run in Japan."
         }
     ],
     "security": [

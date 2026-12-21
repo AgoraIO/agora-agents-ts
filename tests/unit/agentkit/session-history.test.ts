@@ -27,7 +27,7 @@ const call = (fetch: ReturnType<typeof vi.fn>, i = 0) => ({
     init: fetch.mock.calls[i][1] as RequestInit,
 });
 const header = (init: RequestInit, name: string) => new Headers(init.headers).get(name);
-const base = "https://preview.ai.agora.io/conversational-ai/v1/projects/app";
+const base = "https://agents.api.agora.io/v1/projects/app";
 const id = "a".repeat(32);
 const session = (extra: Record<string, unknown> = {}) => ({
     agent_session_id: id,
@@ -98,9 +98,7 @@ describe("sessions.history", () => {
             { appid: "other", agentSessionId: id },
             { headers: { "X-Trace": "t1" }, timeoutInSeconds: 5 },
         );
-        expect(call(fetch).url).toBe(
-            `https://preview.ai.agora.io/conversational-ai/v1/projects/other/sessions/${id}/history`,
-        );
+        expect(call(fetch).url).toBe(`https://agents.api.agora.io/v1/projects/other/sessions/${id}/history`);
         expect(header(call(fetch).init, "X-Trace")).toBe("t1");
         expect(fetch).toHaveBeenCalledTimes(1);
     });

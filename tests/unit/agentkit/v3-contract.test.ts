@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildV3Agent, savePatch } from "../../../src/agentkit/v3.js";
+import { buildV3Agent, savePatch, toV3Module } from "../../../src/agentkit/v3.js";
 import {
     Agent,
     AgentSession,
     AgoraClient,
+    AliyunLLM,
     Area,
     AresSTT,
     AzureOpenAIRealtime,
@@ -11,13 +12,17 @@ import {
     GeminiLive,
     GenericTTS,
     IdempotencyKeyConflictError,
+    MiniMaxDuplexTTS,
     MiniMaxTTS,
+    OpenAI,
     OpenAIGPTLive,
     OpenAIRealtime,
+    OpenAITTS,
     PreconditionFailedError,
     SarvamTTS,
     SavedAgent,
     secretRef,
+    TencentTTS,
     UnsupportedFieldError,
     V3Error,
     V3ValidationError,
@@ -27,11 +32,13 @@ import type * as V3 from "../../../src/v3/types.js";
 const reply = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
     new Response(JSON.stringify(body), {
         status,
-        headers: { "Content-Type": "application/json", ETag: '"1"', "Agora-Request-Id": "req-ga", ...headers },
+        headers: { "Content-Type": "application/json", ETag: '"1"', "Agora-Request-Id": "req-1", ...headers },
     });
-function setup(replies: Response[] = []) {
+function setup(replies: Response[] = [], area: Area = Area.US) {
     const fetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => replies.shift() ?? reply({}));
-    const client = new AgoraClient({ area: Area.US, appId: "app", customerId: "id", customerSecret: "secret", fetch });
+    // The CN region has no default host.
+    const v3 = area === Area.CN && { v3: { baseUrl: "https://cn.example" } };
+    const client = new AgoraClient({ area, appId: "app", customerId: "id", customerSecret: "secret", fetch, ...v3 });
     return { client, fetch };
 }
 const call = (fetch: ReturnType<typeof vi.fn>, i = 0) => ({
@@ -52,7 +59,7 @@ const session = (extra: Record<string, unknown> = {}) => ({
     failure: null,
     ...extra,
 });
-const base = "https://preview.ai.agora.io/conversational-ai/v1/projects/app";
+const base = "https://agents.api.agora.io/v1/projects/app";
 
 describe("session actions", () => {
     it("speaks, injects and interrupts with typed receipts", async () => {
@@ -133,7 +140,7 @@ describe("session actions", () => {
             statusCode: 409,
             reason: "TaskNotRunning",
             detail: "Session is not running",
-            requestId: "req-ga",
+            requestId: "req-1",
         });
         expect(fetch).toHaveBeenCalledTimes(1);
     });
@@ -186,8 +193,117 @@ describe("session actions", () => {
     });
 });
 
+describe("write-only provider headers on update", () => {
+    const stage = (vendor: string, extra = {}) => ({ vendor, credential: { mode: "managed" }, ...extra });
+    const patch = (previous: object, desired: object) =>
+        savePatch({ pipeline: previous } as never, { agent_name: "A", pipeline: desired } as never).pipeline as Record<
+            string,
+            any
+        >;
+
+    it("clears headers the new configuration does not set, only where the API has them", () => {
+        const stages = { asr: stage("ares"), llm: stage("openai"), tts: stage("rime"), avatar: stage("akool") };
+        const result = patch({ mode: "cascaded", ...stages }, { mode: "cascaded", ...stages });
+        expect(result.llm.headers).toBeNull();
+        expect(result.tts.headers).toBeNull();
+        expect(result.asr).not.toHaveProperty("headers");
+        expect(result.avatar).not.toHaveProperty("headers");
+        const realtime = { mode: "realtime", mllm: stage("openai") };
+        expect(patch(realtime, realtime).mllm.headers).toBeNull();
+    });
+
+    it("keeps headers that are set", () => {
+        const next = { mode: "cascaded", llm: stage("custom", { headers: { "X-Team": "a" } }) };
+        expect(patch({ mode: "cascaded", llm: stage("openai") }, next).llm.headers).toEqual({ "X-Team": "a" });
+    });
+
+    it("sends nothing for the stage left behind by a mode switch", () => {
+        const result = patch(
+            { mode: "cascaded", llm: stage("openai"), tts: stage("rime") },
+            { mode: "realtime", mllm: stage("openai") },
+        );
+        expect(result).toEqual({ mode: "realtime", mllm: stage("openai") });
+    });
+});
+
+describe("provider credentials", () => {
+    it.each([
+        ["an LLM", (agent: Agent) => agent.withTts(new OpenAITTS({ voice: "alloy" })), "llm. Add withLlm()."],
+        ["a TTS", (agent: Agent) => agent.withLlm(new OpenAI({ model: "gpt-4o-mini" })), "tts. Add withTts()."],
+        ["both", (agent: Agent) => agent.withStt(new AresSTT()), "llm, tts. Add withLlm() and withTts()."],
+    ])("names a missing stage before any request: %s", async (_name, build, message) => {
+        const { client, fetch } = setup();
+        const agent = build(new Agent({ client }));
+        const options = { channel: "room", agentUid: "1", remoteUids: ["2"] };
+        for (const attempt of [async () => agent.save(), async () => agent.createSession(options)]) {
+            const error = await attempt().catch((e: unknown) => e);
+            expect(error).toBeInstanceOf(V3ValidationError);
+            expect((error as Error).message).toBe(
+                `A cascaded agent needs an LLM and a TTS vendor. Missing: ${message}`,
+            );
+        }
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("keeps the saved LLM when an update only changes the TTS", async () => {
+        const saved = {
+            agent_id: "a",
+            agent_name: "A",
+            create_ts: 1,
+            pipeline: {
+                mode: "cascaded",
+                llm: { vendor: "openai", credential: { mode: "managed" } },
+                tts: { vendor: "rime", credential: { mode: "byok" } },
+            },
+        };
+        const { client, fetch } = setup([reply(saved), reply(saved)]);
+        await new Agent({ client }).withTts(new OpenAITTS({ voice: "alloy" })).save({ agentId: "a" });
+        const { pipeline } = body(fetch, 1);
+        expect(pipeline.tts.vendor).toBe("openai");
+        expect(pipeline).not.toHaveProperty("llm");
+    });
+
+    it("starts sessions with mainland China TTS vendors", async () => {
+        for (const [tts, fields] of [
+            [
+                new TencentTTS({ appId: "app", secretId: "id", secretKey: "secret", voiceType: 1 }),
+                { secret_id: "id", secret_key: "secret" },
+            ],
+            [new MiniMaxDuplexTTS({ key: "secret", model: "m", voiceSetting: { voice_id: "v" } }), { key: "secret" }],
+        ] as const) {
+            const { client, fetch } = setup([reply(session(), 201)], Area.CN);
+            await new Agent({ client })
+                .withLlm(new AliyunLLM({ apiKey: "k", model: "qwen-plus", url: "https://llm.example/v1" }))
+                .withTts(tts as never)
+                .createSession({ channel: "room", agentUid: "1", remoteUids: ["2"] })
+                .start();
+            expect(body(fetch).agent.pipeline.tts.credential).toEqual({ mode: "byok", fields });
+            expect(new Headers(fetch.mock.calls[0]![1]?.headers).has("agora-feature")).toBe(false);
+        }
+    });
+
+    it.each([
+        [
+            new TencentTTS({ appId: "app", secretId: "id", secretKey: "secret", voiceType: 1 }),
+            { secret_id: "id", secret_key: "secret" },
+            { app_id: "app", voice_type: 1 },
+        ],
+        [
+            new MiniMaxDuplexTTS({ key: "secret", model: "m", voiceSetting: { voice_id: "v" } }),
+            { key: "secret" },
+            { model: "m", voice_setting: { voice_id: "v" } },
+        ],
+    ])("keeps mainland China TTS credentials out of params", (tts, fields, params) => {
+        const errors: string[] = [];
+        const module = toV3Module(tts.toConfig(), "tts", errors);
+        expect(errors).toEqual([]);
+        expect(module.credential).toEqual({ mode: "byok", fields });
+        expect(module.params).toEqual(params);
+    });
+});
+
 describe("session lifecycle", () => {
-    it("returns the created GA Session from both starts (201)", async () => {
+    it("returns the created Session from both starts (201)", async () => {
         const created = session();
         const { client } = setup([reply(created, 201), reply({ ...created, agent_id: null, agent_name: "" }, 201)]);
         const transport = { type: "rtc" as const, channel: "room", uid: "1", subscribe_uids: ["2"] };
@@ -233,7 +349,7 @@ describe("session lifecycle", () => {
         });
         const error = await handle.start().catch((e: unknown) => e);
         expect(error).toBeInstanceOf(IdempotencyKeyConflictError);
-        expect(error).toMatchObject({ statusCode: 409, reason: "IdempotencyKeyConflict", requestId: "req-ga" });
+        expect(error).toMatchObject({ statusCode: 409, reason: "IdempotencyKeyConflict", requestId: "req-1" });
         expect(handle.status).toBe("error");
     });
 
@@ -254,7 +370,7 @@ describe("session lifecycle", () => {
         await expect(client.sessions.list({}, { queryParams: { order: "create_ts.desc" } })).rejects.toThrow("order");
     });
 
-    it("accepts 72-hour lifecycles and the GA RTC limits", async () => {
+    it("accepts 72-hour lifecycles and the RTC limits", async () => {
         const { client, fetch } = setup([reply(session(), 201)]);
         await new Agent({ client })
             .createSession({ channel: "c".repeat(64), agentUid: 2147483647, remoteUids: [1], maxDuration: 259200 })
@@ -271,7 +387,7 @@ describe("session lifecycle", () => {
 });
 
 describe("realtime pipeline", () => {
-    it("puts turn detection and silence on the realtime pipeline with GA sensitivity values", async () => {
+    it("puts turn detection and silence on the realtime pipeline with the contract sensitivity values", async () => {
         const { client } = setup();
         const agent = buildV3Agent(
             new Agent({ client })

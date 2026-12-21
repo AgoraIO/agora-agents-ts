@@ -53,13 +53,3 @@ it("checks numeric RTC IDs and requires salt for GCM2", () => {
         }),
     ).toThrow(/salt/);
 });
-
-it("routes only preview Gemini ASR models through the legacy feature gate", async () => {
-    const { requiredPreviewFeatures } = await import("../../../src/agentkit/preview/client.js");
-    for (const model of ["gemini-transcribe-live-1", "gemini-transcribe-1", "gemini-3.5-transcribe-live"]) {
-        const properties = { asr: { vendor: "gemini", params: { model } } } as Parameters<
-            typeof requiredPreviewFeatures
-        >[0];
-        expect(requiredPreviewFeatures(properties)).toEqual(model === "gemini-3.5-transcribe-live" ? [] : ["gemini"]);
-    }
-});

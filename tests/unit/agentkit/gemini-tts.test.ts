@@ -3,14 +3,9 @@ import {
     GeminiTTS as LegacyGeminiTTS,
     GeminiTTSModels as LegacyModels,
 } from "../../../src/agentkit/preview/gemini-tts.js";
-import {
-    PREVIEW_API_BASE_URL,
-    GeminiTTS as PreviewGeminiTTS,
-    requiredPreviewFeatures,
-} from "../../../src/agentkit/preview/index.js";
+import { GeminiTTS as PreviewGeminiTTS, requiredPreviewFeatures } from "../../../src/agentkit/preview/index.js";
 import { BaseTTS } from "../../../src/agentkit/vendors/base.js";
 import { GeminiTTS as ProductionGeminiTTS } from "../../../src/agentkit/vendors/tts.js";
-import type * as Agora from "../../../src/api/index.js";
 import { Agent, AgoraClient, Area, Gemini, GeminiSTT, GeminiTTS, GeminiTTSModels } from "../../../src/index.js";
 
 const models = [GeminiTTSModels.Flash38, "future-tts-model"];
@@ -68,14 +63,12 @@ describe.each([Area.US, Area.EU, Area.AP])("Gemini TTS production in %s", (area)
             params: { model, voice: "Puck", style: "warm and reassuring" },
         });
         for (const [url, init] of fetchMock.mock.calls) {
-            expect(String(url).startsWith("https://preview.ai.agora.io/conversational-ai/")).toBe(true);
+            expect(String(url).startsWith("https://agents.api.agora.io/v1/")).toBe(true);
             expect(new Headers(init?.headers).has("agora-feature")).toBe(false);
             expect(new Headers(init?.headers).get("x-custom")).toBe("kept");
         }
         await client.sessions.list({});
-        expect(String(fetchMock.mock.calls[7]?.[0]).startsWith("https://preview.ai.agora.io/conversational-ai/")).toBe(
-            true,
-        );
+        expect(String(fetchMock.mock.calls[7]?.[0]).startsWith("https://agents.api.agora.io/v1/")).toBe(true);
         expect(client.getCurrentURL()).toBe(productionUrl);
     });
 
@@ -113,8 +106,7 @@ describe.each([Area.US, Area.EU, Area.AP])("Gemini TTS production in %s", (area)
             params: { model: config.params.model },
         });
         for (const [url, init] of fetchMock.mock.calls) {
-            expect(String(url).startsWith("https://preview.ai.agora.io/conversational-ai/")).toBe(true);
-            expect(String(url).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
+            expect(String(url).startsWith("https://agents.api.agora.io/v1/")).toBe(true);
             expect(new Headers(init?.headers).has("agora-feature")).toBe(false);
         }
     });
@@ -164,8 +156,7 @@ describe("Gemini TTS compatibility", () => {
     });
 
     test("keeps raw TTS configs and combined Gemini/GPT pipelines on production", () => {
-        const features = (properties: unknown) =>
-            requiredPreviewFeatures(properties as Agora.StartAgentsRequest.Properties);
+        const features = requiredPreviewFeatures;
         expect(features({ tts: { vendor: "gemini", params: { model: "future-model" } } })).toEqual([]);
         expect(features({ tts: { vendor: "gemini" }, mllm: { vendor: "openai_gpt_live" } })).toEqual([]);
         expect(features({ asr: { vendor: "gemini" }, tts: { vendor: "google" } })).toEqual([]);

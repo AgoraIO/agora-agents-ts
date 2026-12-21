@@ -44,7 +44,7 @@ describe("AgoraClient configured base URL", () => {
         }
     });
 
-    test("uses the configured base URL for API requests", async () => {
+    test("does not use the v2 base URL for v3 requests", async () => {
         vi.stubEnv(API_BASE_URL_ENV, "https://api-test.agora.io");
         const session = {
             agent_session_id: "test-session-id",
@@ -55,7 +55,7 @@ describe("AgoraClient configured base URL", () => {
         };
         const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json(session));
         const client = new AgoraClient({
-            area: Area.CN,
+            area: Area.US,
             appId: "test-app-id",
             authToken: "test-token",
             appCertificate: "test-app-certificate-01234567890",
@@ -68,7 +68,7 @@ describe("AgoraClient configured base URL", () => {
 
         expect(fetchMock).toHaveBeenCalledOnce();
         expect(fetchMock.mock.calls[0]?.[0]).toBe(
-            "https://preview.ai.agora.io/conversational-ai/v1/projects/test-app-id/sessions/test-session-id:stop",
+            "https://agents.api.agora.io/v1/projects/test-app-id/sessions/test-session-id:stop",
         );
     });
 

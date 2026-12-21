@@ -53,3 +53,4 @@ src/core/publicHeaders.ts
 
 # Corrected preview release contract handoff
 openapi.yaml
+LICENSE

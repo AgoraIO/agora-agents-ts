@@ -1,4 +1,4 @@
-import { callSessionOptions, createStoredSession } from "./session-backend.js";
+import { callSessionOptions, createStoredSession, rejectRemovedOptions } from "./session-backend.js";
 import {
     assertNoSecretRefs,
     buildV3Agent,
@@ -540,7 +540,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
      * const client = new AgoraClient({ area: Area.US, appId: '...', appCertificate: '...' });
      * const agent = new Agent({ client })
      *   .withLlm(new OpenAI({ apiKey: '...', model: 'gpt-4o-mini', url: 'https://api.openai.com/v1/chat/completions' }))
-     *   .withTts(new MiniMaxTTS({ model: 'speech_2_6_turbo', voiceId: 'English_captivating_female1' }));
+     *   .withTts(new MiniMaxTTS({ model: 'speech-2.6-turbo', voiceId: 'English_captivating_female1' }));
      *
      * const session = agent.createSession({
      *   name: `conversation-${Date.now()}`,
@@ -572,7 +572,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         }
         return saveAgent(
             this._client,
-            buildV3Agent(config, this._variables, options.name ?? `agent-${Date.now()}`),
+            buildV3Agent(config, this._variables, options.name ?? `agent-${Date.now()}`, options.agentId !== undefined),
             options,
         );
     }
@@ -596,6 +596,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         options: SessionOptions,
         transport?: import("../v3/types.js").TelephonyTransport,
     ): AgentSession {
+        rejectRemovedOptions(options);
         const normalized = this.config;
         if (
             normalized.mllm === undefined &&

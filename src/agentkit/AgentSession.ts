@@ -7,8 +7,13 @@
 
 import type { AgoraClient } from "../AgoraPoolClient.js";
 import type { BaseRequestOptions } from "../BaseClient.js";
-import { V3Error } from "../v3/errors.js";
-import { normalizeSessionStatus } from "../v3/session-lifecycle.js";
+import { V3ValidationError } from "../v3/errors.js";
+import {
+    isAmbiguousStart,
+    isSessionEnded,
+    isSessionStopping,
+    normalizeSessionStatus,
+} from "../v3/session-lifecycle.js";
 import type { Agent } from "./Agent.js";
 import type { AgoraArea } from "./area.js";
 import type { PresetInput } from "./presets.js";
@@ -27,8 +32,25 @@ import type {
     ThinkResponse,
 } from "./types.js";
 
+const KNOWN_STATUSES = ["idle", "starting", "running", "stopping", "stopped", "error"] as const;
+
+/** Session statuses this SDK version understands. Use it for exhaustive checks. */
+export type KnownAgentSessionStatus = (typeof KNOWN_STATUSES)[number];
+
+/** A known status, or the raw value when the service reports one this SDK version doesn't know. */
+export type AgentSessionStatus = KnownAgentSessionStatus | (string & {});
+
+/** Narrow {@link AgentSession.status} to the known values, for example before an exhaustive `switch`. */
+export function isKnownAgentSessionStatus(status: AgentSessionStatus): status is KnownAgentSessionStatus {
+    return (KNOWN_STATUSES as readonly string[]).includes(status);
+}
+
 /**
  * Event types that can be emitted by AgentSession.
+ *
+ * `stopped` fires once for each `stop()` call that succeeds. The stop is asynchronous, so the
+ * session can still be `stopping`. Check {@link AgentSession.status} or call
+ * {@link AgentSession.getInfo} to confirm that it ended.
  */
 export type AgentSessionEvent = "started" | "stopped" | "error";
 
@@ -124,7 +146,11 @@ export class AgentSession {
     private readonly _backend: SessionBackend;
     private readonly _appId: string;
     private _agentId: string | null = null;
-    private _status: "idle" | "starting" | "running" | "stopping" | "stopped" | "error" = "idle";
+    private _status: AgentSessionStatus = "idle";
+    /** The service confirmed that the session in `_agentId` ended. */
+    private _ended = false;
+    /** The last start failed without confirming whether it created a session. */
+    private _startUnconfirmed = false;
     private _lifecycleRevision = 0;
     private _infoReadRevision = 0;
     private _pendingLifecycle: number | undefined;
@@ -175,9 +201,9 @@ export class AgentSession {
     }
 
     /**
-     * The current session status.
+     * The current session status. A status this SDK version doesn't know is returned as is.
      */
-    get status(): "idle" | "starting" | "running" | "stopping" | "stopped" | "error" {
+    get status(): AgentSessionStatus {
         return this._status;
     }
 
@@ -201,24 +227,68 @@ export class AgentSession {
         return this._client.sessions;
     }
 
-    /** Start a new session from the configured agent and transport. */
+    /** Apply a status reported by the service for the current session. */
+    private _applyServerStatus(raw: string): void {
+        const status = normalizeSessionStatus(raw);
+        this._ended = status === "stopped" || status === "failed";
+        // The service reports idle for a session that exists but isn't running yet. Locally, idle means
+        // that nothing has started.
+        if (status === "idle") this._status = "starting";
+        else this._status = status === "failed" ? "error" : (status ?? raw);
+    }
+
+    /**
+     * Start a new session from the configured agent and transport.
+     *
+     * A handle can start again after its session ends. If the previous session is stopping, or a
+     * `stop()` call failed, this checks that session first and throws while it is still active.
+     * A new handle is never affected by earlier sessions.
+     *
+     * If a phone call's start times out, the call may still have been placed. Starting again
+     * throws unless you set an `idempotencyKey`, so the SDK never dials twice by accident.
+     */
     async start(): Promise<string> {
-        if (this._status !== "idle" && this._status !== "stopped" && this._status !== "error") {
+        const restartable = ["idle", "stopping", "stopped", "error"].includes(this._status);
+        if (this._pendingLifecycle !== undefined || !restartable) {
             throw new Error(`Cannot start session in ${this._status} state`);
         }
-
         if (!this._backend.start) throw new Error("Cannot start a retrieved session");
+        if (this._backend.keyed && this._agentId !== null) {
+            throw new V3ValidationError(
+                "This idempotency key already started a session; create a new handle with a new key for another session",
+            );
+        }
+        if (this._startUnconfirmed && this._backend.phone && !this._backend.keyed) {
+            throw new V3ValidationError(
+                "The previous start failed without confirming whether the call was placed. List sessions to check " +
+                    "before calling again, then use a new session handle. Set idempotencyKey to make starts safe to retry",
+            );
+        }
+
         const lifecycle = this._beginLifecycle();
-        this._agentId = null;
+        const needsCheck =
+            this._agentId !== null && !this._ended && (this._status === "stopping" || this._status === "error");
+        if (needsCheck) {
+            try {
+                await this._confirmPreviousEnded(this._agentId as string);
+            } catch (error) {
+                this._finishLifecycle(lifecycle);
+                throw error;
+            }
+        }
+
         this._status = "starting";
         try {
+            // The previous ID stays in place until the service returns a new one, so stop() can still reach it.
             const started = await this._backend.start();
             this._agentId = started.id;
-            this._status = started.status;
+            this._startUnconfirmed = false;
+            this._applyServerStatus(started.status);
             this._finishLifecycle(lifecycle);
             this._emit("started", { agentId: this._agentId, sessionId: this._agentId });
             return this._agentId;
         } catch (error) {
+            this._startUnconfirmed = isAmbiguousStart(error);
             this._status = "error";
             this._finishLifecycle(lifecycle);
             this._emit("error", error);
@@ -226,9 +296,40 @@ export class AgentSession {
         }
     }
 
-    /** Request an asynchronous stop. */
+    /** Throw if the previous session is still active. */
+    private async _confirmPreviousEnded(id: string): Promise<void> {
+        let status: string;
+        try {
+            status = (await this._backend.getInfo(id)).status ?? "unknown";
+        } catch (error) {
+            if (isSessionEnded(error)) {
+                this._ended = true;
+                return;
+            }
+            // The API rejects a second agent with the same RTC channel and UID, so an RTC start is safe to
+            // try. A phone start would dial again.
+            if (!this._backend.phone) return;
+            throw new V3ValidationError(
+                `Could not confirm that session ${id} ended, and starting again would place another call. ` +
+                    "Retry, call stop() again, or use a new session handle",
+                { cause: error },
+            );
+        }
+        this._applyServerStatus(status);
+        if (this._ended) return;
+        throw new V3ValidationError(
+            `Session ${id} is still active (${status.toLowerCase()}). Call stop() again, or use a new session handle`,
+        );
+    }
+
+    /**
+     * Request an asynchronous stop. A session that has already ended, or is already stopping, counts as success.
+     *
+     * If the request fails, the handle keeps its session ID and `stop()` can be called again.
+     */
     async stop(): Promise<void> {
-        if (this._status !== "running" && this._status !== "starting") {
+        const failedWithoutSession = this._agentId === null && this._status === "error";
+        if (this._pendingLifecycle !== undefined || this._ended || this._status === "idle" || failedWithoutSession) {
             throw new Error(`Cannot stop session in ${this._status} state`);
         }
 
@@ -241,23 +342,25 @@ export class AgentSession {
 
         try {
             const stopped = await this._backend.stop(this._agentId);
-            const next =
-                stopped && typeof stopped === "object" && "status" in stopped
-                    ? normalizeSessionStatus(stopped.status)
-                    : undefined;
-            this._status = next === "stopping" ? "stopping" : next === "failed" ? "error" : "stopped";
-            this._finishLifecycle(lifecycle);
-            this._emit("stopped", { agentId: this._agentId, sessionId: this._agentId });
+            const next = normalizeSessionStatus(stopped?.status);
+            // Accepted stops finish asynchronously, so anything but a final status means it is still stopping.
+            this._applyServerStatus(next === "stopped" || next === "failed" ? next : "stopping");
         } catch (error) {
-            const reason = error instanceof V3Error && error.statusCode === 409 ? error.reason : undefined;
-            this._status = reason === "TaskNotRunning" ? "stopped" : reason === "TaskConflict" ? "stopping" : "error";
-            this._finishLifecycle(lifecycle);
-            this._emit("error", error);
-            throw error;
+            if (isSessionEnded(error)) this._applyServerStatus("stopped");
+            else if (!isSessionStopping(error)) {
+                this._status = "error";
+                this._finishLifecycle(lifecycle);
+                this._emit("error", error);
+                throw error;
+            }
         }
+        this._finishLifecycle(lifecycle);
+        this._emit("stopped", { agentId: this._agentId, sessionId: this._agentId });
     }
 
     private _activeId(operation: string): string {
+        // During a restart the ID still names the previous session.
+        if (this._pendingLifecycle !== undefined) throw new Error(`Cannot ${operation} in ${this._status} state`);
         if (this._status !== "running" && this._status !== "starting") {
             throw new Error(`Cannot ${operation} in ${this._status} state`);
         }
@@ -329,20 +432,13 @@ export class AgentSession {
     }
 
     /**
-     * Update the agent configuration at runtime.
+     * Update the agent configuration at runtime. While the session is still `starting`, the API can
+     * reject this with `409 TaskNotRunning`.
      *
      * @param config - Partial configuration to update
      */
     async update(config: AgentConfigUpdate): Promise<void> {
-        if (this._status !== "running") {
-            throw new Error(`Cannot update in ${this._status} state`);
-        }
-
-        if (!this._agentId) {
-            throw new Error("No session ID available");
-        }
-
-        await this._backend.update(this._agentId, config);
+        await this._backend.update(this._activeId("update"), config);
     }
 
     /**
@@ -394,10 +490,7 @@ export class AgentSession {
             id !== this._agentId
         )
             return info;
-        const status = info.status?.toLowerCase();
-        if (status === "failed") this._status = "error";
-        else if (status && ["idle", "starting", "running", "stopping", "stopped"].includes(status))
-            this._status = status as typeof this._status;
+        if (info.status) this._applyServerStatus(info.status);
         return info;
     }
 

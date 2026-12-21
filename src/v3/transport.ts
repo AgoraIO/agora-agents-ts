@@ -15,6 +15,7 @@ import {
     V3TimeoutError,
     V3ValidationError,
 } from "./errors.js";
+import { PREVIEW_FEATURE_HEADER, previewFeatureHeader } from "./preview-features.js";
 
 export { IdempotencyKeyConflictError, PreconditionFailedError, V3Error } from "./errors.js";
 
@@ -281,6 +282,10 @@ export class V3Transport {
                     resolved[key] = value;
                 }
             }
+            if (method === "POST" && path === "/sessions/ephemeral") {
+                const features = previewFeatureHeader(bodySnapshot?.agent?.pipeline, resolved[PREVIEW_FEATURE_HEADER]);
+                if (features !== undefined) resolved[PREVIEW_FEATURE_HEADER] = features;
+            }
             if (pstn && !/^Basic /i.test(resolved.authorization ?? "")) throw new V3ConfigurationError(pstnError);
             // Observe the last attempt so failures keep their cause and late
             // failures after an HTTP response still surface as API errors.
@@ -299,9 +304,7 @@ export class V3Transport {
             };
             const timeoutMs = (requestOptions.timeoutInSeconds ?? this.options.timeoutInSeconds ?? 60) * 1000;
             const base = this.baseUrl().replace(/\/+$/, "");
-            const prefix = ["agents.api.agora.io", "jp.agents.api.agora.io"].includes(new URL(base).hostname)
-                ? ""
-                : "/conversational-ai";
+            const prefix = new URL(base).hostname === "agents.api.agora.io" ? "" : "/conversational-ai";
             const response = await fetcher<T>({
                 url: `${base}${prefix}/v1/projects/${segment(appid)}${path}`,
                 method,

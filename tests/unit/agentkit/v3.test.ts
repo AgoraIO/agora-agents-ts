@@ -26,6 +26,7 @@ import {
     UnsupportedSessionOperationError,
 } from "../../../src/index.js";
 import type * as V3 from "../../../src/v3/types.js";
+import { cascadedAgent, stages, wireStages } from "./cascaded.js";
 
 const response = (body: unknown, status = 200, tag = '"v1"') =>
     new Response(JSON.stringify(body), {
@@ -176,7 +177,7 @@ describe("v3 preview", () => {
 
     it("saves immutable variables, credentials, messages and cascaded modules", async () => {
         const { client, fetch } = setup([response(saved(), 201)]);
-        const base = new Agent({ client })
+        const base = cascadedAgent({ client })
             .withMessages([{ role: "user", content: "Hello" }])
             .withLlm(
                 new OpenAI({
@@ -217,7 +218,7 @@ describe("v3 preview", () => {
     });
     it("maps explicit interaction language to the single Platform ASR language", async () => {
         const { client, fetch } = setup([response(saved())]);
-        const agent = new Agent({ client })
+        const agent = cascadedAgent({ client })
             .withStt(new DeepgramSTT({ apiKey: secretRef("prod", "asr"), model: "nova-3", language: "fr" }))
             .withTurnDetection({
                 language: "de-DE",
@@ -243,7 +244,7 @@ describe("v3 preview", () => {
     });
     it("uses default ASR for explicit interaction language without adding one to partial configs", async () => {
         const { client, fetch } = setup([response(saved()), response(saved()), response(saved())]);
-        await new Agent({ client }).withTurnDetection({ language: "ja-JP" }).save({ name: "Japanese" });
+        await cascadedAgent({ client }).withTurnDetection({ language: "ja-JP" }).save({ name: "Japanese" });
         expect(body(fetch).pipeline.asr).toEqual({
             vendor: "ares",
             language: "ja-JP",
@@ -252,11 +253,13 @@ describe("v3 preview", () => {
         expect(body(fetch).pipeline.turn_detection).not.toHaveProperty("language");
         await new Agent({ client }).save({ name: "Default" });
         expect(body(fetch, 1)).not.toHaveProperty("pipeline");
-        await new Agent({ client })
+        await cascadedAgent({ client })
             .withStt(new DeepgramSTT({ apiKey: secretRef("prod", "key"), model: "nova-3", language: "fr" }))
             .save({ name: "Default interaction language" });
         expect(body(fetch, 2).pipeline.asr).toMatchObject({ language: "fr" });
-        expect(buildV3Agent({ client, turnDetection: { language: "es-ES" } }, {}, "Direct").pipeline).toMatchObject({
+        expect(
+            buildV3Agent({ client, ...stages, turnDetection: { language: "es-ES" } }, {}, "Direct").pipeline,
+        ).toMatchObject({
             mode: "cascaded",
             asr: { vendor: "ares", language: "es-ES" },
         });
@@ -269,10 +272,10 @@ describe("v3 preview", () => {
             model: "gpt-4o-mini",
             params: { instructions: "Provider-specific setting" },
         });
-        await new Agent({ client, instructions: "Agent fallback" }).withLlm(vendor).save({ name: "Cascaded" });
+        await cascadedAgent({ client, instructions: "Agent fallback" }).withLlm(vendor).save({ name: "Cascaded" });
         expect(body(fetch).instructions).toBe("Agent fallback");
         expect(body(fetch).pipeline.llm.params.instructions).toBe("Provider-specific setting");
-        await new Agent({ client }).withLlm(vendor).save({ name: "No instructions" });
+        await cascadedAgent({ client }).withLlm(vendor).save({ name: "No instructions" });
         expect(body(fetch, 1)).not.toHaveProperty("instructions");
         expect(body(fetch, 1).pipeline.llm.params.instructions).toBe("Provider-specific setting");
         expect(body(fetch, 1).pipeline).not.toHaveProperty("asr");
@@ -346,6 +349,7 @@ describe("v3 preview", () => {
         const cascade = buildV3Agent(
             {
                 client,
+                ...stages,
                 greeting: "Hi",
                 turnDetection: {
                     startOfSpeech: { type: "vad", interruptDurationMs: 160 },
@@ -382,6 +386,7 @@ describe("v3 preview", () => {
             buildV3Agent(
                 {
                     client,
+                    ...stages,
                     turnDetection: {
                         endOfSpeech: { type: "semantic", maxWaitMs: max_wait_ms },
                     },
@@ -408,6 +413,7 @@ describe("v3 preview", () => {
         const agent = buildV3Agent(
             {
                 client,
+                ...stages,
                 turnDetection: {
                     startOfSpeech: {
                         type: "semantic",
@@ -445,7 +451,7 @@ describe("v3 preview", () => {
             client,
             {
                 agent_name: "Semantic",
-                pipeline: { mode: "cascaded", turn_detection: { start_of_speech: startOfSpeech } },
+                pipeline: { mode: "cascaded", ...wireStages, turn_detection: { start_of_speech: startOfSpeech } },
             },
             {},
         );
@@ -464,7 +470,11 @@ describe("v3 preview", () => {
         ["vad", { prefix_padding_ms: 5001 }, "prefix_padding_ms"],
     ] as const)("rejects out-of-range %s start-of-speech %o before HTTP", async (type, fields, field) => {
         const { client, fetch } = setup();
-        const pipeline = { mode: "cascaded", turn_detection: { start_of_speech: { type, ...fields } } } as const;
+        const pipeline = {
+            mode: "cascaded",
+            ...wireStages,
+            turn_detection: { start_of_speech: { type, ...fields } },
+        } as const;
         const error = await saveAgent(client, { agent_name: "Bad", pipeline }, {}).catch((e: unknown) => e);
         expect(error).toBeInstanceOf(UnsupportedFieldError);
         expect((error as UnsupportedFieldError).fields).toEqual([
@@ -482,7 +492,11 @@ describe("v3 preview", () => {
             client,
             {
                 agent_name: "Edge",
-                pipeline: { mode: "cascaded", turn_detection: { start_of_speech: { type: "semantic", ...fields } } },
+                pipeline: {
+                    mode: "cascaded",
+                    ...wireStages,
+                    turn_detection: { start_of_speech: { type: "semantic", ...fields } },
+                },
             },
             {},
         );
@@ -529,6 +543,7 @@ describe("v3 preview", () => {
                 llm: {
                     vendor: "openai",
                     credential: { mode: "managed" },
+                    headers: null,
                     params: { bar: 2, foo: null },
                 },
             },
@@ -597,7 +612,7 @@ describe("v3 preview", () => {
     });
     it("maps agent-level text greetings and validates playback", () => {
         const { client } = setup();
-        const base = new Agent({ client });
+        const base = cascadedAgent({ client });
         const config = base
             .withGreeting("Hi", { on: "first_join", delayMs: 5000 })
             .withLlm(new OpenAI({ model: "gpt-4o-mini" }));
@@ -617,7 +632,7 @@ describe("v3 preview", () => {
     });
     it("omits silence by default and rejects unsupported timeouts and legacy parameters", () => {
         const { client } = setup();
-        const base = new Agent({ client });
+        const base = cascadedAgent({ client });
         for (const timeoutMs of [-1, 60001, 0.5]) {
             const agent = base.withSilence({ timeoutMs, action: "speak", content: "Hello?" });
             expect(() => buildV3Agent(agent.config, {}, "A")).toThrow(/timeout_ms/);
@@ -629,7 +644,7 @@ describe("v3 preview", () => {
     });
     it("maps manual speech boundaries without RTM flags and keeps instructions on the agent", async () => {
         const { client, fetch } = setup([response(saved(), 201)]);
-        const agent = new Agent({ client })
+        const agent = cascadedAgent({ client })
             .withInstructions("Old")
             .withFillerWords({
                 trigger: { responseWaitMs: 100 },
@@ -667,13 +682,13 @@ describe("v3 preview", () => {
     it("rejects unrepresentable settings before transport", () => {
         const { client } = setup();
         expect(() =>
-            buildV3Agent({ client, tts: { vendor: "elevenlabs", params: {}, skip_patterns: [1] } }, {}, "A"),
+            buildV3Agent({ client, ...stages, tts: { vendor: "elevenlabs", params: {}, skip_patterns: [1] } }, {}, "A"),
         ).toThrow(UnsupportedFieldError);
-        expect(() => buildV3Agent({ client, llm: { template_variables: { name: "Ana" } } }, {}, "A")).toThrow(
-            UnsupportedFieldError,
-        );
+        expect(() =>
+            buildV3Agent({ client, ...stages, llm: { template_variables: { name: "Ana" } } }, {}, "A"),
+        ).toThrow(UnsupportedFieldError);
         for (const speechThreshold of [0, 1, 1.1])
-            expect(() => buildV3Agent({ client, turnDetection: { speechThreshold } }, {}, "A")).toThrow(
+            expect(() => buildV3Agent({ client, ...stages, turnDetection: { speechThreshold } }, {}, "A")).toThrow(
                 UnsupportedFieldError,
             );
     });
@@ -862,7 +877,7 @@ describe("configuration lifecycle", () => {
                 start_ts: 123,
                 analysis: { result: { resolved: true } },
             }),
-            response({}),
+            response({ status: "stopped" }),
         ]);
         const stored = await SavedAgent.get(client, "agent-1");
         const options = {
@@ -908,7 +923,7 @@ describe("configuration lifecycle", () => {
             response({ agent_session_id: "ephemeral", status: "running", created_at: 123 }, 201),
             response({}),
         ]);
-        const config = new Agent({ client })
+        const config = cascadedAgent({ client })
             .withInstructions("Help")
             .withFillerWords({
                 enabled: false,
@@ -1004,7 +1019,7 @@ describe("configuration lifecycle", () => {
         }
         expect(fetch).not.toHaveBeenCalled();
     });
-    it("propagates TaskNotFound stop responses", async () => {
+    it("treats a TaskNotFound stop response as an ended session", async () => {
         const { client, fetch } = setup([
             response({ agent_session_id: "s", status: "running", created_at: 1 }, 201),
             response({ reason: "TaskNotFound" }, 404),
@@ -1013,8 +1028,8 @@ describe("configuration lifecycle", () => {
             .withVariable("choice", { type: "bool" })
             .createSession({ channel: "room", agentUid: "1", remoteUids: ["2"] });
         await session.start();
-        await expect(session.stop()).rejects.toMatchObject({ statusCode: 404, body: { reason: "TaskNotFound" } });
-        expect(session.status).toBe("error");
+        await session.stop();
+        expect(session.status).toBe("stopped");
         expect(fetch).toHaveBeenCalledTimes(2);
     });
 });
@@ -1029,7 +1044,7 @@ describe("realtime profiles", () => {
             customerId: "id",
             customerSecret: "secret",
             fetch,
-            v3: { baseUrl: "https://jp.agents.api.agora.io" },
+            v3: { baseUrl: "https://gateway.example" },
         });
         for (const vendor of [
             new OpenAIRealtime({
@@ -1056,7 +1071,7 @@ describe("realtime profiles", () => {
         ]) {
             await new Agent({ client }).withMllm(vendor).save({ name: "test" });
             const [url, init] = fetch.mock.calls.at(-1) as unknown as [string, RequestInit];
-            expect(String(url)).toBe("https://jp.agents.api.agora.io/v1/projects/app/agents");
+            expect(String(url)).toBe("https://gateway.example/conversational-ai/v1/projects/app/agents");
             const stage = JSON.parse(init.body as string).pipeline.mllm;
             expect(stage.vendor).toBe(vendor.toConfig().vendor);
             expect(Object.values(stage.credential.fields)).toEqual([apiKey]);

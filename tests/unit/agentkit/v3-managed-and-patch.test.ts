@@ -16,7 +16,7 @@ import {
 const reply = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
     new Response(JSON.stringify(body), {
         status,
-        headers: { "Content-Type": "application/json", "Agora-Request-Id": "req-ga", ...headers },
+        headers: { "Content-Type": "application/json", "Agora-Request-Id": "req-1", ...headers },
     });
 
 function setup(replies: Response[] = []) {
@@ -25,7 +25,7 @@ function setup(replies: Response[] = []) {
     return { client, fetch };
 }
 
-describe("GA managed mode & SavedAgent.update patch alignment", () => {
+describe("Managed mode & SavedAgent.update patch alignment", () => {
     it("supports gpt-5.6-luna in managed OpenAI presets and v3 save", async () => {
         expect(OpenAIPresetModels).toContain("gpt-5.6-luna");
         expect(AgentPresets.llm.openaiGpt56Luna).toBe("openai_gpt_5_6_luna");
