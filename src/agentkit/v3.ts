@@ -3,6 +3,7 @@ import { Area } from "../core/domain/index.js";
 import type { WithRawResponse } from "../core/fetcher/RawResponse.js";
 import { contract } from "../v3/contract.js";
 import { PreconditionFailedError, registerV3ErrorClass, V3Error, V3ValidationError } from "../v3/errors.js";
+import { previewProviders } from "../v3/preview-features.js";
 import type * as V3 from "../v3/types.js";
 import type { Agent, AgentOptions } from "./Agent.js";
 import type { AgentSession } from "./AgentSession.js";
@@ -635,6 +636,11 @@ export async function saveAgent(
     body: V3.AgentCreateRequest,
     options: SaveOptions,
 ): Promise<SavedAgent> {
+    const [preview] = previewProviders(body.pipeline);
+    if (preview)
+        throw new V3ValidationError(
+            `${preview.name} is currently available for ephemeral sessions only. Use agent.createSession() to start a session without saving the agent.`,
+        );
     const invalid = validateContract(
         options.agentId === undefined ? body : withSavedStages(body),
         contract.AgentRequest_AgentCreateInput,

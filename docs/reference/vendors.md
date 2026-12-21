@@ -567,7 +567,7 @@ Global Azure OpenAI Realtime wrapper. It emits `mllm.vendor = 'azure'`; `maxHist
 
 ### GeminiLive
 
-`GeminiLive` supports existing Gemini Live models and both public Gemini 3.8 voice models through the configured regional production endpoint. Existing preview-era imports continue to work without adding an `agora-feature` header.
+`GeminiLive` supports existing Gemini Live models, both public Gemini 3.8 voice models, and the preview models `gemini-4-live`, `gemini-4-live-translate` and `models/gemini-live-1`. The preview models are in [early access](../guides/preview-endpoint.md).
 
 <!-- snippet: fragment -->
 ```typescript
@@ -578,8 +578,10 @@ new GeminiLive(options: GeminiLiveOptions)
 |---|---|---|---|
 | `apiKey` | `string` | Yes | Google API key |
 | `model` | `string` | No | Model name; defaults to `models/gemini-3.8-live` |
-| `thinkingLevel` | `string` | No | `low`, `medium`, or `high`; sent only for 3.8 Extended Thinking |
+| `thinkingLevel` | `string` | No | `low`, `medium`, or `high`; sent only for 3.8 Extended Thinking, `gemini-4-live` and `models/gemini-live-1` |
 | `languageCodes` | `string[]` | No | 3.8 language codes in `mllm.params.language_codes` |
+| `translateTo` | `string` | No | Target language for `gemini-4-live-translate`, sent as `params.translate_to` |
+| `echoTargetLanguage` | `boolean` | No | Sent as `params.echo_target_language`; used with `translateTo` |
 | `url` | `string` | No | Custom endpoint; 3.8 defaults to the Gemini Developer API host |
 | `voice` | `string` | No | Voice name (e.g., `'Aoede'`, `'Charon'`) |
 | `failureMessage` | `string` | No | Message played when the model call fails |
@@ -587,6 +589,40 @@ new GeminiLive(options: GeminiLiveOptions)
 | `outputModalities` | `string[]` | No | Output modalities |
 | `additionalParams` | `Record<string, unknown>` | No | Additional parameters |
 | `turnDetection` | `MllmTurnDetectionConfig` | No | MLLM turn detection configuration; overrides top-level `turn_detection` |
+
+### Early access realtime vendors
+
+These vendors work in ephemeral sessions. See [early access providers](../guides/preview-endpoint.md). Set instructions, messages and the greeting on the agent. Every vendor also accepts `tools`, `mcpServers`, `headers` and `maxHistory`.
+
+| Vendor | Option | Type | Description |
+|---|---|---|---|
+| `RimePrism` | `apiKey` | `string` | Rime API key (required) |
+| | `voice` | `string` | Defaults to `aurora` |
+| | `url` | `string` | Defaults to `RIME_PRISM_URL` |
+| | `turnDetection` | `MllmTurnDetectionConfig` | Defaults to `{ mode: "server_vad" }` |
+| | `params` | `Record<string, unknown>` | Other Rime Prism fields; typed options win |
+| `SonioxOmnio` | `apiKey` | `string` | Soniox API key (required) |
+| | `model` | `string` | Defaults to `omnio-v1` (`SonioxOmnioModels.V1`) |
+| | `voice` | `string` | Defaults to `Emma` |
+| | `url` | `string` | Defaults to `SONIOX_OMNIO_URL` |
+| | `singleLanguage` | `boolean` | Keep the call in the initial language |
+| | `initialLanguage` | `string` | Language the call starts in |
+| | `languageHints` | `string[]` | Languages the caller is likely to speak |
+| | `speed` | `number` | Speech speed, 0.7 to 1.3 |
+| | `params` | `Record<string, unknown>` | Other Soniox fields. `turn_detection` and `input_audio_transcription` throw |
+| `GeminiLiveDuplex` | `apiKey` | `string` | Google API key (required) |
+| | `model` | `string` | Defaults to `models/gemini-live-duplex-1` |
+| | `voice` | `string` | Prebuilt voice name |
+| | `language` | `string` | The model supports `en-US` only |
+| | `thinkingLevel` | `string` | `low`, `medium` or `high` |
+| | `googleSearch` | `boolean` | Google Search grounding |
+| | `url` | `string` | Defaults to `GEMINI_LIVE_DUPLEX_URL` |
+| | `turnDetection` | `MllmTurnDetectionConfig` | Only `server_vad` is supported |
+| | `additionalParams` | `Record<string, unknown>` | Other parameters; typed options win |
+| `FishAudioRealtime` | `apiKey`, `voice` | `string` | Fish Audio API key and voice ID (required) |
+| | `model` | `string` | Defaults to `realtime-1-mini` |
+| | `url` | `string` | Defaults to `FISH_AUDIO_REALTIME_URL` |
+| | `params`, `turnDetection`, modalities | | Same as `OpenAIRealtime` |
 
 ### VertexAI
 

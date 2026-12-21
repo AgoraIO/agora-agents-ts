@@ -61,8 +61,8 @@ Version 3 moves the SDK to the v3 Conversational AI API, with agents that you ca
 **Vendors and types**
 
 - Agora-managed MiniMax TTS models `speech_2_6_turbo` and `speech_2_8_turbo` → `speech-2.6-turbo` and `speech-2.8-turbo`. The v3 API rejects the underscore spelling.
-- `RimePrism`, `SonioxOmnio`, `FishAudioRealtime` and `GeminiLiveDuplex` are removed, with their options and constants.
-- The preview models `gemini-4-live`, `gemini-4-live-translate` and `models/gemini-live-1` are removed from `GeminiLiveModels`, with the `translateTo` and `echoTargetLanguage` options and the `GeminiLive` model tables.
+- Early access providers, such as `RimePrism` and `SonioxOmnio`, work only in ephemeral sessions. Saving an agent that uses one throws.
+- Early access sessions no longer use a separate host. `requiredPreviewFeatures()` takes a v3 pipeline, and `createPreviewRoute()`, `previewRequestHeaders()`, `PreviewRoute` and `PREVIEW_API_BASE_URL` are removed.
 - Type names for removed settings are gone, including `AdvancedFeatures`, `SessionParams`, `InterruptionConfig`, `RtcConfig`, `GeofenceConfig`, `TurnDetectionNestedConfig`, `LlmGreetingConfigs` and their constants. `SonioxTts`, `SpekoAsr`, `SpekoTts`, `StepfunAsr` and `MinimaxDuplexTts` are also no longer exported.
 - `SessionStatus`, `GeofenceArea` and `GeofenceExcludeArea` values are lowercase.
 
@@ -79,6 +79,7 @@ Version 3 moves the SDK to the v3 Conversational AI API, with agents that you ca
 - Set `maxDuration` and `idempotencyKey` on a session.
 - Set `interruptDurationMs` and `prefixPaddingMs` on semantic start-of-speech detection.
 - Every list resource has `listAll()`, which reads all pages.
+- Early access providers need no setup. The SDK detects them in an ephemeral session and adds the `agora-feature` header. See [early access providers](docs/guides/preview-endpoint.md) for the list.
 - `VertexAI` and `AmazonBedrock` accept an API key, and `OpenAIRealtime`, `GeminiLive` and `VertexAI` accept `headers`.
 - The package includes an MIT license.
 

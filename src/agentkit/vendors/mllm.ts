@@ -6,6 +6,7 @@
  * sets `mllm.enable: true`.
  */
 
+import { requiredPreviewFeatures } from "../../v3/preview-features.js";
 import type { MllmConfig, MllmTurnDetectionConfig } from "../types.js";
 import { BaseCNMLLM, BaseMLLM, type BaseMllmOptions } from "./base.js";
 
@@ -24,7 +25,42 @@ export const GeminiLiveModels = {
     Live38: "models/gemini-3.8-live",
     /** Public ID for the reasoning voice model. */
     Live38ExtendedThinking: "models/gemini-3.8-live-extended-thinking",
+    /** Early access voice model for ephemeral sessions. Accepts `thinkingLevel`. */
+    Live4: "gemini-4-live",
+    /** Early access translation model for ephemeral sessions. Set `translateTo` to use it. */
+    Live4Translate: "gemini-4-live-translate",
+    /** Early access Gemini Live 1 voice model for ephemeral sessions. Accepts `thinkingLevel`. */
+    Live1: "models/gemini-live-1",
 } as const;
+
+/** How the SDK treats one Gemini Live model ID. */
+export interface GeminiLiveModelSpec {
+    /** Available to ephemeral sessions only, through early access. */
+    readonly preview: boolean;
+    /** Accepts `thinkingLevel`, sent as `params.thinking_level`. */
+    readonly extendedThinking?: boolean;
+}
+
+const geminiLiveModel = (model: string, extendedThinking?: true): Readonly<Record<string, GeminiLiveModelSpec>> => ({
+    [model]: {
+        preview: requiredPreviewFeatures({ mllm: { vendor: "gemini", model } }).length > 0,
+        ...(extendedThinking && { extendedThinking }),
+    },
+});
+
+/** Gemini Live models with Gemini 3.8 defaults. Other model IDs are sent without them. */
+export const GEMINI_LIVE_MODEL_TABLE: Readonly<Record<string, GeminiLiveModelSpec>> = {
+    ...geminiLiveModel(GeminiLiveModels.Live38),
+    ...geminiLiveModel(GeminiLiveModels.Live38ExtendedThinking, true),
+    ...geminiLiveModel(GeminiLiveModels.Live4, true),
+    ...geminiLiveModel(GeminiLiveModels.Live4Translate),
+    ...geminiLiveModel(GeminiLiveModels.Live1, true),
+};
+
+/** Gemini Live models available through early access. */
+export const GEMINI_PREVIEW_MLLM_MODELS: ReadonlySet<string> = new Set(
+    Object.keys(GEMINI_LIVE_MODEL_TABLE).filter((model) => GEMINI_LIVE_MODEL_TABLE[model]?.preview),
+);
 
 /** The model Gemini Live sends by default. */
 export const GEMINI_MLLM_DEFAULT_MODEL: string = GeminiLiveModels.Live38;
@@ -53,6 +89,7 @@ export type GeminiLiveVoice =
     | "Leda"
     | "Orus"
     | "Zephyr"
+    | "Fola"
     | (string & {});
 
 /** @deprecated Use {@link GeminiLiveVoice}. */
@@ -296,6 +333,274 @@ export class OpenAIRealtime extends BaseMLLM {
     }
 }
 
+/** Fish Audio Realtime WebSocket endpoint. */
+export const FISH_AUDIO_REALTIME_URL = "wss://api.fish.audio/v1/realtime";
+
+/** Fish Audio Realtime model IDs. */
+export const FishAudioRealtimeModels = {
+    /** Realtime-1 Mini speech-to-speech model, available through early access. */
+    Mini: "realtime-1-mini",
+} as const;
+
+/** The model FishAudioRealtime sends by default. */
+const FISH_AUDIO_REALTIME_DEFAULT_MODEL: string = FishAudioRealtimeModels.Mini;
+
+/**
+ * The caller transcription FishAudioRealtime always sends. The empty object turns caller
+ * transcripts on; Fish uses its own transcription model. The Agora start request needs the
+ * object present until product makes transcription on by default.
+ */
+const FISH_AUDIO_REALTIME_DEFAULT_INPUT_TRANSCRIPTION: Readonly<Record<string, unknown>> = Object.freeze({});
+
+/**
+ * Constructor options for Fish Audio Realtime.
+ */
+export interface FishAudioRealtimeOptions
+    extends Omit<OpenAIRealtimeOptions, "apiKey" | "voice" | "inputAudioTranscription"> {
+    /** Fish Audio API key */
+    apiKey: string;
+    /** Fish voice ID */
+    voice: string;
+}
+
+/**
+ * Fish Audio Realtime-1 Mini speech-to-speech MLLM vendor.
+ *
+ * Early access: available to ephemeral sessions. No routing setup is needed.
+ *
+ * Fish speaks the OpenAI Realtime protocol, so the request body is the same
+ * as `OpenAIRealtime` with the Fish URL and model: `mllm.vendor` is `openai`.
+ *
+ * @example
+ * ```typescript
+ * const agent = new Agent({ client }).withMllm(new FishAudioRealtime({
+ *   apiKey: process.env.FISH_API_KEY!,
+ *   voice: 'fish-voice-id',
+ * }));
+ * ```
+ */
+export class FishAudioRealtime extends BaseMLLM {
+    private readonly delegate: OpenAIRealtime;
+
+    constructor(options: FishAudioRealtimeOptions) {
+        super(options);
+        requireString(options?.apiKey, "apiKey", "FishAudioRealtime");
+        requireString(options.voice, "voice", "FishAudioRealtime");
+        this.delegate = new OpenAIRealtime({
+            ...options,
+            model: options.model || FISH_AUDIO_REALTIME_DEFAULT_MODEL,
+            url: options.url || FISH_AUDIO_REALTIME_URL,
+            inputAudioTranscription: { ...FISH_AUDIO_REALTIME_DEFAULT_INPUT_TRANSCRIPTION },
+        });
+    }
+
+    toConfig(): MllmConfig {
+        return this.delegate.toConfig();
+    }
+}
+
+// =============================================================================
+// Soniox Omnio (MLLM)
+// =============================================================================
+
+/** Wire vendor name for Soniox Omnio. */
+const SONIOX_OMNIO_VENDOR = "soniox";
+
+/** Soniox Omnio WebSocket endpoint. */
+export const SONIOX_OMNIO_URL = "wss://interactions-rt.soniox.com/v1/interactions-websocket";
+
+/** Soniox Omnio model IDs. */
+export const SonioxOmnioModels = {
+    /** Omnio v1 speech-to-speech model. The default. */
+    V1: "omnio-v1",
+} as const;
+
+/** A Soniox Omnio model. Known models autocomplete while future model IDs remain accepted. */
+export type SonioxOmnioModel = (typeof SonioxOmnioModels)[keyof typeof SonioxOmnioModels] | (string & {});
+
+/** The model SonioxOmnio sends by default. */
+const SONIOX_OMNIO_DEFAULT_MODEL: string = SonioxOmnioModels.V1;
+
+/** The voice SonioxOmnio sends by default. */
+const SONIOX_OMNIO_DEFAULT_VOICE = "Emma";
+
+/** `params` keys SonioxOmnio rejects because Omnio handles them itself. */
+const SONIOX_OMNIO_UNSUPPORTED_PARAMS: Record<string, string> = {
+    turn_detection: "Omnio handles turn-taking itself",
+    input_audio_transcription: "Omnio transcribes the caller with its own model",
+};
+
+/** Returns the trimmed value, or `fallback` when the value is missing, empty, or whitespace-only. */
+function stringOrDefault(value: string | undefined, fallback: string): string {
+    return value?.trim() || fallback;
+}
+
+/**
+ * Constructor options for Soniox Omnio.
+ *
+ * Omnio decides the end of each turn itself and transcribes the caller with its
+ * own model, so there is no `turnDetection` or `inputAudioTranscription` option,
+ * and `params.turn_detection` or `params.input_audio_transcription` throws.
+ */
+export interface SonioxOmnioOptions extends BaseMllmOptions {
+    /** Soniox API key */
+    apiKey: string;
+    /** Output voice. Defaults to `Emma` when omitted, empty, or whitespace-only. */
+    voice?: string;
+    /** Model ID. Defaults to `omnio-v1` (`SonioxOmnioModels.V1`) when omitted, empty, or whitespace-only. */
+    model?: SonioxOmnioModel;
+    /** WebSocket URL. Defaults to {@link SONIOX_OMNIO_URL} when omitted, empty, or whitespace-only. */
+    url?: string;
+    /** Keep the whole call in the initial language. Sent as `params.single_language`. */
+    singleLanguage?: boolean;
+    /** Language code the call starts in, for example `en`. Sent as `params.initial_language`. */
+    initialLanguage?: string;
+    /** Language codes the caller is likely to speak. Sent as `params.language_hints`. */
+    languageHints?: string[];
+    /**
+     * Speech speed, from 0.7 to 1.3. Sent as `params.speed`. Soniox rejects other
+     * values; the SDK does not check the range.
+     */
+    speed?: number;
+    /**
+     * Additional Soniox Omnio session fields, sent in `mllm.params` unchanged.
+     * Typed options win on conflict. Soniox ignores fields it does not recognise,
+     * so check spelling against https://docs.soniox.com/omnio/configuration.
+     */
+    params?: Record<string, unknown>;
+}
+
+/**
+ * Soniox Omnio speech-to-speech MLLM vendor.
+ *
+ * Early access: available to ephemeral sessions. No routing setup is needed.
+ *
+ * @example
+ * ```typescript
+ * const agent = new Agent({ client }).withMllm(new SonioxOmnio({
+ *   apiKey: process.env.SONIOX_API_KEY!,
+ * }));
+ * ```
+ */
+export class SonioxOmnio extends BaseMLLM {
+    private readonly options: SonioxOmnioOptions;
+
+    constructor(options: SonioxOmnioOptions) {
+        super(options);
+        if (typeof options?.apiKey !== "string" || !options.apiKey.trim()) {
+            throw new Error("SonioxOmnio requires apiKey");
+        }
+        for (const [key, reason] of Object.entries(SONIOX_OMNIO_UNSUPPORTED_PARAMS)) {
+            if (options.params != null && key in options.params) {
+                throw new Error(`SonioxOmnio does not support params.${key}; ${reason}`);
+            }
+        }
+        this.options = options;
+    }
+
+    toConfig(): MllmConfig {
+        const o = this.options;
+        const params: Record<string, unknown> = {
+            ...o.params,
+            model: stringOrDefault(o.model, SONIOX_OMNIO_DEFAULT_MODEL),
+            voice: stringOrDefault(o.voice, SONIOX_OMNIO_DEFAULT_VOICE),
+            ...(o.singleLanguage !== undefined && { single_language: o.singleLanguage }),
+            ...(o.initialLanguage !== undefined && { initial_language: o.initialLanguage }),
+            ...(o.languageHints !== undefined && { language_hints: o.languageHints }),
+            ...(o.speed !== undefined && { speed: o.speed }),
+        };
+        return {
+            vendor: SONIOX_OMNIO_VENDOR,
+            url: stringOrDefault(o.url, SONIOX_OMNIO_URL),
+            api_key: o.apiKey,
+            params,
+            ...this.sharedConfig,
+        };
+    }
+}
+
+// =============================================================================
+// Rime Prism (MLLM)
+// =============================================================================
+
+/** Wire vendor name for Rime Prism. */
+const RIME_PRISM_VENDOR = "rime";
+
+/** Rime Prism WebSocket endpoint. */
+export const RIME_PRISM_URL = "wss://prism.api.rime.ai/v1/realtime";
+
+/** The voice RimePrism sends by default. */
+const RIME_PRISM_DEFAULT_VOICE = "aurora";
+
+/**
+ * Constructor options for Rime Prism.
+ *
+ * Prism waits for the caller to finish speaking. Short backchannels such as
+ * "mm-hm" do not cut its reply; an explicit interruption such as "wait, stop" does.
+ */
+export interface RimePrismOptions extends BaseMllmOptions {
+    /** Rime API key */
+    apiKey: string;
+    /** WebSocket URL. Defaults to {@link RIME_PRISM_URL} when omitted, empty, or whitespace-only. */
+    url?: string;
+    /** Output voice, sent as `params.voice`. Defaults to `aurora` when neither `voice` nor `params.voice` is set. */
+    voice?: string;
+    /**
+     * Turn detection, sent as `pipeline.turn_detection`. Defaults to `{ mode: "server_vad" }`.
+     */
+    turnDetection?: MllmTurnDetectionConfig;
+    /**
+     * Additional Rime Prism session fields, merged into `mllm.params`.
+     * Typed options win on conflict.
+     */
+    params?: Record<string, unknown>;
+}
+
+/**
+ * Rime Prism speech-to-speech MLLM vendor.
+ *
+ * Early access: available to ephemeral sessions. No routing setup is needed.
+ *
+ * @example
+ * ```typescript
+ * const agent = new Agent({ client })
+ *   .withInstructions('You are a helpful voice assistant.')
+ *   .withMllm(new RimePrism({ apiKey: process.env.RIME_API_KEY! }));
+ * ```
+ */
+export class RimePrism extends BaseMLLM {
+    private readonly options: RimePrismOptions;
+
+    constructor(options: RimePrismOptions) {
+        super(options);
+        if (typeof options?.apiKey !== "string" || !options.apiKey.trim()) {
+            throw new Error("RimePrism requires apiKey");
+        }
+        this.options = options;
+    }
+
+    toConfig(): MllmConfig {
+        const o = this.options;
+        return {
+            vendor: RIME_PRISM_VENDOR,
+            url: stringOrDefault(o.url, RIME_PRISM_URL),
+            api_key: o.apiKey,
+            params: {
+                ...o.params,
+                voice: stringOrDefault(
+                    o.voice,
+                    stringOrDefault(
+                        typeof o.params?.voice === "string" ? o.params.voice : undefined,
+                        RIME_PRISM_DEFAULT_VOICE,
+                    ),
+                ),
+            },
+            turn_detection: o.turnDetection ?? { mode: "server_vad" },
+            ...this.sharedConfig,
+        } as MllmConfig;
+    }
+}
+
 /** Parameters accepted by Azure OpenAI Realtime. */
 export interface AzureOpenAIRealtimeParams {
     /** Model or deployment model identifier */
@@ -378,10 +683,17 @@ export interface GeminiLiveOptions extends BaseMllmOptions {
     apiKey: string;
     /** Model name (e.g., 'gemini-live-2.5-flash') */
     model?: GeminiLiveModel;
-    /** Sent only for models/gemini-3.8-live-extended-thinking. */
+    /** Sent only for models/gemini-3.8-live-extended-thinking, gemini-4-live and models/gemini-live-1. */
     thinkingLevel?: GeminiThinkingLevel;
     /** Languages for Gemini 3.8, sent as params.language_codes. */
     languageCodes?: readonly string[];
+    /**
+     * Target language for `gemini-4-live-translate`, sent as `params.translate_to`. The provider accepts
+     * a fixed list of codes, which the SDK does not check: `es` and `pt-BR` work, `es-ES` does not.
+     */
+    translateTo?: string;
+    /** Sent as `params.echo_target_language`. Used with `translateTo`. */
+    echoTargetLanguage?: boolean;
     /** Endpoint override; Gemini 3.8 defaults to the Developer API host. */
     url?: string;
     /** Voice name (e.g., 'Aoede', 'Charon') */
@@ -429,6 +741,10 @@ export class GeminiLive extends BaseMLLM {
         if (options.thinkingLevel !== undefined && !GeminiThinkingLevels.includes(options.thinkingLevel)) {
             throw new Error("GeminiLive thinkingLevel must be low, medium, or high");
         }
+        const requestedModel = options.model?.trim();
+        if (requestedModel === GeminiLiveDuplexModels.LiveDuplex1 || requestedModel === "gemini-live-duplex-1") {
+            throw new Error(`GeminiLive does not support ${requestedModel}. Use GeminiLiveDuplex instead`);
+        }
         this.options = { ...options, apiKey: options.apiKey.trim() };
     }
 
@@ -450,9 +766,11 @@ export class GeminiLive extends BaseMLLM {
         } = this.options;
 
         const selectedModel = model?.trim() || GEMINI_MLLM_DEFAULT_MODEL;
-        const isGemini38 =
-            selectedModel === GeminiLiveModels.Live38 || selectedModel === GeminiLiveModels.Live38ExtendedThinking;
-        const isExtendedThinking = selectedModel === GeminiLiveModels.Live38ExtendedThinking;
+        const spec = Object.getOwnPropertyDescriptor(GEMINI_LIVE_MODEL_TABLE, selectedModel)?.value as
+            | GeminiLiveModelSpec
+            | undefined;
+        const isGemini38 = spec !== undefined;
+        const isExtendedThinking = spec?.extendedThinking === true;
         const params: Record<string, unknown> = {
             ...additionalParams,
             model: selectedModel,
@@ -462,6 +780,10 @@ export class GeminiLive extends BaseMLLM {
                     thinking_level: this.options.thinkingLevel,
                 }),
             ...(isGemini38 && this.options.languageCodes && { language_codes: [...this.options.languageCodes] }),
+            ...(this.options.translateTo && { translate_to: this.options.translateTo }),
+            ...(this.options.echoTargetLanguage !== undefined && {
+                echo_target_language: this.options.echoTargetLanguage,
+            }),
             ...(affectiveDialog !== undefined && { affective_dialog: affectiveDialog }),
             ...(proactiveAudio !== undefined && { proactive_audio: proactiveAudio }),
             ...(transcribeAgent !== undefined && { transcribe_agent: transcribeAgent }),
@@ -482,6 +804,103 @@ export class GeminiLive extends BaseMLLM {
             ...(outputModalities && { output_modalities: outputModalities }),
             ...(this.options.failureMessage && { failure_message: this.options.failureMessage }),
             ...(turnDetection && { turn_detection: turnDetection }),
+            ...this.sharedConfig,
+        };
+    }
+}
+
+// =============================================================================
+// Google Gemini Live Duplex (MLLM)
+// =============================================================================
+
+/** Wire vendor name for Gemini Live Duplex. */
+const GEMINI_LIVE_DUPLEX_VENDOR = "gemini_duplex";
+
+/** Gemini Live Duplex Interactions API endpoint. The engine requires `mllm.url`. */
+export const GEMINI_LIVE_DUPLEX_URL = "wss://generativelanguage.googleapis.com/v1beta/interactions/live";
+
+/** Gemini Live Duplex model IDs. */
+export const GeminiLiveDuplexModels = {
+    /** Gemini Live Duplex 1 preview full-duplex voice model. The default. */
+    LiveDuplex1: "models/gemini-live-duplex-1",
+} as const;
+
+/** A Gemini Live Duplex model. Known models autocomplete while other model IDs remain accepted. */
+export type GeminiLiveDuplexModel =
+    | (typeof GeminiLiveDuplexModels)[keyof typeof GeminiLiveDuplexModels]
+    | (string & {});
+
+/** Constructor options for Gemini Live Duplex. */
+export interface GeminiLiveDuplexOptions extends BaseMllmOptions {
+    /** Google API key */
+    apiKey: string;
+    /** Model ID. Defaults to `models/gemini-live-duplex-1` (`GeminiLiveDuplexModels.LiveDuplex1`). */
+    model?: GeminiLiveDuplexModel;
+    /** WebSocket URL. Defaults to {@link GEMINI_LIVE_DUPLEX_URL}; always sent. */
+    url?: string;
+    /** Prebuilt voice name. Sent as `params.voice`. Custom voices are not supported. */
+    voice?: string;
+    /** Language code. Sent as `params.language`. The preview model supports English (en-US) only. */
+    language?: string;
+    /** Thinking level (`low`, `medium`, `high`). Sent as `params.thinking_level`; omitted when unset. */
+    thinkingLevel?: GeminiThinkingLevel;
+    /** Enables Google Search grounding. Sent as `params.google_search`; omitted when unset. */
+    googleSearch?: boolean;
+    /** Additional MLLM parameters passed directly to the model. Typed options win on conflict. */
+    additionalParams?: Record<string, unknown>;
+    /** Turn detection. The model only supports `server_vad`; any other mode throws. It is always sent. */
+    turnDetection?: MllmTurnDetectionConfig;
+}
+
+/**
+ * Google Gemini Live Duplex 1 preview MLLM vendor (full-duplex voice model, Interactions API).
+ *
+ * Early access: available to ephemeral sessions. No routing setup is needed.
+ * Limits: English (en-US) only, server VAD only, no conversation history or text input, prebuilt
+ * voices only. It does not work through {@link GeminiLive}.
+ *
+ * @example
+ * ```typescript
+ * const agent = new Agent({ client }).withMllm(new GeminiLiveDuplex({
+ *   apiKey: process.env.GOOGLE_API_KEY!,
+ *   googleSearch: true,
+ * }));
+ * ```
+ */
+export class GeminiLiveDuplex extends BaseMLLM {
+    private readonly options: GeminiLiveDuplexOptions;
+
+    constructor(options: GeminiLiveDuplexOptions) {
+        super(options);
+        if (typeof options?.apiKey !== "string" || !options.apiKey.trim()) {
+            throw new Error("GeminiLiveDuplex requires apiKey");
+        }
+        if (options.thinkingLevel !== undefined && !GeminiThinkingLevels.includes(options.thinkingLevel)) {
+            throw new Error("GeminiLiveDuplex thinkingLevel must be low, medium, or high");
+        }
+        const mode = options.turnDetection?.mode;
+        if (options.turnDetection !== undefined && mode !== "server_vad") {
+            throw new Error(`GeminiLiveDuplex only supports turnDetection mode server_vad, got ${String(mode)}`);
+        }
+        this.options = { ...options, apiKey: options.apiKey.trim() };
+    }
+
+    toConfig(): MllmConfig {
+        const o = this.options;
+        const params: Record<string, unknown> = {
+            ...o.additionalParams,
+            model: o.model?.trim() || GeminiLiveDuplexModels.LiveDuplex1,
+            ...(o.voice && { voice: o.voice }),
+            ...(o.language && { language: o.language }),
+            ...(o.thinkingLevel !== undefined && { thinking_level: o.thinkingLevel }),
+            ...(o.googleSearch !== undefined && { google_search: o.googleSearch }),
+        };
+        return {
+            vendor: GEMINI_LIVE_DUPLEX_VENDOR,
+            url: o.url?.trim() || GEMINI_LIVE_DUPLEX_URL,
+            api_key: o.apiKey,
+            params,
+            turn_detection: { ...o.turnDetection, mode: "server_vad" },
             ...this.sharedConfig,
         };
     }
