@@ -260,7 +260,7 @@ A retrieved handle controls only that run. It cannot start another session or re
 ## 1. Configure client
 
 ```ts
-import { Agent, AgoraClient, Area, OpenAI, SavedAgent, PreconditionFailedError, secretRef } from 'agora-agents';
+import { Agent, AgoraClient, Area, OpenAI, OpenAITTS, SavedAgent, PreconditionFailedError, secretRef } from 'agora-agents';
 
 const client = new AgoraClient({
   area: Area.US,
