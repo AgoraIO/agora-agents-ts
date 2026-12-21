@@ -10,6 +10,7 @@ export const AgentPresets = {
         openaiGpt41Mini: "openai_gpt_4_1_mini",
         openaiGpt5Nano: "openai_gpt_5_nano",
         openaiGpt5Mini: "openai_gpt_5_mini",
+        openaiGpt56Luna: "openai_gpt_5_6_luna",
     },
     tts: {
         minimaxSpeech26Turbo: "minimax_speech_2_6_turbo",
@@ -19,7 +20,7 @@ export const AgentPresets = {
 } as const;
 
 export const DeepgramPresetModels = ["nova-2", "nova-3"] as const;
-export const OpenAIPresetModels = ["gpt-4o-mini", "gpt-4.1-mini", "gpt-5-nano", "gpt-5-mini"] as const;
+export const OpenAIPresetModels = ["gpt-4o-mini", "gpt-4.1-mini", "gpt-5-nano", "gpt-5-mini", "gpt-5.6-luna"] as const;
 export const OpenAITtsPresetModels = ["tts-1"] as const;
 export const MiniMaxPresetModels = [
     "speech-2.6-turbo",
@@ -79,6 +80,7 @@ const openAiModelToPreset: Record<string, LlmPreset> = {
     "gpt-4.1-mini": AgentPresets.llm.openaiGpt41Mini,
     "gpt-5-nano": AgentPresets.llm.openaiGpt5Nano,
     "gpt-5-mini": AgentPresets.llm.openaiGpt5Mini,
+    "gpt-5.6-luna": AgentPresets.llm.openaiGpt56Luna,
 };
 const minimaxModelToPreset: Record<string, TtsPreset> = {
     "speech-2.6-turbo": AgentPresets.tts.minimaxSpeech26Turbo,

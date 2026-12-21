@@ -537,6 +537,8 @@ export function savePatch(previous: V3.AgentResponse, desired: V3.AgentCreateReq
         for (const [key, value] of Object.entries(old)) {
             // Resolved credentials contain read-only metadata; never echo or diff it.
             if (key === "credential" && module) continue;
+            // ResolvedTts.model is a read-only response field; TtsPatch rejects top-level model.
+            if (path === "pipeline.tts" && key === "model") continue;
             // The pipeline is optional but non-nullable: omitting it keeps the saved pipeline.
             if (path === "" && key === "pipeline" && !(key in next)) continue;
             if (path === "pipeline") {
