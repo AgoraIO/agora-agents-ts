@@ -9,4 +9,5 @@ Start with the [repository card](docs/ai/L0_repo_card.md). Follow the relevant l
 - `main` is v3. `release/v2.x` is v2, which still receives patches. Check which one a change belongs to before you branch.
 - Target v2 fixes at `release/v2.x` and never merge one branch into the other. If a fix belongs in both, open a pull request for each and adapt it to that version's API.
 - Read [RELEASING.md](RELEASING.md) before changing versions or tags. For a v2 release, follow the `RELEASING.md` on `release/v2.x`. Pushing a `v*` tag starts a release, so get a maintainer's approval first.
+- npm `latest` stays on v2 for now, and 3.x stable releases publish under `next` until a maintainer promotes v3. Don't change the dist-tag logic in `scripts/npm-dist-tag.js` or `.github/workflows/release.yml`, and don't run `npm dist-tag` or `npm publish`. Keep `@3` in install commands, such as `npm install agora-agents@3`, until a maintainer says `latest` has been promoted. See [RELEASING.md](RELEASING.md#npm-latest-stays-on-v2-for-now).
 - Before retiring a branch, verify its changes are preserved and check open PR bases, installation instructions, GitHub Actions and Fern targets.

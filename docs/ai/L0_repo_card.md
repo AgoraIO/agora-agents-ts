@@ -22,4 +22,4 @@ Read one topic for routine changes. Follow the detailed notes for behavior chang
 - [Provider integration](L2/provider-integration.md)
 - [Migration checklist](L2/v2-v3-migration.md)
 
-The [public migration guide](../guides/v3-preview.md) covers application code. See [release policy](../../AGENTS.md) before changing branches or tags.
+The [public migration guide](../guides/v3-preview.md) covers application code. See [release policy](../../AGENTS.md) before changing branches, tags, npm dist-tags or install commands. Keep `@3` in v3 install commands, such as `npm install agora-agents@3`, until a maintainer says npm `latest` has been promoted.
