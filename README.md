@@ -71,13 +71,13 @@ export async function startConversation(): Promise<string> {
         params: {
           max_tokens: 1024,
           temperature: 0.7,
-          top_p: 0.95,
+          top_p: 0.9,
         },
       }),
     )
     .withTts(
       new MiniMaxTTS({
-        model: 'speech_2_6_turbo',
+        model: 'speech-2.6-turbo',
         voiceId: 'English_captivating_female1',
       }),
     );
@@ -135,12 +135,12 @@ const agent = new Agent({ client, turnDetection: { language: 'en-US' } })
       model: 'gpt-4o-mini',
       maxTokens: 1024,
       temperature: 0.7,
-      topP: 0.95,
+      topP: 0.9,
     }),
   )
   .withTts(
     new MiniMaxTTS({
-      model: 'speech_2_6_turbo',
+      model: 'speech-2.6-turbo',
       voiceId: 'English_captivating_female1',
     }),
   );

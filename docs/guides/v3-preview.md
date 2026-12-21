@@ -29,7 +29,7 @@ const agent = new Agent({ client })
       failureMessage: "Please wait a moment.",
     }),
   )
-  .withTts(new MiniMaxTTS({ model: "speech_2_6_turbo", voiceId: "English_captivating_female1" }))
+  .withTts(new MiniMaxTTS({ model: "speech-2.6-turbo", voiceId: "English_captivating_female1" }))
   .withMaxHistory(20)
   .withLabels({ team: "support" })
   .withInterruption({ enable: true, mode: "keywords", keywords_config: { trigger_keywords: ["stop"] } })
@@ -54,7 +54,7 @@ const agent = new Agent({ client })
   .withInstructions("Be concise.")
   .withGreeting("Hello!")
   .withLlm(new OpenAI({ model: "gpt-4o-mini", failureMessage: "Please wait a moment.", maxHistory: 20 }))
-  .withTts(new MiniMaxTTS({ model: "speech_2_6_turbo", voiceId: "English_captivating_female1" }))
+  .withTts(new MiniMaxTTS({ model: "speech-2.6-turbo", voiceId: "English_captivating_female1" }))
   .withTurnDetection({ interruption: { mode: "keywords", keywords: ["stop"] } })
   .withSilence({ timeoutMs: 10000, action: "speak", content: "Are you still there?" });
 

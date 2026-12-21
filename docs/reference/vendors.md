@@ -54,7 +54,7 @@ const agent = new Agent({ client })
   .withStt(new DeepgramSTT({ model: 'nova-3', language: 'en-US' }))
   .withLlm(new OpenAI({ model: 'gpt-4o-mini' }))
   .withTts(new MiniMaxTTS({
-    model: 'speech_2_6_turbo',
+    model: 'speech-2.6-turbo',
     voiceId: 'English_captivating_female1',
   }));
 

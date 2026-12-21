@@ -60,6 +60,7 @@ Version 3 moves the SDK to the v3 Conversational AI API, with agents that you ca
 
 **Vendors and types**
 
+- Agora-managed MiniMax TTS models `speech_2_6_turbo` and `speech_2_8_turbo` → `speech-2.6-turbo` and `speech-2.8-turbo`. The v3 API rejects the underscore spelling.
 - Early access providers, such as `RimePrism` and `SonioxOmnio`, work only in ephemeral sessions. Saving an agent that uses one throws.
 - Early access sessions no longer use a separate host. `requiredPreviewFeatures()` takes a v3 pipeline, and `createPreviewRoute()`, `previewRequestHeaders()`, `PreviewRoute` and `PREVIEW_API_BASE_URL` are removed.
 - Type names for removed settings are gone, including `AdvancedFeatures`, `SessionParams`, `InterruptionConfig`, `RtcConfig`, `GeofenceConfig`, `TurnDetectionNestedConfig`, `LlmGreetingConfigs` and their constants. `SonioxTts`, `SpekoAsr`, `SpekoTts`, `StepfunAsr` and `MinimaxDuplexTts` are also no longer exported.
