@@ -319,3 +319,20 @@ describe("server idle", () => {
         expect(session.status).toBe("starting");
     });
 });
+
+describe("user IDs", () => {
+    it.each([
+        [1002, 1001, "1002", "1001"],
+        ["1002", "1001", "1002", "1001"],
+        ["0042", "007", "42", "7"],
+        [0, 1001, "0", "1001"],
+        [undefined, 1001, undefined, "1001"],
+        ["agent-bot", "user-01", "agent-bot", "user-01"],
+    ])("sends %s and %s as strings", async (agentUid, remoteUid, uid, subscriber) => {
+        const { client, fetch } = setup(run("running"));
+        await rtc(client, { agentUid, remoteUids: [remoteUid] }).start();
+        const { transport } = JSON.parse(String(fetch.mock.calls[0]?.[1]?.body));
+        expect(transport.uid).toBe(uid);
+        expect(transport.subscribe_uids).toEqual([subscriber]);
+    });
+});
