@@ -576,19 +576,21 @@ export function savePatch(previous: V3.AgentResponse, desired: V3.AgentCreateReq
                 // A cascaded pipeline always has these stages, so leaving one out keeps the saved one.
                 if (["llm", "tts"].includes(key) && !(key in next)) continue;
                 if (next.mode === "realtime" ? ["asr", "llm", "tts"].includes(key) : key === "mllm") continue;
-                // Realtime turn-detection variants reject null members, and a mode switch changes the
-                // shape of turn and silence settings, so replace those objects as a whole.
+                // A mode switch changes the shape of turn and silence settings, and each realtime
+                // turn-detection type has its own fields, which the server clears when the type
+                // changes. Send only the new settings in those cases.
                 const switched = old.mode !== undefined && next.mode !== undefined && old.mode !== next.mode;
-                if (
-                    (key === "turn_detection" && (switched || next.mode === "realtime")) ||
-                    (key === "silence_config" && switched)
-                ) {
+                const retyped =
+                    next.mode === "realtime" && object(value) && object(next[key]) && value.type !== next[key].type;
+                if ((key === "turn_detection" && (switched || retyped)) || (key === "silence_config" && switched)) {
                     if (!(key in next)) result[key] = null;
                     continue;
                 }
             }
-            if (!(key in next)) result[key] = null;
-            else if (object(value) && object(next[key]))
+            // A field that is already null needs no clearing.
+            if (!(key in next)) {
+                if (value !== null) result[key] = null;
+            } else if (object(value) && object(next[key]))
                 result[key] = merge(value, next[key], path ? `${path}.${key}` : key);
         }
         // Provider headers are write-only, so the saved agent never shows them. Clear any that the new

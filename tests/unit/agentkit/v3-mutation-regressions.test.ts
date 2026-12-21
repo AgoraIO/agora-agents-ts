@@ -171,3 +171,35 @@ describe("managed credentials on SavedAgent.update", () => {
         expect(credential).toEqual({ mode: "managed", fields: { api_key: "x" } });
     });
 });
+
+describe("realtime turn detection updates", () => {
+    const patchTurns = (saved: object, turns?: object) => {
+        const pipeline = (turn_detection?: object) => ({
+            mode: "realtime",
+            mllm: { vendor: "openai", credential: { mode: "byok", fields: { api_key: "$secrets.s.k" } } },
+            ...(turn_detection && { turn_detection }),
+        });
+        const previous = { agent_id: "a1", agent_name: "A", pipeline: pipeline(saved) };
+        const desired = { agent_name: "A", pipeline: pipeline(turns) };
+        return (savePatch(previous as any, desired as any) as any).pipeline.turn_detection;
+    };
+    const saved = { type: "server_vad", threshold: 0.5, silence_duration_ms: 500, prefix_padding_ms: null };
+
+    it("clears dropped fields of the same type", () => {
+        expect(patchTurns(saved, { type: "server_vad", threshold: 0.7 })).toEqual({
+            type: "server_vad",
+            threshold: 0.7,
+            silence_duration_ms: null,
+        });
+    });
+    it("sends no nulls when nothing was dropped", () => {
+        const same = { type: "server_vad", threshold: 0.5, silence_duration_ms: 500 };
+        expect(patchTurns(saved, same)).toEqual(same);
+    });
+    it("sends only the new variant when the type changes", () => {
+        expect(patchTurns(saved, { type: "semantic_vad" })).toEqual({ type: "semantic_vad" });
+    });
+    it("clears the whole setting when it is removed", () => {
+        expect(patchTurns(saved)).toBeNull();
+    });
+});

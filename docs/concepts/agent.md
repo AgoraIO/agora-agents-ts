@@ -6,7 +6,7 @@ description: The Agent builder — configure an AI agent with LLM, TTS, STT, and
 
 # Agent
 
-`Agent` is an immutable configuration object. Every builder method returns a **new** `Agent` instance — the original is never modified. Reuse a configuration to create sessions or explicitly save it. `createSession()` returns an idle `AgentSession`; `await save({name})` returns a `SavedAgent`. Continue with the returned object for lifecycle operations. See [Saving agents](../guides/saved-agents.md) for the preview save workflow.
+`Agent` is an immutable configuration object. Every builder method returns a **new** `Agent` instance — the original is never modified. Reuse a configuration to create sessions or explicitly save it. `createSession()` returns an idle `AgentSession`; `await save({name})` returns a `SavedAgent`. Continue with the returned object for lifecycle operations. See [Saving agents](../guides/saved-agents.md) for the save workflow.
 
 An `AgoraClient` is **required**: pass `client` to `new Agent({ client, ... })` before calling `createSession()`.
 
@@ -37,11 +37,9 @@ const agent = new Agent({ client }).withGreeting('Hello! How can I help?').withI
 | Option | Type | Description |
 |---|---|---|
 | `client` | `AgoraClient<TArea>` | **Required.** Client used for `createSession()` |
-| `pipelineId` | `string` | Published AI Studio pipeline ID used as the base configuration |
 | `instructions` | `string` | Set the agent’s behavioral instructions. |
 | `greeting` | `string` | Text spoken when a participant joins. |
 | `turnDetection` | `TurnDetectionConfig` | Interaction language and voice activity detection settings |
-| `sal` | `SalConfig` | Selective Attention Locking configuration |
 | `avatar` | `AvatarConfig` | Avatar configuration (prefer `withAvatar()` for type safety) |
 | `fillerWords` | `FillerWordsConfig` | Filler words while waiting for LLM |
 
@@ -59,7 +57,6 @@ Each method returns a new `Agent` instance with the updated configuration. Vendo
 | `withTurnDetection` | `withTurnDetection(config: TurnDetectionConfig): Agent<TTSSampleRate, TArea>` | Configure `turn_detection.language` and cascading-flow SOS/EOS detection |
 | `withInstructions` | `withInstructions(text: string): Agent<TTSSampleRate, TArea>` | Set the agent’s behavioral instructions. |
 | `withGreeting` | `withGreeting(text: string): Agent<TTSSampleRate, TArea>` | Text spoken when a participant joins. |
-| `withSal` | `withSal(config: SalConfig): Agent<TTSSampleRate, TArea>` | Set SAL configuration |
 | `withFillerWords` | `withFillerWords(fillerWords: FillerWordsConfig): Agent<TTSSampleRate, TArea>` | Set filler words configuration |
 
 ## Creating a session
@@ -80,22 +77,19 @@ const session = agent.createSession({
 });
 ```
 
-`name` identifies this agent instance in the Agora API. Set it on `createSession()`, not on `Agent`.
+Set `name` on `createSession()`, not on `Agent`.
 
 ### SessionOptions
 
 | Option | Type | Required | Description |
 |---|---|---|---|
-| `name` | `string` | No | Unique agent instance name sent to the Agora API (auto-generated as `agent-{timestamp}` if omitted) |
+| `name` | `string` | No | Local session name. It is not sent to the API |
 | `channel` | `string` | Yes | Channel name to join |
-| `agentUid` | `string` | Yes | The agent's RTC UID |
-| `remoteUids` | `string[]` | Yes | Remote user UIDs to subscribe to |
+| `agentUid` | `string \| number` | No | The agent's RTC UID. Omit it, or use `0`, to have one assigned |
+| `remoteUids` | `(string \| number)[]` | Yes | Exactly one user UID. Wildcards are rejected |
 | `token` | `string` | No | Pre-built RTC token (omit to auto-generate) |
 | `expiresIn` | `number` | No | Token lifetime in seconds when auto-generating (default `86400`) |
 | `idleTimeout` | `number` | No | Seconds before auto-exit if no audio (0 = disabled) |
-| `enableStringUid` | `boolean` | No | Use string UIDs instead of numeric |
-| `preset` | `PresetInput` | No | Advanced project-specific presets |
-| `pipelineId` | `string` | No | Session-specific AI Studio pipeline override |
 | `debug` | `boolean` | No | Log API requests to console |
 | `warn` | `(message: string) => void` | No | Custom warning logger |
 

@@ -79,16 +79,14 @@ Returns the legacy domain pool URL. Platform requests do not use it.
 
 ## Sub-clients
 
-The client exposes Fern-generated sub-clients for direct API access:
+Use these resources to call the REST API directly:
 
-| Property | Description |
+| Resource | Use it for |
 |---|---|
-| `client.agents` | Start, stop, update, speak, interrupt, get history, list agents |
-| `client.telephony` | Telephony-related endpoints |
-| `client.phoneNumbers` | Phone number management |
+| `client.agents` | Saved agent configurations |
+| `client.sessions` | Start, read, update and stop sessions |
+| `client.secrets` | Stored provider credentials |
+| `client.numbers` | Phone numbers and SIP trunks |
+| `client.campaigns` | Outbound call campaigns |
 
-See the [API Reference](../../reference.md) for the full sub-client method signatures.
-
-## Project provisioning (preview)
-
-Use `client.agents` for saved configurations and `client.sessions` for runs. The same client exposes `client.secrets`, `client.numbers` and `client.campaigns`.
+Numbers, campaigns and phone calls need `customerId` and `customerSecret`. See the [v3 API reference](./v3.md) for every method.

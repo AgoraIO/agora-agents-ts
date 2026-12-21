@@ -57,7 +57,7 @@ This header goes to Agora. The `headers` option on a model or TTS vendor is diff
 ## Moving from v2.21
 
 - Set instructions, messages and the greeting on the agent with `withInstructions()`, `withMessages()` and `withGreeting()`, not on the vendor.
-- `parameters.mllm_direct_audio` has no equivalent in v3, so Rime Prism cannot receive caller audio directly.
+- `parameters.mllm_direct_audio`, which streams the caller's audio straight to the speech-to-speech model for lower latency, has no v3 setting yet.
 - `createPreviewRoute`, `previewRequestHeaders`, `applyPreviewShape`, `PreviewRoute` and `PREVIEW_API_BASE_URL` are removed. Early access sessions no longer use a separate host.
 - Imports from `agentkit/preview` still work and refer to the same classes as the package root.
 

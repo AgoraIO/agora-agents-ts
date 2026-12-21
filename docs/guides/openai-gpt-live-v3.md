@@ -39,12 +39,12 @@ The following fragment shows a saved agent using an MCP server. Supply the key t
 }
 ```
 
-## Silence and backend rollout
+## Silence
 
 Use `withSilence` for cascaded agents. GPT Live handles endpointing internally.
 
-## Preview-only options
+## Options without typed fields
 
-The supplied backend contract marks custom voice objects, `responses_params`, and first-class context management as pending PR #1522. The SDK does not expose typed options for those fields. Use raw params only once your target backend supports that PR. Until then, context management is reachable via `session_params.context_management`.
+The SDK has no typed options for custom voice objects, `responses_params` or context management. Pass them in `params`. Context management is `session_params.context_management`.
 
-`session_params` cannot override `model`, `delegation`, `audio`, `instructions`, `prompt`, or `input`; put modelled values in their dedicated options instead. Unknown session fields may still be rejected by the alpha API. Delegation and voice are fixed for a session: apply changes when creating a new session. See the [vendor reference](../reference/vendors.md) for every option and provider default.
+`session_params` cannot override `model`, `delegation`, `audio`, `instructions`, `prompt`, or `input`; put modelled values in their dedicated options instead. Unknown session fields may be rejected by the provider. Delegation and voice are fixed for a session: apply changes when creating a new session. See the [vendor reference](../reference/vendors.md) for every option and provider default.

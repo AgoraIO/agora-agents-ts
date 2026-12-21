@@ -6,7 +6,7 @@ description: Error handling notes for Conversational AI API responses.
 
 # Error Responses
 
-API v2.7 updates the error status codes and `reason` values surfaced through the generated client.
+API v2.7 updates the error status codes and `reason` values surfaced through the SDK.
 
 ## Status codes
 

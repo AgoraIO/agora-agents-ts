@@ -121,7 +121,7 @@ const client = new AgoraClient({
   area: Area.US,
   appId: 'your-app-id',
   appCertificate: 'your-app-certificate',
-  v3: { baseUrl: 'https://preview.ai.agora.io' },
+  v3: { baseUrl: 'https://your-assigned-gateway.example' },
 });
 ```
 

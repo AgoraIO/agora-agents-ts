@@ -80,6 +80,12 @@ export function rejectRemovedOptions(options: SessionOptions): void {
     }
 }
 
+/** Send numeric UIDs as decimal strings without leading zeros, and other IDs unchanged. */
+function canonicalUid(uid: string | number): string {
+    const text = String(uid);
+    return /^\d+$/.test(text) ? text.replace(/^0+(?=\d)/, "") : text;
+}
+
 export function createStoredSession(
     client: AgoraClient,
     options: SessionOptions,
@@ -124,6 +130,12 @@ export function createStoredSession(
         }),
     );
     validateSessionStart(payload);
+    if (!telephony) {
+        // Decimal strings keep numeric RTC UIDs numeric on the server. Other strings select account mode.
+        const { transport } = payload;
+        if (transport.uid !== undefined) transport.uid = canonicalUid(transport.uid);
+        transport.subscribe_uids = transport.subscribe_uids.map(canonicalUid);
+    }
     if (
         options.expiresIn !== undefined &&
         (!Number.isInteger(options.expiresIn) || !Number.isFinite(options.expiresIn))

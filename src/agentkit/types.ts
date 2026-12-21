@@ -297,6 +297,7 @@ export interface SessionOptions {
     maxDuration?: number;
     encryption?: import("../v3/session-schema.js").RtcEncryption;
     audioScenario?: import("../v3/types.js").RtcTransport["audio_scenario"];
+    /** Not supported by the v3 API yet. A session start that sets it fails. */
     geofence?: import("../v3/session-lifecycle.js").SessionGeofence;
     /** Omit to disable. Providing an object enables graceful stop unless enabled is false. */
     gracefulStop?: import("../v3/session-schema.js").GracefulStop;

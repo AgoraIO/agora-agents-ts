@@ -11,14 +11,16 @@ The Agora Agents SDK for TypeScript lets you build real-time voice agents on Ago
 
 `Agent` is the configuration builder. Choose `config.createSession(...).start()` for a running conversation, or `await config.save({name})` for a `SavedAgent`. Continue with the returned session or saved handle: `saved.update(revisedConfig)`, `assignNumber()`, `unassignNumber()`, `listNumbers()`, and `delete()`.
 
-**Saving agents and project provisioning are part of SDK `3.0.0`.** Existing session behavior is unchanged. Use `client.secrets` and `secretRef()` for stored credentials, `withVariable()` for template/extraction definitions, and `client.numbers` to register numbers. Number listing scans project pages and filters assignments locally. `client.campaigns` provides typed campaign creation, reads, updates, pause/resume/cancel, and deletion.
+Use `client.secrets` and `secretRef()` for stored credentials, `withVariable()` for template/extraction definitions, and `client.numbers` to register numbers. Number listing scans project pages and filters assignments locally. `client.campaigns` provides typed campaign creation, reads, updates, pause/resume/cancel, and deletion.
 
-Start with [Saving agents](docs/guides/saved-agents.md). Use `saved.createSession(...).start()` to run a saved configuration. The original builder always creates ephemeral sessions, even after saving. These sessions support values, labels, optional RTC token/encryption, retention, graceful stop, start, stop, and get-info. Runtime updates support RTC token, messages, and complete model params replacement; conversation actions remain unavailable. The public client supports Agora token007 and Customer ID/Secret HTTP Basic authentication at the public preview origin; no internal gateway headers are needed. Advanced users can access 32 operations, ETags, raw headers, pagination, and project session reads and start/stop/update through the [transport reference](docs/reference/v3.md). [Staging setup and mapping limits](docs/guides/v3-preview.md) remain documented separately.
+Start with [Saving agents](docs/guides/saved-agents.md). `agent.createSession(...)` runs the configuration without saving it, and `saved.createSession(...)` runs a saved one. Both return the same session handle, with `start`, `stop`, `say`, `inject`, `interrupt`, `update`, `history` and `getInfo`. Use `agent.call(...)` or `saved.call(...)` for an outbound phone call.
+
+Upgrading from v2? Follow the [upgrade guide](docs/guides/v3-preview.md#upgrade-from-v2). For direct REST access, see the [v3 API reference](docs/reference/v3.md).
 
 ## Installation
 
 ```sh
-npm install agora-agents@3.0.0
+npm install agora-agents
 ```
 
 ## Quick Start
@@ -102,46 +104,6 @@ export async function startConversation(): Promise<string> {
 
 `client.area` selects the default ASR vendor. It does not change the API endpoint. You may combine any supported vendor class with any area. See [`docs/guides/regional-routing.md`](./docs/guides/regional-routing.md) for examples.
 
-## AI Studio pipeline IDs
-
-Use `pipelineId` when you want a published AI Studio pipeline to provide the base agent configuration:
-
-```typescript
-import { AgoraClient, Agent, Area } from 'agora-agents';
-
-const client = new AgoraClient({
-  area: Area.US,
-  appId: process.env.AGORA_APP_ID!,
-  appCertificate: process.env.AGORA_APP_CERTIFICATE!,
-});
-
-const agent = new Agent({
-  client,
-  pipelineId: 'studio-pipeline-id',
-});
-
-const session = agent.createSession({
-  name: `conversation-${Date.now()}`,
-  channel: `demo-channel-${Date.now()}`,
-  agentUid: '1',
-  remoteUids: ['100'],
-});
-```
-
-You can override it per session:
-
-```typescript
-const session = agent.createSession({
-  name: `conversation-${Date.now()}`,
-  channel: `demo-channel-${Date.now()}`,
-  agentUid: '1',
-  remoteUids: ['100'],
-  pipelineId: 'session-pipeline-id',
-});
-```
-
-AgentKit sends the resolved value as the top-level `/join` field `pipeline_id`, not inside `properties`. Explicit Agent config such as `.withLlm()`, `.withTts()`, `.withStt()`, `.withMllm()`, and `advancedFeatures` may send `properties` fields that override the saved pipeline settings.
-
 ### BYOK version
 
 Use the same `Agent` builder shape, but provide credentials explicitly when you want vendor-managed billing and routing instead of Agora-managed models.
@@ -194,8 +156,7 @@ If you want to bring your own vendor credentials instead of using Agora-managed 
 
 ## MLLM (Realtime / Multimodal)
 
-Saved agents and ephemeral sessions support cascaded and BYOK realtime pipelines. Gemini 4 Live and Gemini Live Translate require preview access and RTC.
-
+Saved agents and ephemeral sessions support cascaded and BYOK realtime pipelines.
 
 Use `withMllm()` for OpenAI Realtime, Gemini Live, Vertex AI, or xAI Grok — no STT, LLM, or TTS vendor needed. MLLM mode is enabled automatically.
 
@@ -249,16 +210,14 @@ See the [Avatar Integration guide](./docs/guides/avatars.md) for sample-rate req
 - [MLLM Flow](./docs/guides/mllm-flow.md)
 - [Low-Level API](./docs/guides/low-level-api.md)
 - [Saving agents](./docs/guides/saved-agents.md)
-- [v3 Preview Guide](./docs/guides/v3-preview.md)
-- [v3 Preview Reference](./docs/reference/v3.md)
+- [v3 Guide](./docs/guides/v3-preview.md)
+- [v3 API Reference](./docs/reference/v3.md)
 
 ## Reference
 
 - [SDK Reference](./reference.md)
 - [Agora Conversational AI Docs](https://docs.agora.io/en/conversational-ai/overview)
 
-### Installing a preview checkout
+### Building from source
 
-This checkout targets `3.0.0`. Git installs run `prepare` to build importable CommonJS/ESM output; lifecycle scripts and development dependencies must be enabled. To build a checkout on Windows, PowerShell, Command Prompt, macOS, or Linux, run `npm install` then `npm run build` (the clean step uses Node).
-
-Use `agent.createSession(options)` to configure an ephemeral session. Use `agent.call(options)` or `saved.call(options)` for an outbound phone session, then call `start()` on the returned handle.
+Run `npm install`, then `npm run build`. This works in PowerShell, Command Prompt and any Unix shell.

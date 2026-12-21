@@ -37,11 +37,9 @@ new Agent<TTSSampleRate extends number = number, TArea extends AgoraArea = Agora
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `client` | `AgoraClient<TArea>` | — | **Required.** Agora client used for `createSession()` and session credentials |
-| `pipelineId` | `string` | `undefined` | Published AI Studio pipeline ID used as the base configuration |
 | `instructions` | `string` | `undefined` | Set the agent’s behavioral instructions. |
 | `greeting` | `string` | `undefined` | Text spoken when a participant joins. |
 | `turnDetection` | `TurnDetectionConfig` | `undefined` | Interaction language and voice activity detection settings |
-| `sal` | `SalConfig` | `undefined` | Selective Attention Locking configuration |
 | `avatar` | `AvatarConfig` | `undefined` | Avatar configuration |
 | `fillerWords` | `FillerWordsConfig` | `undefined` | Filler words while waiting for LLM |
 
@@ -69,9 +67,9 @@ If you omit `withStt()`, AgentKit still sends an ASR config automatically based 
 
 ### `withMllm(vendor: GlobalMllmVendor | CNMllmVendor): Agent<TTSSampleRate, TArea>`
 
-Set the MLLM vendor for multimodal mode. Pass a global vendor (`OpenAIRealtime`, `AzureOpenAIRealtime`, `GeminiLive`, `VertexAI`, `XaiGrok`) or the Chinese mainland vendor `QwenOmni`. Calling `withMllm()` automatically sets `mllm.enable = true`. MLLM mode does not require `withTts()` / `withLlm()` / `withStt()`.
+Set the MLLM vendor for multimodal mode. Pass a global vendor (`OpenAIRealtime`, `AzureOpenAIRealtime`, `GeminiLive`, `VertexAI`, `XaiGrok`) or the Chinese mainland vendor `QwenOmni`. A realtime agent does not require `withTts()` / `withLlm()` / `withStt()`.
 
-> Avatars are only supported with the cascading ASR + LLM + TTS pipeline. Combining `withMllm()` with `withAvatar()` throws at `toProperties()` and `session.start()`.
+> Avatars are only supported with the cascading ASR + LLM + TTS pipeline. Do not combine `withMllm()` with `withAvatar()`.
 
 ### `withAvatar<RequiredSR extends number>(this: Agent<RequiredSR, TArea>, vendor: AvatarVendor<RequiredSR>): Agent<RequiredSR, TArea>`
 
@@ -99,10 +97,6 @@ For example, `agent.withMessages([{ role: "user", content: "I need help." }])` s
 
 Sets the agent greeting. Choose `each_join` (default) or `first_join` and an optional delay of 0–5000 milliseconds.
 
-### `withSal(config: SalConfig): Agent<TTSSampleRate, TArea>`
-
-Set SAL (Selective Attention Locking) configuration.
-
 ### `withFillerWords(fillerWords: FillerWordsConfig): Agent<TTSSampleRate, TArea>`
 
 Configure [filler words](../guides/agent-builder-features.md#filler-words) to play while waiting for the LLM. A supplied trigger defaults to `fixed_time`. Generated content uses the agent’s LLM and requires instructions.
@@ -111,7 +105,6 @@ Configure [filler words](../guides/agent-builder-features.md#filler-words) to pl
 
 | Property | Type | Description |
 |---|---|---|
-| `pipelineId` | `string \| undefined` | Published AI Studio pipeline ID used as the agent's base configuration |
 | `llm` | `LlmConfig \| undefined` | LLM config (set via `withLlm`) |
 | `tts` | `TtsConfig \| undefined` | TTS config (set via `withTts`) |
 | `stt` | `SttConfig \| undefined` | STT config (set via `withStt`) |
@@ -120,7 +113,6 @@ Configure [filler words](../guides/agent-builder-features.md#filler-words) to pl
 | `turnDetection` | `TurnDetectionConfig \| undefined` | Interaction language and turn detection config |
 | `instructions` | `string \| undefined` | System prompt |
 | `greeting` | `string \| undefined` | Greeting message |
-| `sal` | `SalConfig \| undefined` | SAL configuration |
 | `fillerWords` | `FillerWordsConfig \| undefined` | Filler words configuration |
 | `config` | `AgentOptions<TArea>` | Full read-only configuration snapshot |
 
@@ -146,30 +138,23 @@ const session = agent.createSession({
 });
 ```
 
-`name` is optional; omit it to auto-generate `agent-{timestamp}`. Set it on `createSession()`, not on `Agent`.
+Set `name` on `createSession()`, not on `Agent`.
 
 ### SessionOptions
 
 | Option | Type | Required | Description |
 |---|---|---|---|
-| `name` | `string` | No | Unique agent instance name sent to the Agora API (auto-generated as `agent-{timestamp}` if omitted) |
+| `name` | `string` | No | Local session name. It is not sent to the API |
 | `channel` | `string` | Yes | Channel name to join |
-| `agentUid` | `string` | Yes | The agent's RTC UID |
-| `remoteUids` | `string[]` | Yes | Remote user UIDs to subscribe to |
+| `agentUid` | `string \| number` | No | The agent's RTC UID. Omit it, or use `0`, to have one assigned |
+| `remoteUids` | `(string \| number)[]` | Yes | Exactly one user UID. Wildcards are rejected |
 | `token` | `string` | No | Pre-built RTC token (omit to auto-generate) |
 | `expiresIn` | `number` | No | Token lifetime in seconds (default: `86400` = 24 h, Agora max). Only applies when the token is auto-generated. Use `ExpiresIn.hours()` or `ExpiresIn.minutes()` for clarity. Valid range: 1–86400. |
 | `idleTimeout` | `number` | No | Seconds before auto-exit if no audio (0 = disabled) |
-| `enableStringUid` | `boolean` | No | Use string UIDs instead of numeric |
-| `preset` | `PresetInput` | No | Advanced project-specific presets. Use only when Agora provides a specific preset ID for your project. |
-| `pipelineId` | `string` | No | Published AI Studio pipeline ID to use as this session's base configuration. Overrides `agent.pipelineId`. |
+| `maxDuration` | `number` | No | Maximum session length in seconds |
+| `labels`, `values`, `encryption`, `audioScenario`, `gracefulStop`, `dataPolicy`, `idempotencyKey` | | No | See [session options](../guides/saved-agents.md#session-options-and-status) |
 | `debug` | `boolean` | No | Log the API endpoint, headers, and request body to the console. Credentials (vendor API keys, RTC token, App ID) are replaced with `[REDACTED]`. |
 | `warn` | `(message: string) => void` | No | Custom warning logger; pass a no-op to silence warnings |
-
-`PresetInput` is `AgentPreset | readonly AgentPreset[] | string`.
-
-`preset` is session-scoped because the Agora start/join API applies project-specific settings per session, not per reusable `Agent` definition. Most applications should leave it unset.
-
-`pipelineId` can be set on `new Agent({ pipelineId })` as a reusable AI Studio base configuration, or on `agent.createSession(...)` for a session-specific override. AgentKit sends it as the top-level `/join` field `pipeline_id`; it is not included inside `properties`. Explicit Agent config such as `.withLlm()`, `.withTts()`, `.withStt()`, `.withMllm()`, and other builder options may send fields in `properties` that override the saved pipeline settings.
 
 When you omit credentials for supported Agora-managed global models, AgentKit sends the matching Agora-managed configuration automatically:
 
@@ -198,10 +183,10 @@ Wire vendor name aliases: `AsrVendorName` (ASR vendor string), `AvatarWireVendor
 
 Think value constants: `ThinkOnListeningActionInject`, `ThinkOnListeningActionInterrupt`, `ThinkOnListeningActionIgnore`, `ThinkOnThinkingActionInterrupt`, `ThinkOnThinkingActionIgnore`, `ThinkOnSpeakingActionInterrupt`, `ThinkOnSpeakingActionIgnore`.
 
-## Saving configurations (preview)
+## Saving configurations
 
 `agent.save(options?: SaveOptions): Promise<SavedAgent>` persists the builder without starting a session. `SaveOptions` accepts optional `name` and `agentId`; omitting the ID creates a new stored agent. The returned handle exposes `id`, `name`, `etag`, `raw`, `update(config, {name?})`, `delete()`, `assignNumber()`, `unassignNumber()`, and `listNumbers()`.
 
 `SavedAgent.get(client, id)` loads a handle. `saved.update(config)` preserves its ID and name, requires the same client instance, and uses a fresh ETag for a conditional update. It returns a new snapshot. The builder and previous handle remain unchanged.
 
-See [Saving agents](../guides/saved-agents.md) for the lifecycle and [the full signatures and transport behavior](./v3.md#agentkit-surface). Saved handles expose `createSession(options)`; start, stop and get-info are supported through the new session adapter. Builder configurations containing secret references or variables automatically use ephemeral startup. See the guide for unsupported session controls/options.
+See [Saving agents](../guides/saved-agents.md) for the lifecycle and [the full signatures and transport behavior](./v3.md#agentkit-surface). Saved handles expose `createSession(options)`; an unsaved agent always starts an ephemeral session.
