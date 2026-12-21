@@ -26,12 +26,7 @@ All MLLM helpers accept inline REST `tools` and `mcpServers`: OpenAI Realtime, A
 
 ## Limitations
 
-Avatars are not supported with MLLM at this time. The avatar publisher requires the cascading ASR + LLM + TTS pipeline, so combining `withMllm()` with `withAvatar()` throws at `Agent.toProperties()` and `AgentSession.start()`:
-
-```
-Avatars are only supported with the cascading ASR + LLM + TTS pipeline.
-Remove the avatar configuration when using MLLM, or switch to a cascading session.
-```
+Avatars are not supported with MLLM at this time. The avatar publisher requires the cascading ASR + LLM + TTS pipeline, so do not combine `withMllm()` with `withAvatar()`.
 
 If you need an avatar, switch to the [cascading flow](./cascading-flow.md). If you need MLLM, omit the avatar.
 

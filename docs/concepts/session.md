@@ -38,7 +38,7 @@ idle ──► starting ──► running ──► stopping ──► stopped
 | State | Meaning |
 |---|---|
 | `idle` | Session created but not yet started |
-| `starting` | `start()` called; waiting for the API response |
+| `starting` | `start()` called, or the session exists but isn’t running yet |
 | `running` | Agent is active in the channel; you can call `say()`, `interrupt()`, `update()` |
 | `stopping` | Stop accepted; waiting for the agent to leave |
 | `stopped` | Agent has left the channel; session is finished |
@@ -48,17 +48,17 @@ Read the current state with `session.status`. If the service reports a status th
 
 ## Methods
 
-All interaction methods require the session to be in the `running` state.
+Call the interaction methods while the session is `running`. They also work while it is `starting`, but the API can answer `409 TaskNotRunning`.
 
 | Method | Returns | Description |
 |---|---|---|
 | `start()` | `Promise<string>` | Start the agent. Transitions `idle → starting → running`. Returns the `agentId`. |
 | `stop()` | `Promise<void>` | Stop the agent. Resolves when the stop is accepted, so the status is usually `stopping`. Succeeds if the session already ended, and can be retried if the request fails. |
-| `say(text, options?)` | `Promise<void>` | Instruct the agent to speak `text`. Optional `priority` and `interruptable` fields. |
-| `interrupt()` | `Promise<void>` | Interrupt the agent's current speech. |
-| `update(config)` | `Promise<void>` | Update the agent configuration mid-session (LLM params, TTS, etc.). |
+| `say(text, options?)` | `Promise<SessionActionReceipt>` | Instruct the agent to speak `text`. |
+| `inject(text, options?)` | `Promise<SessionActionReceipt>` | Send a user message to the model and speak the reply. |
+| `interrupt()` | `Promise<SessionActionReceipt>` | Interrupt the agent's current speech. |
+| `update(config)` | `Promise<void>` | Replace the messages, model parameters or RTC token mid-session. |
 | `history(options?)` | `Promise<SessionHistory>` | Read the Platform conversation (`GET /sessions/{id}/history`). Replace the previous view on each read. |
-| `getHistory()` | `Promise<ConversationHistory>` | v2 only. Throws on Platform sessions; use `history()`. |
 | `getInfo()` | `Promise<SessionInfo>` | Fetch current agent metadata. |
 | `on(event, handler)` | `void` | Subscribe to a session event. |
 | `off(event, handler)` | `void` | Unsubscribe from a session event. |
@@ -79,14 +79,14 @@ const agent = new Agent({ client })
   .withTts(new OpenAITTS({ voice: 'alloy' }));
 ```
 
-For explicit project-specific preset values and the full list of Agora-managed models, see [AgentSession Reference](../reference/session.md).
+For the full list of Agora-managed models, see [AgentSession Reference](../reference/session.md).
 
 ### SayOptions
 
 | Field | Type | Description |
 |---|---|---|
-| `priority` | `SpeakPriority` | Priority of the message |
-| `interruptable` | `boolean` | Whether this message can be interrupted |
+| `ifBusy` | `"interrupt" \| "queue" \| "drop"` | What to do if the agent is busy |
+| `interruption` | `"inherit" \| "off"` | Use `off` so the user cannot interrupt the message |
 
 ## Events
 

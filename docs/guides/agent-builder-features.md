@@ -14,7 +14,6 @@ Every example assumes an `AgoraClient` is created first and passed to `new Agent
 
 | Feature | Method | Description |
 |---|---|---|
-| `sal` | `withSal(config)` | Selective Attention Locking — speaker recognition and noise suppression |
 | `llm.tools` | LLM vendor `tools` option | Define inline synchronous REST function-calling tools |
 | `pipeline.silence_config` | `withSilence` | Prompt the participant after silence |
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
@@ -23,7 +22,7 @@ Every example assumes an `AgoraClient` is created first and passed to `new Agent
 
 ## Tool configuration
 
-Pass inline function tools and MCP servers to the LLM or realtime vendor. AgentKit sends them with the model. The platform enables client signaling automatically. SAL has a dedicated configuration helper, but the current v3 contract has no SAL field.
+Pass inline function tools and MCP servers to the LLM or realtime vendor. AgentKit sends them with the model. The platform enables client signaling automatically. V3 has no SAL setting, so `withSal()` throws when the session is created.
 
 ## Silence handling
 
@@ -102,7 +101,6 @@ const client = new AgoraClient({
 
 const agent = new Agent({ client });
 
-agent.sal;            // SalConfig | undefined
 agent.fillerWords;
 agent.config;         // Full read-only snapshot
 ```
@@ -157,4 +155,4 @@ const agentId = await session.start();
 - [Agent Reference](../reference/agent.md) — full API signatures
 - [Cascading Flow](./cascading-flow.md) — ASR → LLM → TTS setup
 - [MLLM Flow](./mllm-flow.md) — end-to-end audio with global providers or Chinese mainland Qwen Omni
-- [Area and Endpoint](./regional-routing.md) — client area and geofence
+- [Area and Endpoint](./regional-routing.md) — client area and the API endpoint

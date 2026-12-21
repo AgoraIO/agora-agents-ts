@@ -7,7 +7,7 @@ description: Configure once, start a conversation or save the configuration, the
 
 `Agent` is an immutable configuration builder. Choose `createSession()` for an idle session that you start, or `await save()` for a saved configuration. Continue with the returned session or `SavedAgent` handle. Saving never starts a conversation.
 
-AgentKit supports cascaded and realtime pipelines. Saving, ephemeral sessions, and project provisioning are part of SDK `3.0.0`. Configure a client with app credentials, `authToken`, or `customerId`/`customerSecret` for Basic authentication; [public transport setup](./v3-preview.md#1-configure-client) needs no internal gateway headers.
+AgentKit supports cascaded and realtime pipelines. Configure a client with app credentials, `authToken`, or `customerId`/`customerSecret` for Basic authentication; [public transport setup](./v3-preview.md#1-configure-client) needs no internal gateway headers.
 
 ```ts
 import { Agent, AgoraClient, Area, OpenAI, OpenAITTS, SavedAgent, secretRef } from 'agora-agents';
@@ -77,13 +77,13 @@ console.log(sessionId, info.agent_session_id, info.status);
 await fromSaved.stop();
 ```
 
-Saved/ephemeral starts support `values`, `labels`, optional `token`, RTC `encryption`, `audioScenario`, `geofence`, `gracefulStop`, and `dataPolicy`. `idleTimeout` uses seconds (0–259,200); `maxDuration` uses seconds (1–259,200). Graceful timeout uses milliseconds (0–120000). RTC accepts numeric (`0`–`2147483647`) or string UIDs of the same type, or omit `agentUid` (or use `0`) for automatic selection, with exactly one nonzero, non-wildcard subscriber. `clientReference`/`client_reference` are rejected because the field is removed. `name` remains a local session name and is not sent as a correlation field.
+Saved/ephemeral starts support `values`, `labels`, optional `token`, RTC `encryption`, `audioScenario`, `gracefulStop`, and `dataPolicy`. The v3 API does not support `geofence` yet, so a start that sets it fails. `idleTimeout` uses seconds (0–259,200); `maxDuration` uses seconds (1–259,200). Graceful timeout uses milliseconds (0–120000). RTC accepts numeric (`0`–`2147483647`) or string UIDs of the same type, or omit `agentUid` (or use `0`) for automatic selection, with exactly one nonzero, non-wildcard subscriber. `clientReference`/`client_reference` are rejected because the field is removed. `name` remains a local session name and is not sent as a correlation field.
 
-Start returns the actual session ID (HTTP `201`) and reports `starting` or `running` locally. `getInfo()` updates local status; wire statuses are lowercase (`idle`, `starting`, `running`, `stopping`, `stopped`, `failed`), with `failed` mapped to local `error`. An unknown status is returned unchanged. `stop()` works while a session might still be active, and reflects the returned status. It also succeeds when the session already ended (404 `TaskNotFound`, 409 `TaskNotRunning`) or is already stopping (409 `TaskConflict`). Other failures set local state to `error`, propagate, and leave `stop()` retryable. See [stop and restart](../reference/session.md#stop-and-restart).
+Start returns the actual session ID (HTTP `201`) and reports `starting` or `running` locally. The service reports `idle` for a session that isn’t running yet, which the handle shows as `starting`. See [wait for the session to run](../reference/session.md#wait-for-the-session-to-run). `getInfo()` updates local status; wire statuses are lowercase (`idle`, `starting`, `running`, `stopping`, `stopped`, `failed`), with `failed` mapped to local `error`. An unknown status is returned unchanged. `stop()` works while a session might still be active, and reflects the returned status. It also succeeds when the session already ended (404 `TaskNotFound`, 409 `TaskNotRunning`) or is already stopping (409 `TaskConflict`). Other failures set local state to `error`, propagate, and leave `stop()` retryable. See [stop and restart](../reference/session.md#stop-and-restart).
 
 Session-start idempotency keys last 24 hours. A duplicate returns `IdempotencyKeyConflictError` (`409 IdempotencyKeyConflict`) without the original response; reconcile by listing sessions and keep the same key if you retry. The SDK does not automatically retry writes. Secret creation accepts an optional `Idempotency-Key`; number creation does not.
 
-Retention `none` disables stored recordings/transcripts/turns and extraction; it does not delete saved agents, secrets, or numbers. Omit `dataPolicy` for the 30-day default. Passing `gracefulStop` enables it unless you set `enabled` to `false`. Unsupported settings fail before a request. `say()`/`speak()` (`:speak`), `inject()` (`:inject`), and `interrupt()` (`:interrupt`) return `SessionActionReceipt`. Legacy `think()`, history/turn controls, and legacy raw-client access remain unsupported for Platform sessions.
+Retention `none` disables stored recordings/transcripts/turns and extraction; it does not delete saved agents, secrets, or numbers. Omit `dataPolicy` for the 30-day default. Passing `gracefulStop` enables it unless you set `enabled` to `false`. Unsupported settings fail before a request. `say()`/`speak()` (`:speak`), `inject()` (`:inject`), and `interrupt()` (`:interrupt`) return `SessionActionReceipt`. `history()` reads the conversation. `think()`, `getHistory()`, `getTurns()` and `getAllTurns()` throw.
 
 ## Update a running session
 
@@ -95,7 +95,7 @@ await fromSaved.update({
 });
 ```
 
-Use `llm.params` for cascaded models; each supplied params object **replaces** the current provider params, so include settings you want to retain. `messages` replaces the conversation message list; the existing `llm.system_messages` spelling also maps to that field for saved/ephemeral sessions. Endpoint aliases (`url`, `base_url`, `api_base_url`, `endpoint`) cannot change at runtime. Realtime sessions accept `mllm.params` and `mllm.messages`. Updates require a running session and propagate backend errors.
+Use `llm.params` for cascaded models; each supplied params object **replaces** the current provider params, so include settings you want to retain. `messages` replaces the conversation message list; the existing `llm.system_messages` spelling also maps to that field for saved/ephemeral sessions. Endpoint aliases (`url`, `base_url`, `api_base_url`, `endpoint`) cannot change at runtime. Realtime sessions accept `mllm.params` and `mllm.messages`. While the session is still `starting`, the API can reject an update with `409 TaskNotRunning`.
 
 ## Campaigns and advanced access
 

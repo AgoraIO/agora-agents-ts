@@ -5,11 +5,11 @@ This package has been renamed to `agora-agents`.
 New projects should install:
 
 ```sh
-npm install agora-agents@3.0.0
+npm install agora-agents
 ```
 
 This compatibility package re-exports the public API from `agora-agents` to support existing installs during the migration window.
 
-Version `3.0.0` also re-exports the v3 stored-agent API. See the [Saving agents guide](../../docs/guides/saved-agents.md) for `Agent.save()`, `SavedAgent`, secrets, variables, number assignment, and existing session behavior.
+Version 3 changes the public API. See the [upgrade guide](https://github.com/AgoraIO/agora-agents-ts/blob/main/docs/guides/v3-preview.md#upgrade-from-v2) before moving from v2.
 
 Maintainers: dual-publish steps live in the repository release workflow, not in the root README.
