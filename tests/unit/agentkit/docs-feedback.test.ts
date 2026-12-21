@@ -18,6 +18,7 @@ import {
     SpeechmaticsSTT,
     secretRef,
 } from "../../../src/index.js";
+import { cascadedAgent } from "./cascaded.js";
 
 const response = (data: unknown) =>
     new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json", ETag: '"1"' } });
@@ -44,7 +45,7 @@ const body = (fetch: ReturnType<typeof vi.fn>, i = 0) => JSON.parse(fetch.mock.c
 describe("Platform docs feedback", () => {
     it("defaults OpenAI vendor and lets the service validate new managed models", async () => {
         const { client, fetch } = setup();
-        const agent = new Agent({ client }).withLlm(new OpenAI({ model: "gpt-5.6-luna" }));
+        const agent = cascadedAgent({ client }).withLlm(new OpenAI({ model: "gpt-5.6-luna" }));
         const saved = await agent.save();
         expect(body(fetch).pipeline.llm).toMatchObject({
             vendor: "openai",
@@ -65,7 +66,7 @@ describe("Platform docs feedback", () => {
         "maps Gemini credentials without placing secret refs in URLs: %s",
         async (url) => {
             const { client, fetch } = setup();
-            await new Agent({ client })
+            await cascadedAgent({ client })
                 .withLlm(new Gemini({ apiKey: secretRef("models", "gemini"), model: "gemini-flash", url }))
                 .save();
             const llm = body(fetch).pipeline.llm;
@@ -77,7 +78,7 @@ describe("Platform docs feedback", () => {
     );
     it("supports Bedrock API keys and rejects mixed credentials", async () => {
         const { client, fetch } = setup();
-        await new Agent({ client })
+        await cascadedAgent({ client })
             .withLlm(new AmazonBedrock({ apiKey: secretRef("aws", "key"), region: "us-east-1", model: "model" }))
             .save();
         expect(body(fetch).pipeline.llm).toMatchObject({
@@ -97,7 +98,9 @@ describe("Platform docs feedback", () => {
     });
     it("maps ARES keywords and default language", async () => {
         const { client, fetch } = setup();
-        await new Agent({ client }).withStt(new AresSTT({ keywords: ["Agora"] })).save();
+        await cascadedAgent({ client })
+            .withStt(new AresSTT({ keywords: ["Agora"] }))
+            .save();
         expect(body(fetch).pipeline.asr).toMatchObject({
             vendor: "ares",
             language: "en-US",
@@ -124,7 +127,7 @@ describe("Platform docs feedback", () => {
             ],
         ] as const) {
             const { client, fetch } = setup();
-            await new Agent({ client }).withStt(stt).save();
+            await cascadedAgent({ client }).withStt(stt).save();
             const asr = body(fetch).pipeline.asr;
             expect(asr.language).toBe(language);
             expect(asr.params?.language).toBe(asr.vendor === "deepgram" ? undefined : language);
@@ -133,7 +136,7 @@ describe("Platform docs feedback", () => {
     });
     it("preserves MiniMax nested extras and typed voice/audio settings", async () => {
         const { client, fetch } = setup();
-        await new Agent({ client })
+        await cascadedAgent({ client })
             .withTts(
                 new MiniMaxTTS({
                     model: "speech-2.8-turbo",
@@ -154,7 +157,7 @@ describe("Platform docs feedback", () => {
     });
     it("keeps generic avatar endpoints in params and maps HeyGen to LiveAvatar", async () => {
         const { client, fetch } = setup();
-        await new Agent({ client })
+        await cascadedAgent({ client })
             .withAvatar(
                 new GenericAvatar({
                     apiKey: secretRef("avatar", "key"),
@@ -166,7 +169,7 @@ describe("Platform docs feedback", () => {
             .save();
         expect(body(fetch).pipeline.avatar.params.api_base_url).toBe("https://avatar.example");
         expect(body(fetch).pipeline.avatar.url).toBeUndefined();
-        await new Agent({ client })
+        await cascadedAgent({ client })
             .withAvatar(new HeyGenAvatar({ apiKey: secretRef("avatar", "key"), avatarId: "avatar", agoraUid: "3" }))
             .save();
         expect(body(fetch, 1).pipeline.avatar.vendor).toBe("liveavatar");
@@ -334,7 +337,7 @@ describe("Platform docs feedback", () => {
         "strips Gemini query keys with a custom vendor: %s",
         async (url) => {
             const { client, fetch } = setup();
-            await new Agent({ client })
+            await cascadedAgent({ client })
                 .withLlm(
                     new Gemini({ apiKey: secretRef("models", "gemini"), model: "gemini-flash", vendor: "custom", url }),
                 )
@@ -351,7 +354,7 @@ describe("Platform docs feedback", () => {
         let count = 0;
         const signing = vi.spyOn(tokenModule, "generateConvoAIToken").mockImplementation(() => `generated-${++count}`);
         try {
-            const session = new Agent({ client }).createSession({
+            const session = cascadedAgent({ client }).createSession({
                 channel: "room",
                 agentUid: "1",
                 remoteUids: ["2"],

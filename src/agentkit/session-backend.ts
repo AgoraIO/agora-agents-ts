@@ -72,6 +72,14 @@ export function callSessionOptions(options: CallOptions): SessionOptions {
     return { ...options, channel: "", remoteUids: [] };
 }
 
+/** Reject session options that v3 removed. */
+export function rejectRemovedOptions(options: SessionOptions): void {
+    for (const key of ["clientReference", "client_reference", "enableStringUid", "preset", "pipelineId"] as const) {
+        if (key in options && (options as unknown as Record<string, unknown>)[key] !== undefined)
+            throw new V3ValidationError(`${key} is not supported by this session backend`);
+    }
+}
+
 export function createStoredSession(
     client: AgoraClient,
     options: SessionOptions,
@@ -79,10 +87,7 @@ export function createStoredSession(
     config?: Agent,
     telephony?: TelephonyTransport,
 ): AgentSession {
-    for (const key of ["clientReference", "client_reference", "enableStringUid", "preset", "pipelineId"] as const) {
-        if (key in options && (options as unknown as Record<string, unknown>)[key] !== undefined)
-            throw new V3ValidationError(`${key} is not supported by this session backend`);
-    }
+    rejectRemovedOptions(options);
     const lifecycle: NonNullable<SessionStartOptions["lifecycle"]> = {};
     for (const [key, wire] of [
         ["idleTimeout", "idle_timeout_ms"],

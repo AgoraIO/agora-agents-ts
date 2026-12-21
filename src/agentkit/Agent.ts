@@ -1,4 +1,4 @@
-import { callSessionOptions, createStoredSession } from "./session-backend.js";
+import { callSessionOptions, createStoredSession, rejectRemovedOptions } from "./session-backend.js";
 import {
     assertNoSecretRefs,
     buildV3Agent,
@@ -572,7 +572,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         }
         return saveAgent(
             this._client,
-            buildV3Agent(config, this._variables, options.name ?? `agent-${Date.now()}`),
+            buildV3Agent(config, this._variables, options.name ?? `agent-${Date.now()}`, options.agentId !== undefined),
             options,
         );
     }
@@ -596,6 +596,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         options: SessionOptions,
         transport?: import("../v3/types.js").TelephonyTransport,
     ): AgentSession {
+        rejectRemovedOptions(options);
         const normalized = this.config;
         if (
             normalized.mllm === undefined &&
