@@ -1506,6 +1506,7 @@ export const contract: Record<string, any> = {
             "UnknownSecretReference",
             "NotImplemented",
             "InvalidPermission",
+            "HistoryDisabled",
             "ServiceNotEnabled",
             "AccountSuspended",
             "TaskNotFound",
@@ -1526,7 +1527,6 @@ export const contract: Record<string, any> = {
             "SecretSetInUse",
             "SecretSetEmpty",
             "TaskNotRunning",
-            "HistoryDisabled",
             "RateLimitExceeded",
             "PreconditionFailed",
             "PreconditionRequired",
@@ -10128,7 +10128,7 @@ export const contract: Record<string, any> = {
                 minimum: 0,
                 title: "Audio Processing Delay Ms",
                 description:
-                    "Audio processing delay for measured user voice input, in milliseconds. Omitted when unavailable (0 is a valid measurement) and never present on assistant messages.",
+                    "Audio processing delay for measured user voice input, in milliseconds. Omitted when unavailable (`0` is a valid measurement) and never present on `assistant` messages.",
             },
         },
         allOf: [
@@ -10149,7 +10149,7 @@ export const contract: Record<string, any> = {
         ],
         title: "HistoryMessage",
         description:
-            "A user or assistant message from the session conversation. Timing fields are included only when measured by the runtime.",
+            "A user or assistant message from the session conversation. Timing fields are included only when measured by the runtime. Unknown additive fields are allowed for forward compatibility.",
     },
     SessionHistory: {
         type: "object",
@@ -10183,7 +10183,7 @@ export const contract: Record<string, any> = {
         },
         title: "SessionHistory",
         description:
-            "The conversation history window for a session. Replace the previous view on each read. The engine can merge entries and omit older turns. Currently served live from the runtime while the session is running; future releases may also return retained history and additional fields for completed sessions.",
+            "The conversation history window for a session. Replace the previous view on each read. The engine can merge entries and omit older turns. Currently served live from the runtime while the session is running; future releases may also return retained history and additional fields for completed sessions. Unknown additive fields are allowed for forward compatibility.",
     },
     SpeakIfBusy: {
         type: "string",
