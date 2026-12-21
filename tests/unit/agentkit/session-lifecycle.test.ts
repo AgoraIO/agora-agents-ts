@@ -283,3 +283,39 @@ describe("start response", () => {
         expect(isKnownAgentSessionStatus("queued")).toBe(false);
     });
 });
+
+describe("server idle", () => {
+    it("is a starting session that can be stopped but not started again", async () => {
+        const { client, calls } = setup(run("idle"), { body: { status: "idle" } }, { body: { status: "stopping" } });
+        const session = rtc(client);
+        expect(session.status).toBe("idle");
+        await session.start();
+        expect(session.status).toBe("starting");
+        await session.getInfo();
+        expect(session.status).toBe("starting");
+        await expect(session.start()).rejects.toThrow("starting");
+        await session.stop();
+        expect(session.status).toBe("stopping");
+        expect(calls()).toEqual([START, GET, STOP]);
+    });
+
+    it("applies to retrieved handles", async () => {
+        const { client } = setup({ body: { status: "idle" } }, { body: { status: "stopped" } });
+        const session = await AgentSession.get(client, "run-1");
+        expect(session.status).toBe("starting");
+        await session.stop();
+        expect(session.status).toBe("stopped");
+    });
+
+    it("leaves early actions and updates to the API", async () => {
+        const { client, calls } = setup(run("idle"), {}, {}, {}, failure(409, "TaskNotRunning"));
+        const session = rtc(client);
+        await session.start();
+        await session.say("Hi");
+        await session.inject("Hi");
+        await session.interrupt();
+        await expect(session.update({ messages: [] })).rejects.toMatchObject({ reason: "TaskNotRunning" });
+        expect(calls().at(-1)).toBe("PATCH /run-1");
+        expect(session.status).toBe("starting");
+    });
+});

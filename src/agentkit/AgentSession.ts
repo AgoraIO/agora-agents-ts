@@ -231,7 +231,10 @@ export class AgentSession {
     private _applyServerStatus(raw: string): void {
         const status = normalizeSessionStatus(raw);
         this._ended = status === "stopped" || status === "failed";
-        this._status = status === "failed" ? "error" : (status ?? raw);
+        // The service reports idle for a session that exists but isn't running yet. Locally, idle means
+        // that nothing has started.
+        if (status === "idle") this._status = "starting";
+        else this._status = status === "failed" ? "error" : (status ?? raw);
     }
 
     /**
@@ -280,11 +283,7 @@ export class AgentSession {
             const started = await this._backend.start();
             this._agentId = started.id;
             this._startUnconfirmed = false;
-            // A new session reported as idle has not begun yet.
-            if (normalizeSessionStatus(started.status) === "idle") {
-                this._status = "starting";
-                this._ended = false;
-            } else this._applyServerStatus(started.status);
+            this._applyServerStatus(started.status);
             this._finishLifecycle(lifecycle);
             this._emit("started", { agentId: this._agentId, sessionId: this._agentId });
             return this._agentId;
@@ -316,8 +315,7 @@ export class AgentSession {
                 { cause: error },
             );
         }
-        // An idle report doesn't settle anything, so keep the local state that allows stop().
-        if (normalizeSessionStatus(status) !== "idle") this._applyServerStatus(status);
+        this._applyServerStatus(status);
         if (this._ended) return;
         throw new V3ValidationError(
             `Session ${id} is still active (${status.toLowerCase()}). Call stop() again, or use a new session handle`,
@@ -434,20 +432,13 @@ export class AgentSession {
     }
 
     /**
-     * Update the agent configuration at runtime.
+     * Update the agent configuration at runtime. While the session is still `starting`, the API can
+     * reject this with `409 TaskNotRunning`.
      *
      * @param config - Partial configuration to update
      */
     async update(config: AgentConfigUpdate): Promise<void> {
-        if (this._status !== "running") {
-            throw new Error(`Cannot update in ${this._status} state`);
-        }
-
-        if (!this._agentId) {
-            throw new Error("No session ID available");
-        }
-
-        await this._backend.update(this._agentId, config);
+        await this._backend.update(this._activeId("update"), config);
     }
 
     /**
