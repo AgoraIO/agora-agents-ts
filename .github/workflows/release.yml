@@ -73,6 +73,25 @@ jobs:
             exit 1
           fi
 
+          node scripts/check-release-workflow.js
+
+      # npm `latest` stays on v2 until a maintainer promotes v3. A stable version gets
+      # `latest` only if that package's npm `latest` already has the same or a higher
+      # major; otherwise it gets `next`. Both tags are chosen before anything is
+      # published. Read "npm `latest` stays on v2 for now" in RELEASING.md before
+      # changing this step.
+      - name: Choose npm dist-tags
+        run: |
+          TAG_VERSION="${RELEASE_TAG#v}"
+          ROOT_NAME="$(node -p "require('./package.json').name")"
+          COMPAT_NAME="$(node -p "require('./compat/agora-agent-server-sdk/package.json').name")"
+          NPM_DIST_TAG="$(node scripts/npm-dist-tag.js "$ROOT_NAME" "$TAG_VERSION")"
+          COMPAT_NPM_DIST_TAG="$(node scripts/npm-dist-tag.js "$COMPAT_NAME" "$TAG_VERSION")"
+          echo "$ROOT_NAME@$TAG_VERSION -> $NPM_DIST_TAG"
+          echo "$COMPAT_NAME@$TAG_VERSION -> $COMPAT_NPM_DIST_TAG"
+          echo "NPM_DIST_TAG=$NPM_DIST_TAG" >> "$GITHUB_ENV"
+          echo "COMPAT_NPM_DIST_TAG=$COMPAT_NPM_DIST_TAG" >> "$GITHUB_ENV"
+
       - name: Publish primary package to npm
         run: |
           PACKAGE_NAME="$(node -p "require('./package.json').name")"
@@ -83,7 +102,7 @@ jobs:
             exit 0
           fi
 
-          npm publish --access public
+          npm publish --access public --tag "$NPM_DIST_TAG"
 
       - name: Wait for primary package on npm
         run: |
@@ -112,7 +131,7 @@ jobs:
 
           cd compat/agora-agent-server-sdk
           for attempt in $(seq 1 3); do
-            if npm publish --access public; then
+            if npm publish --access public --tag "$COMPAT_NPM_DIST_TAG"; then
               exit 0
             fi
             echo "Compat publish failed (attempt $attempt/3). Retrying in 15s..."
@@ -147,8 +166,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${RELEASE_TAG}"
+          PRERELEASE=false
+          if [[ "$TAG" == *-* ]]; then PRERELEASE=true; fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "$TAG" --notes-file release_notes.md
+            gh release edit "$TAG" --title "$TAG" --notes-file release_notes.md --prerelease="$PRERELEASE"
           else
-            gh release create "$TAG" --title "$TAG" --notes-file release_notes.md
+            gh release create "$TAG" --title "$TAG" --notes-file release_notes.md --prerelease="$PRERELEASE"
           fi

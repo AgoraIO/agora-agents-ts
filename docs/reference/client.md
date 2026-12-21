@@ -6,11 +6,11 @@ description: AgoraClient constructor options and public methods.
 
 # AgoraClient
 
-`AgoraClient` extends the Fern-generated base client with domain pool support for regional URL cycling and three authentication modes.
+`AgoraClient` is the project client for the Platform API. It supports three authentication modes.
 
 Pass `appId` and `appCertificate` only for the recommended app-credentials mode. The SDK mints fresh REST tokens per request and generates RTC join tokens at session start.
 
-`area` selects both the API routing region and the default cascading-pipeline ASR vendor used when an `Agent` omits `.withStt()` (`Area.CN` → `fengming`, all other areas → `ares`).
+`area` selects the default cascading-pipeline ASR vendor used when an `Agent` omits `.withStt()` (`Area.CN` → `fengming`, all other areas → `ares`). It also selects the API region. `Area.US` (the default), `Area.EU` and `Area.AP` use `https://agents.api.agora.io`. V3 supports global regions only. Requests from an `Area.CN` client throw `V3ConfigurationError` unless you set `v3.baseUrl`. If you use `Area.CN`, stay on v2.21.
 
 <!-- snippet: fragment -->
 ```typescript
@@ -28,24 +28,24 @@ const client = new AgoraClient<TArea>(options: AgoraClient.Options<TArea>);
 
 | Option | Type | Required | Description |
 |---|---|---|---|
-| `area` | `AgoraArea` | Yes | Region for API routing (`Area.US`, `Area.EU`, `Area.AP`, `Area.CN`) |
+| `area` | `AgoraArea` | No | Selects the API region and the default ASR vendor. Defaults to `Area.US` (`Area.US`, `Area.EU`, `Area.AP`, `Area.CN`) |
 | `appId` | `string` | Yes | Agora App ID |
-| `appCertificate` | `string` | Yes | Agora App Certificate (keep secret) |
-| `customerId` | `string` | No | Customer ID for Basic Auth |
-| `customerSecret` | `string` | No | Customer Secret for Basic Auth |
-| `authToken` | `string` | No | Pre-built `agora token=<value>` string |
+| `appCertificate` | `string` | For generated REST tokens | Optional with Basic or `authToken`; enables automatic RTC signing |
+| `authToken` | `string` | No | Raw Agora token; the SDK adds `agora token=` |
+| `customerId`, `customerSecret` | `string` | Together for Basic | Customer credentials; mutually exclusive with `authToken` |
 | `timeoutInSeconds` | `number` | No | Request timeout in seconds |
 | `maxRetries` | `number` | No | Max retry attempts (default from Fern config) |
 | `logging` | `LogConfig \| Logger` | No | SDK logger configuration |
+| `v3` | `V3Options` | No | Optional origin override and custom headers; see the [v3 reference](./v3.md) |
 | `fetch` | `typeof fetch` | No | Custom fetch implementation |
 
 Authentication mode is determined by which options you provide:
 
 | Options provided | Resolved mode |
 |---|---|
-| `customerId` + `customerSecret` | `"basic"` |
 | `authToken` | `"token"` |
-| Neither | `"app-credentials"` |
+| `customerId` + `customerSecret` | `"basic"` |
+| `appCertificate` without either above | `"app-credentials"` |
 
 See [Authentication](../getting-started/authentication.md) for details on each mode.
 
@@ -54,39 +54,39 @@ See [Authentication](../getting-started/authentication.md) for details on each m
 | Property | Type | Description |
 |---|---|---|
 | `appId` | `string` (readonly) | The Agora App ID |
-| `appCertificate` | `string` (readonly) | The Agora App Certificate |
+| `appCertificate` | `string \| undefined` (readonly) | The Agora App Certificate |
 | `authMode` | `AgoraAuthMode` (readonly) | `"basic"`, `"token"`, or `"app-credentials"` |
-| `area` | `TArea` (readonly) | The configured routing area |
-| `pool` | `Pool` (readonly) | The domain pool instance |
+| `area` | `TArea` (readonly) | The configured area |
+| `pool` | `Pool` (readonly) | Legacy domain pool. Does not affect Platform requests |
 
 ## Public methods
 
 ### `stopAgent(agentId: string): Promise<void>`
 
-Stop a running agent by ID at the client's configured regional production endpoint. This method uses the client's credentials and treats a 404 response as success. When `authMode` is `"app-credentials"`, the SDK mints a short-lived REST token for the stop request.
-
-For a preview agent, use `session.stop()` or create a preview route if you only have the agent ID. [Stopping a Gemini ASR preview agent by ID](../guides/preview-endpoint.md#stopping-a-gemini-asr-preview-agent-by-id)
+Stop a running agent by ID without holding an `AgentSession` reference. Uses the same credentials as this client. Returns successfully if the agent has already stopped or is already stopping. When `authMode` is `"app-credentials"`, the SDK mints a short-lived REST token for the stop request.
 
 ### `nextRegion(): void`
 
-Cycle to the next region prefix in the pool. Call this after a request failure to try a different regional endpoint.
+Legacy domain pool method. It does not change the endpoint used by Platform requests.
 
 ### `selectBestDomain(signal?: AbortSignal): Promise<void>`
 
-Trigger a manual DNS resolution check to select the best domain suffix. This runs automatically every 30 seconds, but you can call it manually.
+Legacy domain pool method. It does not change the endpoint used by Platform requests.
 
 ### `getCurrentURL(): string`
 
-Returns the full URL currently being used for API requests (e.g., `https://api-us-west-1.agora.io/api/conversational-ai-agent`).
+Returns the legacy domain pool URL. Platform requests do not use it.
 
 ## Sub-clients
 
-The client exposes Fern-generated sub-clients for direct API access:
+Use these resources to call the REST API directly:
 
-| Property | Description |
+| Resource | Use it for |
 |---|---|
-| `client.agents` | Start, stop, update, speak, interrupt, get history, list agents |
-| `client.telephony` | Telephony-related endpoints |
-| `client.phoneNumbers` | Phone number management |
+| `client.agents` | Saved agent configurations |
+| `client.sessions` | Start, read, update and stop sessions |
+| `client.secrets` | Stored provider credentials |
+| `client.numbers` | Phone numbers and SIP trunks |
+| `client.campaigns` | Outbound call campaigns |
 
-See the [API Reference](../../reference.md) for the full sub-client method signatures.
+Numbers, campaigns and phone calls need `customerId` and `customerSecret`. See the [v3 API reference](./v3.md) for every method.

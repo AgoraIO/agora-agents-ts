@@ -1,19 +1,11 @@
 /** Compile-time checks for the global Gemini STT vendor and its legacy public surface. */
 
 import {
-    type AgoraClient,
-    createPreviewRoute,
     type GeminiAsrParams,
     GeminiSTT,
     GeminiSTTModels,
     type GeminiSTTOptions,
     type GlobalSttVendor,
-    PREVIEW_API_BASE_URL,
-    PREVIEW_FEATURE_HEADER,
-    type PreviewFeature,
-    PreviewFeatures,
-    type PreviewRoute,
-    previewRequestHeaders,
     type SampleRate,
     type SttConfig,
     type TurnDetectionLanguage,
@@ -54,11 +46,3 @@ const _legacyModel = GeminiSTTModels.Transcribe35Live;
 declare const _legacyParams: GeminiAsrParams;
 const _legacyWireLanguages: string[] | undefined = _legacyParams.language_codes;
 const _legacyVocabulary: string[] | undefined = _legacyParams.custom_vocabulary;
-
-function _legacyPreviewRoute(client: AgoraClient): PreviewRoute {
-    const features: readonly PreviewFeature[] = [PreviewFeatures.GeminiLive];
-    previewRequestHeaders(features);
-    PREVIEW_API_BASE_URL;
-    PREVIEW_FEATURE_HEADER;
-    return createPreviewRoute(client, features);
-}

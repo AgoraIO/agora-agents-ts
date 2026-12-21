@@ -7,7 +7,6 @@ import { GeminiLive, type GeminiLiveOptions } from "../vendors/mllm.js";
 /** Gemini 3.8 names remain available from the historical preview path. */
 export type {
     GeminiLiveModel,
-    GeminiLiveModelRow,
     GeminiLiveModelSpec,
     GeminiLiveVoice,
     GeminiPreviewVoice,
@@ -15,7 +14,6 @@ export type {
     OpenAIGPTLiveOptions,
 } from "../vendors/mllm.js";
 export {
-    GEMINI_EAP_MLLM_MODELS,
     GEMINI_LIVE_MODEL_TABLE,
     GEMINI_MLLM_DEFAULT_MODEL,
     GEMINI_MLLM_URL,

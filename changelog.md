@@ -4,6 +4,132 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [v3.0.0] — 2026-12-21
+
+Version 3 moves the SDK to the v3 Conversational AI API, with agents that you can save, reuse and call by phone. Follow the [upgrade guide](docs/guides/v3-preview.md#upgrade-from-v2) to move from v2.21.
+
+3.0.0 is published under the npm `next` tag, and `latest` stays on 2.x for now. Install it with `agora-agents@3`.
+
+### Breaking changes
+
+**Client and API**
+
+- `Area.US`, `Area.EU` and `Area.AP` all use `https://agents.api.agora.io`. The domain pool methods, such as `nextRegion()`, no longer affect requests.
+- **Global regions only:** v3 doesn't support `Area.CN` or the CN vendors yet, so `Area.CN` requests throw `V3ConfigurationError`. Stay on v2.21 if you use them, or set a v3 base URL.
+- `AGORA_AGENTS_API_BASE_URL` → `AGORA_AGENTS_V3_BASE_URL` or the `v3.baseUrl` option.
+- `client.agents` now manages saved agents. Use `client.sessions` to start, list, read and stop running agents.
+- `client.telephony` → `agent.call()`, `saved.call()` and `client.sessions`.
+- `client.phoneNumbers` → `client.numbers`.
+- `client.agentManagement.agentThink()` → `session.inject()`.
+- Phone calls, numbers and campaigns need `customerId` and `customerSecret`. An App Certificate or token alone throws `V3ConfigurationError`.
+- `client.appCertificate` can be `undefined`.
+- The SDK retries only `GET` requests. In v2 it also retried writes, such as starting a session. Set `idempotencyKey` to retry a start safely.
+- API errors are `V3Error` instead of `AgoraError`. Network failures are `V3ConnectionError`, timeouts are `V3TimeoutError` instead of `AgoraTimeoutError`, and rejected input is `V3ValidationError`. All extend `AgoraV3Error`.
+
+**Agent settings**
+
+- LLM `systemMessages`, and the realtime vendors' `instructions` and `messages` → `agent.withInstructions()` and `agent.withMessages()`.
+- Vendor `greetingMessage` (`greeting` on `OpenAIGPTLive`) → `agent.withGreeting(text, { on, delayMs })`. `greetingAudioUrl`, `greetingConfigs` and `withGreetingConfigs()` are removed.
+- `agent.withFailureMessage()` and `withMaxHistory()` → `failureMessage` and `maxHistory` on the model vendor.
+- `withInterruption()` → `withTurnDetection({ interruption: { mode, keywords, whenOff } })`.
+- `turnDetection.config.start_of_speech` and `end_of_speech` → `startOfSpeech` and `endOfSpeech`. Each takes a `type` with camelCase settings beside it, instead of `mode` and a nested config.
+- `parameters.silence_config` → `agent.withSilence({ timeoutMs, action, content })`.
+- `fillerWords` uses `enabled`, `trigger.responseWaitMs` and `content.phrases` or `content.instructions`. Generated filler words use the agent's own LLM instead of `llm_provider`.
+- LLM `templateVariables` → `agent.withVariable()` for the definition and `values` on the session.
+- `withAdvancedFeatures()` and `withTools()` are removed. Set `tools` or `mcpServers` on the model vendor. RTM is always on, so `data_channel` is gone too.
+- Function tool names now allow only letters and digits (`get_weather` → `getWeather`), and each function tool needs a description and an `https://` URL.
+- `withParameters()` is removed. `enable_metrics`, `enable_error_message` and `speak` have no replacement.
+- `parameters.mllm_direct_audio`, which streams the caller's audio straight to the speech-to-speech model, has no v3 setting yet. Stay on v2.21 if you need it.
+- `pipelineId`, `preset`, `withSal()` and `skipPatterns` throw when you create a session. V3 has no equivalent.
+
+**Sessions**
+
+- `remoteUids` takes exactly one user UID. `"*"` and lists of several UIDs throw.
+- User IDs are sent as decimal strings. A non-numeric ID selects string user accounts, so `enableStringUid` is removed.
+- `agent.withLabels()` → `labels` on `createSession()` or `call()`.
+- `agent.withRtc()` → `encryption: { mode, key, salt }` on `createSession()`, with a named mode instead of a number.
+- `agent.withAudioScenario()` → `audioScenario` on `createSession()`. `AudioScenario.Default` is removed. Omit the option instead.
+- `parameters.farewell_config` → `gracefulStop: { timeout_ms }` on `createSession()`, in milliseconds.
+- `parameters.opt_out: true` → `dataPolicy: { retention: "none" }` on `createSession()`.
+- `agent.withGeofence()` → `geofence` on `createSession()`, with lowercase regions. The v3 API does not support geofencing yet, so a session start that sets it fails. Stay on v2.21 if you need it.
+- `session.start()` can resolve while the status is still `starting`, and `session.stop()` usually resolves with status `stopping`. Call `getInfo()` to check progress.
+- `session.status` can hold a status this SDK version doesn't know. Use `isKnownAgentSessionStatus()` before an exhaustive `switch`.
+- `start()` on a handle whose previous session is still active throws. Create a new session handle instead.
+- `say()` options `priority` and `interruptable` → `ifBusy` and `interruption`. `say()` and `interrupt()` return a receipt.
+- `session.update()` accepts `messages`, `llm.params`, `mllm` and `token`. Each value replaces the current one.
+- `session.think()` → `inject()`, and `getHistory()` → `history()`. `getTurns()` and `getAllTurns()` have no replacement. The old methods throw.
+- `session.getInfo()` returns `agent_session_id` instead of `agent_id` for the session, and lowercase statuses. `agent_id` is now the saved agent.
+- `session.raw` is `client.sessions`, and `session.rawAgentManagement` is removed.
+
+**Vendors and types**
+
+- Agora-managed MiniMax TTS models `speech_2_6_turbo` and `speech_2_8_turbo` → `speech-2.6-turbo` and `speech-2.8-turbo`. The v3 API rejects the underscore spelling.
+- Early access providers, such as `RimePrism` and `SonioxOmnio`, work only in ephemeral sessions. Saving an agent that uses one throws.
+- Early access sessions no longer use a separate host. `requiredPreviewFeatures()` takes a v3 pipeline, and `createPreviewRoute()`, `previewRequestHeaders()`, `PreviewRoute` and `PREVIEW_API_BASE_URL` are removed.
+- Type names for removed settings are gone, including `AdvancedFeatures`, `SessionParams`, `InterruptionConfig`, `RtcConfig`, `GeofenceConfig`, `TurnDetectionNestedConfig`, `LlmGreetingConfigs` and their constants. `SonioxTts`, `SpekoAsr`, `SpekoTts`, `StepfunAsr` and `MinimaxDuplexTts` are also no longer exported.
+- `SessionStatus`, `GeofenceArea` and `GeofenceExcludeArea` values are lowercase.
+
+### Added
+
+- Save an agent with `agent.save()`, load it with `SavedAgent.get()`, and run it with `saved.createSession()`. `saved.update()` clears the optional settings you removed, including provider `headers`. It keeps the saved LLM or TTS if you leave it out. `agent.createSession()` still runs a configuration without saving it.
+- `area` is optional on `AgoraClient` and defaults to `Area.US`.
+- Make outbound calls with `agent.call()` and `saved.call()`. Assign phone numbers with `saved.assignNumber()`.
+- Store provider keys with `client.secrets` and use them through `secretRef()`. Saved agents require secret references.
+- Run outbound call campaigns with `client.campaigns`.
+- Read the conversation of a running session with `session.history()`.
+- Send a user message to the model with `session.inject()`.
+- Recover a session after a restart with `AgentSession.get(client, sessionId)`.
+- Set `maxDuration` and `idempotencyKey` on a session.
+- Set `interruptDurationMs` and `prefixPaddingMs` on semantic start-of-speech detection.
+- Every list resource has `listAll()`, which reads all pages.
+- Early access providers need no setup. The SDK detects them in an ephemeral session and adds the `agora-feature` header. See [early access providers](docs/guides/preview-endpoint.md) for the list.
+- `VertexAI` and `AmazonBedrock` accept an API key, and `OpenAIRealtime`, `GeminiLive` and `VertexAI` accept `headers`.
+- The package includes an MIT license.
+
+### Changed
+
+- The SDK checks a configuration against the API contract before sending it, and names the fields that are wrong.
+- `stop()` and `client.stopAgent()` succeed when the session has already ended or is already stopping.
+- **Debug output:** `debug: true` prints each API call a session makes, not only the start request. It masks all provider credentials, secrets and custom headers.
+
+### Fixed
+
+- A failed `stop()` keeps the session ID, so you can call it again.
+- Canceling a request with `abortSignal` also ends the wait before a retry.
+- Request timeouts on Node 22 are reported as timeouts.
+
+## [v3.0.0-alpha.4] — 2026-11-06
+
+- Add `generateClientToken` for front-end token routes. It grants RTC and RTM only, with no ConvoAI service, so client tokens cannot authenticate ConvoAI REST calls. It accepts a numeric UID or a string user account.
+- `generateConvoAIToken` accepts a string user account as well as a numeric UID. String-UID agents on Platform sessions now get an RTC + RTM + ConvoAI transport token instead of an RTC-only one, so they can log in to RTM, the session's data channel.
+- Treat a blank or whitespace-only `v3.baseUrl` option or `AGORA_AGENTS_V3_BASE_URL` value as unset, so the client uses the next configured origin or the public default instead of throwing, and ignore surrounding whitespace. This matches the Go and Python SDKs.
+
+- Add a structured v3 error taxonomy shared with the Go and Python SDKs. Every error from `client.v3.*` and the AgentKit paths that call it extends the new `AgoraV3Error` and has a `category`: `V3ValidationError` (input rejected before any request), `V3ConfigurationError` (invalid `v3.baseUrl` or missing or conflicting credentials, thrown by the `AgoraClient` constructor), `V3ConnectionError` with its `V3TimeoutError` subtype (the request could not complete), or `V3Error` (non-2xx responses, and 2xx responses that violate the API contract). `V3Error` adds `headers`, `detail`, and `reason`, and keeps `statusCode`, `body`, `rawResponse`, and `requestId`. `PreconditionFailedError` still extends `V3Error`. `UnsupportedFieldError`, `SecretRefNotSupportedError`, `NumberNotFoundError`, and `UnsupportedSessionOperationError` keep their names and now extend `V3ValidationError`. Wrapped errors are available as `error.cause`, and `instanceof` holds across the CommonJS and ESM builds. All classes and the `AnyV3Error`, `V3ErrorCategory`, `V3ErrorOptions`, and `V3ApiErrorOptions` types are exported from the package root. Messages are unchanged and every class is still an `Error`, so existing `catch` blocks keep working. Legacy (non-v3) resource errors are unchanged.
+- **Preview behavior change:** network failures, aborted requests, and timeouts on v3 requests no longer throw `V3Error` with `statusCode` `0` (`499` for timeouts and aborts) and message `v3 request failed (0)`. They throw `V3ConnectionError`, or `V3TimeoutError` for timeouts, with the runtime's error as `cause`. Migration: replace `error instanceof V3Error && error.statusCode === 0` (or `=== 499`) with `error instanceof V3ConnectionError`, and use `error instanceof V3TimeoutError` to detect timeouts. `instanceof V3Error` now always means the server sent a response.
+- An error response whose body cannot be decoded now throws `V3Error` with its real status and the response text as `body`; before, it threw `V3Error` with status `0`. A 2xx response that violates the API contract now throws `V3Error` with its 2xx status and request ID. Before, a non-empty body that was not valid JSON resolved as an internal `{ ok: false, error: { reason: "non-json" } }` object, and a response missing required data (an ETag, a valid session start body, a usable pagination cursor) threw a plain `Error`. Empty 2xx bodies are still successful.
+
+## [v3.0.0-alpha.3] — 2026-10-30
+
+- Support existing Customer ID/Secret HTTP Basic authentication alongside token007 for Platform and legacy requests. Optional App Certificates continue to sign RTC tokens without changing Basic REST authentication.
+
+- Generate Platform authorization with the official ConvoAI service, using agora-token 2.0.7 while preserving RTC and RTM expiration behavior.
+- Retain required provider language parameters for AssemblyAI, Google, Microsoft, Sarvam, and Speechmatics ASR. Default Sarvam TTS to bulbul:v3 without overriding explicit models.
+
+## [v3.0.0-alpha.2] — 2026-10-29
+
+- Fix Platform provider defaults, Gemini/Bedrock credentials, ASR keywords/language/endpoints, and generic/HeyGen avatar mapping. Add typed MiniMax voice/audio controls.
+- Add explicit ephemeral and outbound-call session helpers, fixed-UID RTC token generation, full inbound call policy, optional extraction/secret metadata response types, and token-only client typing.
+- Make source builds portable and build Git installs through prepare. Keep compatibility CI tarball capture independent of prepare output. Correct saved-agent examples. Model availability for managed OpenAI is validated by the service.
+- Preserve Gemini credentials during endpoint normalization and capture RTC signing identity per session. Retain generated RTC tokens across failed-start retries, refresh them for new unkeyed session lifecycles, and leave unsupported UIDs to server provisioning. Reject mixed telephony and RTC options before normalization.
+
+## [v3.0.0-alpha.1] — 2026-10-28
+
+- Saved agents, ephemeral and saved-agent sessions, project secrets/numbers, and campaign resources are available in the preview checkout. See [Saving agents](docs/guides/saved-agents.md).
+- Aligned the preview with the bundled [OpenAPI contract](openapi.yaml): vendor-specific `credential.fields`, explicit secret references for saved credentials, optional session UID, session runtime PATCH, 50,000-contact/10 MiB campaigns, and current number/call-policy fields. Session and campaign create/action idempotency lasts 24 hours; writes do not retry automatically. Removed public campaign retry fields and advertised session analysis results.
+- The current preview service rollout is US-only. Regional availability may expand independently of SDK releases; this rollout note does not introduce a new SDK region restriction.
+
+- Saved-agent and ephemeral-session preview APIs support cascaded pipelines only. Removed realtime/MLLM from the preview contract and reject unsupported MLLM requests before HTTP. Existing inline MLLM sessions remain supported.
+
 ## [v2.21.0] — 2026-12-17
 
 ### Added

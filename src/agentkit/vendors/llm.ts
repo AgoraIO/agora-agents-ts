@@ -2,7 +2,6 @@
  * Type-safe LLM (Large Language Model) vendor classes.
  */
 
-import { type OpenAIPresetModel, OpenAIPresetModels } from "../presets.js";
 import type { LlmConfig } from "../types.js";
 import { BaseLLM, type BaseLlmOptions } from "./base.js";
 
@@ -24,15 +23,11 @@ function requireRecord(value: unknown, field: string, vendor: string): asserts v
     }
 }
 
-function isOpenAIManagedModel(model: string): model is OpenAIPresetModel {
-    return OpenAIPresetModels.includes(model.trim().toLowerCase() as OpenAIPresetModel);
-}
-
 /**
  * Constructor options for OpenAI LLM.
  */
 type OpenAICommonOptions = BaseLlmOptions & {
-    /** OpenAI API key. Optional only for AgentKit-supported Agora-managed models. */
+    /** OpenAI API key. Omit for Agora-managed credentials; model availability is validated by the server. */
     apiKey?: string;
     /** Model name (e.g., 'gpt-4o-mini', 'gpt-4', 'gpt-3.5-turbo') */
     model: string;
@@ -46,10 +41,6 @@ type OpenAICommonOptions = BaseLlmOptions & {
     topP?: number;
     /** Maximum tokens to generate */
     maxTokens?: number;
-    /** System messages for the LLM */
-    systemMessages?: Record<string, unknown>[];
-    /** Greeting message for the agent */
-    greetingMessage?: string;
     /** Failure message when LLM call fails */
     failureMessage?: string;
     /** Input modalities (defaults to ["text"]) */
@@ -61,15 +52,11 @@ type OpenAICommonOptions = BaseLlmOptions & {
 };
 
 export type OpenAIOptions =
-    | (OpenAICommonOptions & {
-          apiKey: string;
-          url: string;
-      })
-    | (Omit<OpenAICommonOptions, "model" | "url" | "vendor"> & {
+    | (OpenAICommonOptions & { apiKey: string; url: string })
+    | (Omit<OpenAICommonOptions, "apiKey" | "url" | "vendor"> & {
           apiKey?: undefined;
-          model: OpenAIPresetModel;
           url?: undefined;
-          vendor?: undefined;
+          vendor?: "openai";
       });
 
 /**
@@ -93,14 +80,10 @@ export class OpenAI extends BaseLLM {
         if (options.apiKey) {
             requireString(options.url, "url", "OpenAI");
         } else {
-            if (!isOpenAIManagedModel(options.model)) {
-                throw new Error("OpenAI requires apiKey unless using a supported Agora-managed model");
-            }
+            if (options.vendor && options.vendor !== "openai")
+                throw new Error("OpenAI managed credentials require the openai vendor");
             if (options.url) {
                 throw new Error("OpenAI Agora-managed mode does not allow url");
-            }
-            if (options.vendor) {
-                throw new Error("OpenAI Agora-managed mode does not allow vendor");
             }
         }
         this.options = options;
@@ -115,8 +98,6 @@ export class OpenAI extends BaseLLM {
             temperature,
             topP,
             maxTokens,
-            systemMessages,
-            greetingMessage,
             failureMessage,
             inputModalities,
             params,
@@ -136,15 +117,11 @@ export class OpenAI extends BaseLLM {
             },
             headers,
             max_history: maxHistory,
-            system_messages: systemMessages,
-            greeting_message: greetingMessage,
-            greeting_audio_url: this.greetingAudioUrl,
             failure_message: failureMessage,
             input_modalities: inputModalities ?? ["text"],
             output_modalities: this.outputModalities,
             style: "openai",
-            vendor: this.vendor,
-            greeting_configs: this.greetingConfigs,
+            vendor: this.vendor ?? "openai",
             template_variables: this.templateVariables,
             mcp_servers: this.mcpServers,
             tools: this.tools,
@@ -176,10 +153,6 @@ export interface AzureOpenAIOptions extends BaseLlmOptions {
     topP?: number;
     /** Maximum tokens to generate */
     maxTokens?: number;
-    /** System messages for the LLM */
-    systemMessages?: Record<string, unknown>[];
-    /** Greeting message for the agent */
-    greetingMessage?: string;
     /** Failure message when LLM call fails */
     failureMessage?: string;
     /** Input modalities (defaults to ["text"]) */
@@ -229,8 +202,6 @@ export class AzureOpenAI extends BaseLLM {
             temperature,
             topP,
             maxTokens,
-            systemMessages,
-            greetingMessage,
             failureMessage,
             inputModalities,
             params,
@@ -255,14 +226,10 @@ export class AzureOpenAI extends BaseLLM {
             },
             headers,
             max_history: maxHistory,
-            system_messages: systemMessages,
-            greeting_message: greetingMessage,
-            greeting_audio_url: this.greetingAudioUrl,
             failure_message: failureMessage,
             input_modalities: inputModalities ?? ["text"],
             output_modalities: this.outputModalities,
             style: "openai",
-            greeting_configs: this.greetingConfigs,
             template_variables: this.templateVariables,
             mcp_servers: this.mcpServers,
             tools: this.tools,
@@ -288,10 +255,6 @@ export interface AnthropicOptions extends BaseLlmOptions {
     temperature?: number;
     /** Nucleus sampling (0.0–1.0) */
     topP?: number;
-    /** System messages for the LLM */
-    systemMessages?: Record<string, unknown>[];
-    /** Greeting message for the agent */
-    greetingMessage?: string;
     /** Failure message when LLM call fails */
     failureMessage?: string;
     /** Input modalities (defaults to ["text"]) */
@@ -338,8 +301,6 @@ export class Anthropic extends BaseLLM {
             maxTokens,
             temperature,
             topP,
-            systemMessages,
-            greetingMessage,
             failureMessage,
             inputModalities,
             params,
@@ -359,15 +320,11 @@ export class Anthropic extends BaseLLM {
             },
             headers,
             max_history: maxHistory,
-            system_messages: systemMessages,
-            greeting_message: greetingMessage,
-            greeting_audio_url: this.greetingAudioUrl,
             failure_message: failureMessage,
             input_modalities: inputModalities ?? ["text"],
             output_modalities: this.outputModalities,
             style: "anthropic",
-            vendor: this.vendor,
-            greeting_configs: this.greetingConfigs,
+            vendor: this.vendor ?? "anthropic",
             template_variables: this.templateVariables,
             mcp_servers: this.mcpServers,
             tools: this.tools,
@@ -394,10 +351,6 @@ export interface GeminiOptions extends BaseLlmOptions {
     topK?: number;
     /** Maximum output tokens to generate */
     maxOutputTokens?: number;
-    /** System messages for the LLM */
-    systemMessages?: Record<string, unknown>[];
-    /** Greeting message for the agent */
-    greetingMessage?: string;
     /** Failure message when LLM call fails */
     failureMessage?: string;
     /** Input modalities (defaults to ["text"]) */
@@ -442,8 +395,6 @@ export class Gemini extends BaseLLM {
             topP,
             topK,
             maxOutputTokens,
-            systemMessages,
-            greetingMessage,
             failureMessage,
             inputModalities,
             params,
@@ -454,6 +405,7 @@ export class Gemini extends BaseLLM {
 
         return {
             url: url ?? defaultUrl,
+            api_key: apiKey,
             // model is the default; params entries extend it; named fields win.
             params: {
                 model,
@@ -465,15 +417,11 @@ export class Gemini extends BaseLLM {
             },
             headers,
             max_history: maxHistory,
-            system_messages: systemMessages,
-            greeting_message: greetingMessage,
-            greeting_audio_url: this.greetingAudioUrl,
             failure_message: failureMessage,
             input_modalities: inputModalities ?? ["text"],
             output_modalities: this.outputModalities,
             style: "gemini",
-            vendor: this.vendor,
-            greeting_configs: this.greetingConfigs,
+            vendor: this.vendor ?? "gemini",
             template_variables: this.templateVariables,
             mcp_servers: this.mcpServers,
             tools: this.tools,
@@ -489,8 +437,6 @@ type OpenAIStyleOptions = BaseLlmOptions & {
     temperature?: number;
     topP?: number;
     maxTokens?: number;
-    systemMessages?: Record<string, unknown>[];
-    greetingMessage?: string;
     failureMessage?: string;
     inputModalities?: string[];
     params?: Record<string, unknown>;
@@ -510,15 +456,11 @@ function openAIStyleConfig(options: OpenAIStyleOptions, vendor?: string): LlmCon
         },
         headers: options.headers,
         max_history: options.maxHistory,
-        system_messages: options.systemMessages,
-        greeting_message: options.greetingMessage,
-        greeting_audio_url: options.greetingAudioUrl,
         failure_message: options.failureMessage,
         input_modalities: options.inputModalities ?? ["text"],
         output_modalities: options.outputModalities,
         style: "openai",
         vendor: options.vendor ?? vendor,
-        greeting_configs: options.greetingConfigs,
         template_variables: options.templateVariables,
         mcp_servers: options.mcpServers?.map((server) =>
             server.transport ? server : { ...server, transport: "streamable_http" as const },
@@ -538,7 +480,7 @@ export class Groq extends BaseLLM {
     }
 
     toConfig(): LlmConfig {
-        return openAIStyleConfig(this.options);
+        return openAIStyleConfig(this.options, "groq");
     }
 }
 
@@ -612,8 +554,6 @@ export interface VertexAILLMOptions extends BaseLlmOptions {
     topP?: number;
     topK?: number;
     maxOutputTokens?: number;
-    systemMessages?: Record<string, unknown>[];
-    greetingMessage?: string;
     failureMessage?: string;
     inputModalities?: string[];
     params?: Record<string, unknown>;
@@ -645,15 +585,11 @@ export class VertexAILLM extends BaseLLM {
             },
             headers: o.headers,
             max_history: o.maxHistory,
-            system_messages: o.systemMessages,
-            greeting_message: o.greetingMessage,
-            greeting_audio_url: this.greetingAudioUrl,
             failure_message: o.failureMessage,
             input_modalities: o.inputModalities ?? ["text"],
             output_modalities: this.outputModalities,
             style: "gemini",
-            vendor: this.vendor,
-            greeting_configs: this.greetingConfigs,
+            vendor: this.vendor ?? "vertexai",
             template_variables: this.templateVariables,
             mcp_servers: this.mcpServers,
             tools: this.tools,
@@ -663,9 +599,11 @@ export class VertexAILLM extends BaseLLM {
 
 export interface AmazonBedrockOptions extends BaseLlmOptions {
     /** AWS access key ID. */
-    accessKey: string;
+    accessKey?: string;
     /** AWS secret access key. */
-    secretKey: string;
+    secretKey?: string;
+    /** Bedrock API key, mutually exclusive with the AWS access-key pair. */
+    apiKey?: string;
     /** AWS region. */
     region: string;
     model: string;
@@ -674,8 +612,6 @@ export interface AmazonBedrockOptions extends BaseLlmOptions {
     temperature?: number;
     topP?: number;
     topK?: number;
-    systemMessages?: Record<string, unknown>[];
-    greetingMessage?: string;
     failureMessage?: string;
     inputModalities?: string[];
     params?: Record<string, unknown>;
@@ -685,8 +621,14 @@ export interface AmazonBedrockOptions extends BaseLlmOptions {
 export class AmazonBedrock extends BaseLLM {
     constructor(private readonly options: AmazonBedrockOptions) {
         super(options);
-        requireString(options.accessKey, "accessKey", "AmazonBedrock");
-        requireString(options.secretKey, "secretKey", "AmazonBedrock");
+        if (options.apiKey !== undefined) {
+            requireString(options.apiKey, "apiKey", "AmazonBedrock");
+            if (options.accessKey !== undefined || options.secretKey !== undefined)
+                throw new Error("Use apiKey or accessKey/secretKey, not both");
+        } else {
+            requireString(options.accessKey, "accessKey", "AmazonBedrock");
+            requireString(options.secretKey, "secretKey", "AmazonBedrock");
+        }
         requireString(options.region, "region", "AmazonBedrock");
         requireString(options.model, "model", "AmazonBedrock");
     }
@@ -695,6 +637,7 @@ export class AmazonBedrock extends BaseLLM {
         const o = this.options;
         return {
             url: `https://bedrock-runtime.${o.region}.amazonaws.com/model/${o.model}/converse-stream`,
+            api_key: o.apiKey,
             access_key: o.accessKey,
             secret_key: o.secretKey,
             region: o.region,
@@ -708,15 +651,11 @@ export class AmazonBedrock extends BaseLLM {
             },
             headers: o.headers,
             max_history: o.maxHistory,
-            system_messages: o.systemMessages,
-            greeting_message: o.greetingMessage,
-            greeting_audio_url: this.greetingAudioUrl,
             failure_message: o.failureMessage,
             input_modalities: o.inputModalities ?? ["text"],
             output_modalities: this.outputModalities,
             style: "bedrock",
-            vendor: this.vendor,
-            greeting_configs: this.greetingConfigs,
+            vendor: this.vendor ?? "amazon",
             template_variables: this.templateVariables,
             mcp_servers: this.mcpServers,
             tools: this.tools,
@@ -731,8 +670,6 @@ export interface DifyOptions extends BaseLlmOptions {
     user?: string;
     conversationId?: string;
     maxHistory?: number;
-    systemMessages?: Record<string, unknown>[];
-    greetingMessage?: string;
     failureMessage?: string;
     inputModalities?: string[];
     params?: Record<string, unknown>;
@@ -760,15 +697,11 @@ export class Dify extends BaseLLM {
             },
             headers: o.headers,
             max_history: o.maxHistory,
-            system_messages: o.systemMessages,
-            greeting_message: o.greetingMessage,
-            greeting_audio_url: this.greetingAudioUrl,
             failure_message: o.failureMessage,
             input_modalities: o.inputModalities ?? ["text"],
             output_modalities: this.outputModalities,
             style: "dify",
-            vendor: this.vendor,
-            greeting_configs: this.greetingConfigs,
+            vendor: this.vendor ?? "dify",
             template_variables: this.templateVariables,
             mcp_servers: this.mcpServers,
             tools: this.tools,

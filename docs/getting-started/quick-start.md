@@ -8,7 +8,7 @@ description: Build and run your first Agora Conversational AI agent in TypeScrip
 
 This guide starts with the standard AgentKit path:
 
-- `appId`, `appCertificate`, and `area` on `AgoraClient`
+- `appId` and `appCertificate` on `AgoraClient` (`area` is optional and defaults to `Area.US`)
 - the `Agent` builder with `.withStt()`, `.withLlm()`, and `.withTts()`
 - automatic ConvoAI REST auth and RTC join token generation
 - no vendor API keys when using supported Agora-managed global models
@@ -27,13 +27,11 @@ async function main(): Promise<void> {
 
   const agent = new Agent({ client })
     .withStt(new DeepgramSTT({ model: 'nova-3', language: 'en-US' }))
-    .withLlm(new OpenAI({
+    .withGreeting('Hello! How can I help you today?').withInstructions('You are a concise support voice assistant.').withLlm(new OpenAI({
       model: 'gpt-4o-mini',
-      systemMessages: [{ role: 'system', content: 'You are a concise support voice assistant.' }],
-      greetingMessage: 'Hello! How can I help you today?',
       maxHistory: 10,
     }))
-    .withTts(new MiniMaxTTS({ model: 'speech_2_6_turbo', voiceId: 'English_captivating_female1' }));
+    .withTts(new MiniMaxTTS({ model: 'speech-2.6-turbo', voiceId: 'English_captivating_female1' }));
 
   const session = agent.createSession({
     name: `conversation-${Date.now()}`,

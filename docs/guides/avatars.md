@@ -23,12 +23,7 @@ Avatars attach a visual representation to the agent's audio output.
 
 ## Avatars require the cascading pipeline
 
-Avatars currently only work with the cascading **ASR + LLM + TTS** pipeline. They are **not** supported with MLLM (`OpenAIRealtime`, `AzureOpenAIRealtime`, `GeminiLive`, `VertexAI`, `XaiGrok`, `QwenOmni`). AgentKit rejects the combination at `Agent.toProperties()` and at `AgentSession.start()` so you see a clear error before the request reaches the backend:
-
-```
-Avatars are only supported with the cascading ASR + LLM + TTS pipeline.
-Remove the avatar configuration when using MLLM, or switch to a cascading session.
-```
+Avatars currently only work with the cascading **ASR + LLM + TTS** pipeline. They are **not** supported with MLLM (`OpenAIRealtime`, `AzureOpenAIRealtime`, `GeminiLive`, `VertexAI`, `XaiGrok`, `QwenOmni`).
 
 If you need an MLLM session, omit the avatar; if you need an avatar, use the cascading pipeline.
 
@@ -123,11 +118,10 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withLlm(new OpenAI({
+  .withInstructions('You are a friendly avatar assistant.').withLlm(new OpenAI({
     apiKey: 'your-openai-key',
     url: 'https://api.openai.com/v1/chat/completions',
     model: 'gpt-4o-mini',
-    systemMessages: [{ role: 'system', content: 'You are a friendly avatar assistant.' }],
   }))
   .withTts(new ElevenLabsTTS({
     key: 'your-elevenlabs-key',
@@ -223,11 +217,10 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withLlm(new OpenAI({
+  .withInstructions('You are a friendly avatar assistant.').withLlm(new OpenAI({
     apiKey: 'your-openai-key',
     url: 'https://api.openai.com/v1/chat/completions',
     model: 'gpt-4o-mini',
-    systemMessages: [{ role: 'system', content: 'You are a friendly avatar assistant.' }],
   }))
   .withTts(new ElevenLabsTTS({
     key: 'your-elevenlabs-key',

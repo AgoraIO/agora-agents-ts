@@ -3,25 +3,27 @@ import {
     GeminiTTS as LegacyGeminiTTS,
     GeminiTTSModels as LegacyModels,
 } from "../../../src/agentkit/preview/gemini-tts.js";
-import {
-    PREVIEW_API_BASE_URL,
-    GeminiTTS as PreviewGeminiTTS,
-    requiredPreviewFeatures,
-} from "../../../src/agentkit/preview/index.js";
+import { GeminiTTS as PreviewGeminiTTS, requiredPreviewFeatures } from "../../../src/agentkit/preview/index.js";
 import { BaseTTS } from "../../../src/agentkit/vendors/base.js";
 import { GeminiTTS as ProductionGeminiTTS } from "../../../src/agentkit/vendors/tts.js";
-import type * as Agora from "../../../src/api/index.js";
 import { Agent, AgoraClient, Area, Gemini, GeminiSTT, GeminiTTS, GeminiTTSModels } from "../../../src/index.js";
 
 const models = [GeminiTTSModels.Flash38, "future-tts-model"];
 
 describe.each([Area.US, Area.EU, Area.AP])("Gemini TTS production in %s", (area) => {
     test.each(models)("preserves %s on the wire and routes the full lifecycle", async (model) => {
-        const fetchMock = vi
-            .fn<typeof fetch>()
-            .mockImplementation(
-                async () => new Response(JSON.stringify({ agent_id: "agent-1", data: { list: [] } }), { status: 200 }),
-            );
+        const fetchMock = vi.fn<typeof fetch>().mockImplementation(
+            async () =>
+                new Response(
+                    JSON.stringify({
+                        status: "RUNNING",
+                        create_ts: 1,
+                        agent_session_id: "agent-1",
+                        data: { list: [] },
+                    }),
+                    { status: 200 },
+                ),
+        );
         const client = new AgoraClient({
             area,
             appId: "0".repeat(32),
@@ -44,29 +46,39 @@ describe.each([Area.US, Area.EU, Area.AP])("Gemini TTS production in %s", (area)
         await session.start();
         await session.say("hello");
         await session.interrupt();
-        await session.think("think");
+        await expect(session.think("think")).rejects.toThrow(/not supported|unsupported|unavailable/i);
         await session.update({});
-        await session.getHistory();
+        await expect(session.getHistory()).rejects.toThrow(/not supported|unsupported|unavailable/i);
         await session.getInfo();
-        await session.getTurns();
-        await session.raw.get({ appid: "0".repeat(32), agentId: "agent-1" }, { headers: { "x-request": "kept" } });
+        await expect(session.getTurns()).rejects.toThrow(/not supported|unsupported|unavailable/i);
+        await session.raw.get(
+            { appid: "0".repeat(32), agentSessionId: "agent-1" },
+            { headers: { "x-request": "kept" } },
+        );
         await session.stop();
-        expect(fetchMock.mock.calls).toHaveLength(10);
-        expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).properties.tts).toEqual(expected);
+        expect(fetchMock.mock.calls).toHaveLength(7);
+        expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).agent.pipeline.tts).toEqual({
+            vendor: "gemini",
+            credential: { mode: "byok", fields: { api_key: "test-key" } },
+            params: { model, voice: "Puck", style: "warm and reassuring" },
+        });
         for (const [url, init] of fetchMock.mock.calls) {
-            expect(String(url).startsWith(`${productionUrl}/`)).toBe(true);
+            expect(String(url).startsWith("https://agents.api.agora.io/v1/")).toBe(true);
             expect(new Headers(init?.headers).has("agora-feature")).toBe(false);
             expect(new Headers(init?.headers).get("x-custom")).toBe("kept");
         }
-        await client.agents.list({ appid: "0".repeat(32) });
-        expect(String(fetchMock.mock.calls[10]?.[0]).startsWith(`${productionUrl}/`)).toBe(true);
+        await client.sessions.list({});
+        expect(String(fetchMock.mock.calls[7]?.[0]).startsWith("https://agents.api.agora.io/v1/")).toBe(true);
         expect(client.getCurrentURL()).toBe(productionUrl);
     });
 
     test("routes a preview-era raw config through the configured production endpoint", async () => {
-        const fetchMock = vi
-            .fn<typeof fetch>()
-            .mockImplementation(async () => new Response(JSON.stringify({ agent_id: "agent-1" }), { status: 200 }));
+        const fetchMock = vi.fn<typeof fetch>().mockImplementation(
+            async () =>
+                new Response(JSON.stringify({ status: "RUNNING", create_ts: 1, agent_session_id: "agent-1" }), {
+                    status: 200,
+                }),
+        );
         const client = new AgoraClient({
             area,
             appId: "0".repeat(32),
@@ -88,10 +100,13 @@ describe.each([Area.US, Area.EU, Area.AP])("Gemini TTS production in %s", (area)
             .createSession({ channel: "raw", agentUid: "1", remoteUids: ["100"] });
         await session.start();
         await session.stop();
-        expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).properties.tts).toEqual(config);
+        expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).agent.pipeline.tts).toMatchObject({
+            vendor: "gemini",
+            credential: { mode: "byok", fields: { api_key: "test-key" } },
+            params: { model: config.params.model },
+        });
         for (const [url, init] of fetchMock.mock.calls) {
-            expect(String(url).startsWith(`${client.getCurrentURL()}/`)).toBe(true);
-            expect(String(url).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
+            expect(String(url).startsWith("https://agents.api.agora.io/v1/")).toBe(true);
             expect(new Headers(init?.headers).has("agora-feature")).toBe(false);
         }
     });
@@ -141,8 +156,7 @@ describe("Gemini TTS compatibility", () => {
     });
 
     test("keeps raw TTS configs and combined Gemini/GPT pipelines on production", () => {
-        const features = (properties: unknown) =>
-            requiredPreviewFeatures(properties as Agora.StartAgentsRequest.Properties);
+        const features = requiredPreviewFeatures;
         expect(features({ tts: { vendor: "gemini", params: { model: "future-model" } } })).toEqual([]);
         expect(features({ tts: { vendor: "gemini" }, mllm: { vendor: "openai_gpt_live" } })).toEqual([]);
         expect(features({ asr: { vendor: "gemini" }, tts: { vendor: "google" } })).toEqual([]);

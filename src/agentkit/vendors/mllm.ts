@@ -2,22 +2,16 @@
  * Type-safe MLLM (Multimodal Large Language Model) vendor classes.
  *
  * MLLM vendors handle real-time audio end-to-end, bypassing the standard
- * ASR → LLM → TTS pipeline. Calling `agent.withMllm(vendor)` makes the start
- * request send `advanced_features.enable_mllm: true`. `mllm.enable` is never
- * sent, because its presence stops RTM `message.metrics` from being delivered.
+ * ASR → LLM → TTS pipeline. Calling `agent.withMllm(vendor)` automatically
+ * sets `mllm.enable: true`.
  */
 
+import { requiredPreviewFeatures } from "../../v3/preview-features.js";
 import type { MllmConfig, MllmTurnDetectionConfig } from "../types.js";
 import { BaseCNMLLM, BaseMLLM, type BaseMllmOptions } from "./base.js";
 
 function requireString(value: unknown, field: string, vendor: string): asserts value is string {
     if (typeof value !== "string" || value.length === 0) {
-        throw new Error(`${vendor} requires ${field}`);
-    }
-}
-
-function requireObject(value: unknown, field: string, vendor: string): asserts value is Record<string, unknown> {
-    if (value == null || typeof value !== "object" || Array.isArray(value)) {
         throw new Error(`${vendor} requires ${field}`);
     }
 }
@@ -31,86 +25,42 @@ export const GeminiLiveModels = {
     Live38: "models/gemini-3.8-live",
     /** Public ID for the reasoning voice model. */
     Live38ExtendedThinking: "models/gemini-3.8-live-extended-thinking",
-    /** Gemini Live preview voice model. Accepts `thinkingLevel`. */
+    /** Early access voice model for ephemeral sessions. Accepts `thinkingLevel`. */
     Live4: "gemini-4-live",
-    /** Gemini Live preview translation model. Set `translateTo` to use it. */
+    /** Early access translation model for ephemeral sessions. Set `translateTo` to use it. */
     Live4Translate: "gemini-4-live-translate",
-    /** Gemini Live 1 preview voice model. Accepts `thinkingLevel`. */
+    /** Early access Gemini Live 1 voice model for ephemeral sessions. Accepts `thinkingLevel`. */
     Live1: "models/gemini-live-1",
 } as const;
 
 /** How the SDK treats one Gemini Live model ID. */
 export interface GeminiLiveModelSpec {
-    /**
-     * Served only by the preview endpoint. `AgentSession` routes these sessions
-     * to the preview host with `agora-feature: gemini`. The start body is the
-     * same as the GA body.
-     */
+    /** Available to ephemeral sessions only, through early access. */
     readonly preview: boolean;
     /** Accepts `thinkingLevel`, sent as `params.thinking_level`. */
     readonly extendedThinking?: boolean;
 }
 
-/** A row in {@link GEMINI_LIVE_MODEL_TABLE}: a model spec, or an alias of another row. */
-export type GeminiLiveModelRow = GeminiLiveModelSpec | { readonly aliasOf: string; readonly deprecated?: boolean };
+const geminiLiveModel = (model: string, extendedThinking?: true): Readonly<Record<string, GeminiLiveModelSpec>> => ({
+    [model]: {
+        preview: requiredPreviewFeatures({ mllm: { vendor: "gemini", model } }).length > 0,
+        ...(extendedThinking && { extendedThinking }),
+    },
+});
 
-/**
- * Every Gemini Live model that uses the Gemini 3.8 builder path, keyed by the
- * model ID sent in `mllm.params.model`. This one table selects the builder
- * path, the production greeting normalization, and preview routing.
- *
- * A renamed model can keep its old ID as `{ aliasOf: "<new name>", deprecated: true }`.
- * An alias takes the target's spec, and the SDK sends the model ID the caller
- * wrote unchanged.
- *
- * Models missing from this table use the legacy Gemini path and the production
- * route.
- */
-export const GEMINI_LIVE_MODEL_TABLE: Readonly<Record<string, GeminiLiveModelRow>> = {
-    [GeminiLiveModels.Live38]: { preview: false },
-    [GeminiLiveModels.Live38ExtendedThinking]: { preview: false, extendedThinking: true },
-    [GeminiLiveModels.Live4]: { preview: true, extendedThinking: true },
-    [GeminiLiveModels.Live4Translate]: { preview: true },
-    [GeminiLiveModels.Live1]: { preview: true, extendedThinking: true },
+/** Gemini Live models with Gemini 3.8 defaults. Other model IDs are sent without them. */
+export const GEMINI_LIVE_MODEL_TABLE: Readonly<Record<string, GeminiLiveModelSpec>> = {
+    ...geminiLiveModel(GeminiLiveModels.Live38),
+    ...geminiLiveModel(GeminiLiveModels.Live38ExtendedThinking, true),
+    ...geminiLiveModel(GeminiLiveModels.Live4, true),
+    ...geminiLiveModel(GeminiLiveModels.Live4Translate),
+    ...geminiLiveModel(GeminiLiveModels.Live1, true),
 };
 
-/**
- * Looks up a model in a Gemini Live model table, following alias rows.
- * Returns `undefined` for models missing from the table.
- */
-export function resolveGeminiLiveModel(
-    model: string,
-    table: Readonly<Record<string, GeminiLiveModelRow>> = GEMINI_LIVE_MODEL_TABLE,
-): GeminiLiveModelSpec | undefined {
-    const seen = new Set<string>();
-    let id = model;
-    let row = Object.getOwnPropertyDescriptor(table, id)?.value as GeminiLiveModelRow | undefined;
-    while (row !== undefined && !seen.has(id)) {
-        if (!("aliasOf" in row)) return row;
-        seen.add(id);
-        id = row.aliasOf;
-        row = Object.getOwnPropertyDescriptor(table, id)?.value as GeminiLiveModelRow | undefined;
-    }
-    return undefined;
-}
-
-function geminiLiveModelsWhere(predicate: (spec: GeminiLiveModelSpec) => boolean): ReadonlySet<string> {
-    return new Set(
-        Object.keys(GEMINI_LIVE_MODEL_TABLE).filter((model) => {
-            const spec = resolveGeminiLiveModel(model);
-            return spec !== undefined && predicate(spec);
-        }),
-    );
-}
-
-/** Gemini Live preview models, served only by the preview endpoint. Derived from {@link GEMINI_LIVE_MODEL_TABLE}. */
-export const GEMINI_PREVIEW_MLLM_MODELS: ReadonlySet<string> = geminiLiveModelsWhere((spec) => spec.preview);
-
-/** @deprecated Use GEMINI_PREVIEW_MLLM_MODELS. */
-export const GEMINI_EAP_MLLM_MODELS: ReadonlySet<string> = GEMINI_PREVIEW_MLLM_MODELS;
-
-/** Gemini Live models served by the production endpoint. Derived from {@link GEMINI_LIVE_MODEL_TABLE}. */
-export const PRODUCTION_GEMINI_MLLM_MODELS: ReadonlySet<string> = geminiLiveModelsWhere((spec) => !spec.preview);
+/** Gemini Live models available through early access. */
+export const GEMINI_PREVIEW_MLLM_MODELS: ReadonlySet<string> = new Set(
+    Object.keys(GEMINI_LIVE_MODEL_TABLE).filter((model) => GEMINI_LIVE_MODEL_TABLE[model]?.preview),
+);
 
 /** The model Gemini Live sends by default. */
 export const GEMINI_MLLM_DEFAULT_MODEL: string = GeminiLiveModels.Live38;
@@ -156,17 +106,13 @@ export function isOpenAIGPTLiveConfig(config: unknown): boolean {
 }
 
 /** GPT Live v3 options. */
-export interface OpenAIGPTLiveOptions extends BaseMllmOptions {
+export interface OpenAIGPTLiveOptions extends Omit<BaseMllmOptions, "headers"> {
     apiKey: string;
     /** Full WebSocket URL, used verbatim except OpenAI's legacy /v1/live route. */
     url?: string;
-    /** @deprecated Use prompt. Serialized as prompt; an explicit prompt wins. */
-    instructions?: string;
-    greeting?: string;
     failureMessage?: string;
     inputModalities?: string[];
     outputModalities?: string[];
-    messages?: Record<string, unknown>[];
     /** Additional provider fields; explicit options take precedence. */
     params?: Record<string, unknown>;
     /** @deprecated Unsupported in v3; setting this raises an error. */
@@ -177,16 +123,17 @@ export interface OpenAIGPTLiveOptions extends BaseMllmOptions {
     model?: string;
     /** Output voice; provider default marin. Custom voice objects require PR #1522; use params after rollout. */
     voice?: string;
-    /** Session instructions. */
-    prompt?: string;
     /** Host when url is omitted; default wss://api.openai.com. */
     baseUrl?: string;
     /** WebSocket path; default /v1/live/sessions. */
     path?: string;
     /** Optional OpenAI-Alpha selector for preview contracts. Omitted by default. */
     alphaSelector?: string;
-    /** Extra provider request headers as a JSON string; protocol headers win. */
-    headers?: string;
+    /**
+     * A JSON object string is sent as the provider parameter `params.headers` (protocol headers win).
+     * An object is sent as non-sensitive WebSocket metadata in `pipeline.mllm.headers`.
+     */
+    headers?: string | Record<string, string>;
     /** Assistant silence boundary in ms; provider default 600. Zero disables inference. */
     outputIdleEndMs?: number;
     /** Caller silence boundary in ms; provider default 1500. */
@@ -207,13 +154,13 @@ export interface OpenAIGPTLiveOptions extends BaseMllmOptions {
     responsesModel?: string;
     /** Interrupt playback on caller speech; provider default false. */
     interruptOnUserTurn?: boolean;
-    /** Unmodelled v3 session fields. Cannot override model, delegation, audio, instructions or input. */
+    /** Unmodelled v3 session fields. Cannot override model, delegation, audio, instructions, prompt or input. */
     sessionParams?: Record<string, unknown>;
 }
 
 export class OpenAIGPTLive extends BaseMLLM {
     constructor(private readonly options: OpenAIGPTLiveOptions) {
-        super(options);
+        super({ ...options, headers: typeof options.headers === "object" ? options.headers : undefined });
         if (!options.apiKey) throw new Error("OpenAIGPTLive requires apiKey");
     }
 
@@ -222,14 +169,12 @@ export class OpenAIGPTLive extends BaseMLLM {
         const params: Record<string, unknown> = {
             model: "gpt-live-1",
             ...o.params,
-            ...(o.instructions !== undefined && { prompt: o.instructions }),
             ...(o.model !== undefined && { model: o.model }),
             ...(o.voice !== undefined && { voice: o.voice }),
-            ...(o.prompt !== undefined && { prompt: o.prompt }),
             ...(o.baseUrl !== undefined && { base_url: o.baseUrl }),
             ...(o.path !== undefined && { path: o.path }),
             ...(o.alphaSelector !== undefined && { alpha_selector: o.alphaSelector }),
-            ...(o.headers !== undefined && { headers: o.headers }),
+            ...(typeof o.headers === "string" && { headers: o.headers }),
             ...(o.outputIdleEndMs !== undefined && { output_idle_end_ms: o.outputIdleEndMs }),
             ...(o.inputIdleEndMs !== undefined && { input_idle_end_ms: o.inputIdleEndMs }),
             ...(o.outputSilencePeak !== undefined && { output_silence_peak: o.outputSilencePeak }),
@@ -267,7 +212,7 @@ export class OpenAIGPTLive extends BaseMLLM {
         if (session === null || typeof session !== "object" || Array.isArray(session)) {
             throw new Error("GPT Live session_params must be an object");
         }
-        for (const key of ["model", "delegation", "audio", "instructions", "input"]) {
+        for (const key of ["model", "delegation", "audio", "instructions", "prompt", "input"]) {
             if (key in session) throw new Error(`GPT Live session_params cannot override ${key}`);
         }
         let url =
@@ -294,20 +239,12 @@ export class OpenAIGPTLive extends BaseMLLM {
             api_key: o.apiKey,
             url,
             params,
-            ...(o.greeting !== undefined && { greeting_message: o.greeting }),
             ...(o.failureMessage !== undefined && { failure_message: o.failureMessage }),
             ...(o.inputModalities !== undefined && { input_modalities: o.inputModalities }),
             ...(o.outputModalities !== undefined && { output_modalities: o.outputModalities }),
-            ...(o.messages !== undefined && { messages: o.messages }),
-            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
-            ...(this.tools !== undefined && { tools: this.tools }),
+            ...this.sharedConfig,
         };
     }
-}
-
-/** Reports whether a Fish Audio MLLM model requires the preview endpoint. */
-export function isFishAudioRealtimePreviewModel(model: string): boolean {
-    return model === "realtime-1-mini";
 }
 
 /**
@@ -320,20 +257,14 @@ export interface OpenAIRealtimeOptions extends BaseMllmOptions {
     model?: string;
     /** Voice identifier for audio output */
     voice?: string;
-    /** System instructions that define agent behavior */
-    instructions?: string;
     /** Audio transcription settings */
     inputAudioTranscription?: Record<string, unknown>;
     /** WebSocket URL. Defaults to `wss://api.openai.com/v1/realtime` when omitted or empty. */
     url?: string;
-    /** Agent greeting message */
-    greetingMessage?: string;
     /** Input modalities (e.g., ['audio'], ['audio', 'text']) */
     inputModalities?: string[];
     /** Output modalities (e.g., ['text', 'audio']) */
     outputModalities?: string[];
-    /** Conversation messages for short-term memory */
-    messages?: Record<string, unknown>[];
     /** Additional MLLM parameters */
     params?: Record<string, unknown>;
     /** MLLM turn detection configuration. Overrides top-level turn_detection. */
@@ -351,7 +282,6 @@ export interface OpenAIRealtimeOptions extends BaseMllmOptions {
  * const agent = new Agent({ client })
  *   .withMllm(new OpenAIRealtime({
  *     apiKey: process.env.OPENAI_API_KEY,
- *     greetingMessage: 'Hello! How can I help you?',
  *   }));
  * ```
  */
@@ -368,13 +298,10 @@ export class OpenAIRealtime extends BaseMLLM {
             apiKey,
             model,
             voice,
-            instructions,
             inputAudioTranscription,
             url,
-            greetingMessage,
             inputModalities,
             outputModalities,
-            messages,
             params,
             turnDetection,
         } = this.options;
@@ -387,29 +314,21 @@ export class OpenAIRealtime extends BaseMLLM {
             ...(model !== undefined && { model }),
             ...params,
             ...(voice !== undefined && { voice }),
-            ...(instructions !== undefined && { instructions }),
             ...(inputAudioTranscription !== undefined && { input_audio_transcription: inputAudioTranscription }),
         };
         const hasParams =
-            model !== undefined ||
-            params !== undefined ||
-            voice !== undefined ||
-            instructions !== undefined ||
-            inputAudioTranscription !== undefined;
+            model !== undefined || params !== undefined || voice !== undefined || inputAudioTranscription !== undefined;
 
         return {
             vendor: "openai",
             api_key: apiKey,
             url: url || "wss://api.openai.com/v1/realtime",
             ...(hasParams && { params: mergedParams }),
-            ...(greetingMessage && { greeting_message: greetingMessage }),
             ...(inputModalities && { input_modalities: inputModalities }),
             ...(outputModalities && { output_modalities: outputModalities }),
-            ...(messages && { messages }),
             ...(this.options.failureMessage && { failure_message: this.options.failureMessage }),
             ...(turnDetection && { turn_detection: turnDetection }),
-            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
-            ...(this.tools !== undefined && { tools: this.tools }),
+            ...this.sharedConfig,
         };
     }
 }
@@ -419,7 +338,7 @@ export const FISH_AUDIO_REALTIME_URL = "wss://api.fish.audio/v1/realtime";
 
 /** Fish Audio Realtime model IDs. */
 export const FishAudioRealtimeModels = {
-    /** Realtime-1 Mini speech-to-speech model (preview). */
+    /** Realtime-1 Mini speech-to-speech model, available through early access. */
     Mini: "realtime-1-mini",
 } as const;
 
@@ -445,7 +364,9 @@ export interface FishAudioRealtimeOptions
 }
 
 /**
- * Fish Audio Realtime-1 Mini speech-to-speech MLLM vendor (preview).
+ * Fish Audio Realtime-1 Mini speech-to-speech MLLM vendor.
+ *
+ * Early access: available to ephemeral sessions. No routing setup is needed.
  *
  * Fish speaks the OpenAI Realtime protocol, so the request body is the same
  * as `OpenAIRealtime` with the Fish URL and model: `mllm.vendor` is `openai`.
@@ -530,14 +451,6 @@ export interface SonioxOmnioOptions extends BaseMllmOptions {
     model?: SonioxOmnioModel;
     /** WebSocket URL. Defaults to {@link SONIOX_OMNIO_URL} when omitted, empty, or whitespace-only. */
     url?: string;
-    /** Optional system prompt. Sent as the first `mllm.messages` entry with role `system`. */
-    instructions?: string;
-    /** Conversation messages for short-term memory. Sent after `instructions`. */
-    messages?: Record<string, unknown>[];
-    /** Agent greeting message */
-    greetingMessage?: string;
-    /** Message played on failure */
-    failureMessage?: string;
     /** Keep the whole call in the initial language. Sent as `params.single_language`. */
     singleLanguage?: boolean;
     /** Language code the call starts in, for example `en`. Sent as `params.initial_language`. */
@@ -560,16 +473,12 @@ export interface SonioxOmnioOptions extends BaseMllmOptions {
 /**
  * Soniox Omnio speech-to-speech MLLM vendor.
  *
- * Sends `mllm.vendor: "soniox"`. Soniox Omnio is served through Agora's preview
- * endpoint: `AgentSession` routes these sessions to the preview host with
- * `agora-feature: avatar-actions`.
+ * Early access: available to ephemeral sessions. No routing setup is needed.
  *
  * @example
  * ```typescript
  * const agent = new Agent({ client }).withMllm(new SonioxOmnio({
  *   apiKey: process.env.SONIOX_API_KEY!,
- *   instructions: 'You are a helpful voice assistant.',
- *   greetingMessage: "Hi, I'm Emma. How can I help?",
  * }));
  * ```
  */
@@ -591,10 +500,6 @@ export class SonioxOmnio extends BaseMLLM {
 
     toConfig(): MllmConfig {
         const o = this.options;
-        const messages = [
-            ...(o.instructions !== undefined ? [{ role: "system", content: o.instructions }] : []),
-            ...(o.messages ?? []),
-        ];
         const params: Record<string, unknown> = {
             ...o.params,
             model: stringOrDefault(o.model, SONIOX_OMNIO_DEFAULT_MODEL),
@@ -608,12 +513,8 @@ export class SonioxOmnio extends BaseMLLM {
             vendor: SONIOX_OMNIO_VENDOR,
             url: stringOrDefault(o.url, SONIOX_OMNIO_URL),
             api_key: o.apiKey,
-            ...(o.greetingMessage !== undefined && { greeting_message: o.greetingMessage }),
-            ...(o.failureMessage !== undefined && { failure_message: o.failureMessage }),
-            ...(messages.length > 0 && { messages }),
             params,
-            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
-            ...(this.tools !== undefined && { tools: this.tools }),
+            ...this.sharedConfig,
         };
     }
 }
@@ -644,18 +545,8 @@ export interface RimePrismOptions extends BaseMllmOptions {
     url?: string;
     /** Output voice, sent as `params.voice`. Defaults to `aurora` when neither `voice` nor `params.voice` is set. */
     voice?: string;
-    /** Optional system prompt. Sent as the first `mllm.messages` entry with role `system`. */
-    instructions?: string;
-    /** Conversation messages for short-term memory. Sent after `instructions`. */
-    messages?: Record<string, unknown>[];
-    /** Agent greeting message */
-    greetingMessage?: string;
-    /** Message played on failure */
-    failureMessage?: string;
     /**
-     * Turn-detection configuration, sent as `mllm.turn_detection`. Defaults to
-     * `{ mode: "server_vad" }`. The session parameter `mllm_direct_audio` only
-     * applies with `server_vad`.
+     * Turn detection, sent as `pipeline.turn_detection`. Defaults to `{ mode: "server_vad" }`.
      */
     turnDetection?: MllmTurnDetectionConfig;
     /**
@@ -668,22 +559,13 @@ export interface RimePrismOptions extends BaseMllmOptions {
 /**
  * Rime Prism speech-to-speech MLLM vendor.
  *
- * Sends `mllm.vendor: "rime"`. Rime Prism is served through Agora's preview
- * endpoint: `AgentSession` routes these sessions to the preview host with
- * `agora-feature: avatar-actions`.
- *
- * To send caller audio straight to Prism for lower latency, set the session
- * parameter `mllm_direct_audio` with `agent.withParameters({ mllm_direct_audio: true })`.
+ * Early access: available to ephemeral sessions. No routing setup is needed.
  *
  * @example
  * ```typescript
  * const agent = new Agent({ client })
- *   .withMllm(new RimePrism({
- *     apiKey: process.env.RIME_API_KEY!,
- *     instructions: 'You are a helpful voice assistant.',
- *     greetingMessage: "Hi, I'm Emma. How can I help?",
- *   }))
- *   .withParameters({ mllm_direct_audio: true });
+ *   .withInstructions('You are a helpful voice assistant.')
+ *   .withMllm(new RimePrism({ apiKey: process.env.RIME_API_KEY! }));
  * ```
  */
 export class RimePrism extends BaseMLLM {
@@ -699,17 +581,10 @@ export class RimePrism extends BaseMLLM {
 
     toConfig(): MllmConfig {
         const o = this.options;
-        const messages = [
-            ...(o.instructions !== undefined ? [{ role: "system", content: o.instructions }] : []),
-            ...(o.messages ?? []),
-        ];
         return {
             vendor: RIME_PRISM_VENDOR,
             url: stringOrDefault(o.url, RIME_PRISM_URL),
             api_key: o.apiKey,
-            ...(o.greetingMessage !== undefined && { greeting_message: o.greetingMessage }),
-            ...(o.failureMessage !== undefined && { failure_message: o.failureMessage }),
-            ...(messages.length > 0 && { messages }),
             params: {
                 ...o.params,
                 voice: stringOrDefault(
@@ -721,16 +596,13 @@ export class RimePrism extends BaseMLLM {
                 ),
             },
             turn_detection: o.turnDetection ?? { mode: "server_vad" },
-            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
-            ...(this.tools !== undefined && { tools: this.tools }),
+            ...this.sharedConfig,
         } as MllmConfig;
     }
 }
 
 /** Parameters accepted by Azure OpenAI Realtime. */
 export interface AzureOpenAIRealtimeParams {
-    /** System instructions that define agent behavior */
-    instructions?: string;
     /** Model or deployment model identifier */
     model?: string;
     /** Voice identifier for audio output */
@@ -747,20 +619,14 @@ export interface AzureOpenAIRealtimeOptions extends BaseMllmOptions {
     model?: string;
     /** Voice identifier for audio output */
     voice?: string;
-    /** System instructions that define agent behavior */
-    instructions?: string;
     /** Number of conversation history messages cached by the MLLM */
     maxHistory?: number;
-    /** Agent greeting message */
-    greetingMessage?: string;
     /** Output modalities (e.g., ['text', 'audio']) */
     outputModalities?: string[];
-    /** Conversation messages for short-term memory */
-    messages?: Record<string, unknown>[];
     /** Azure Realtime model parameters */
     params?: AzureOpenAIRealtimeParams;
-    /** Required MLLM turn detection configuration. Overrides top-level turn_detection. */
-    turnDetection: MllmTurnDetectionConfig;
+    /** Optional realtime turn detection. */
+    turnDetection?: MllmTurnDetectionConfig;
 }
 
 /**
@@ -784,31 +650,16 @@ export class AzureOpenAIRealtime extends BaseMLLM {
         super(options);
         requireString(options.apiKey, "apiKey", "AzureOpenAIRealtime");
         requireString(options.url, "url", "AzureOpenAIRealtime");
-        requireObject(options.turnDetection, "turnDetection", "AzureOpenAIRealtime");
         this.options = options;
     }
 
     toConfig(): MllmConfig {
-        const {
-            apiKey,
-            url,
-            model,
-            voice,
-            instructions,
-            maxHistory,
-            greetingMessage,
-            outputModalities,
-            messages,
-            params,
-            turnDetection,
-        } = this.options;
+        const { apiKey, url, model, voice, outputModalities, params, turnDetection } = this.options;
         const mergedParams = {
             ...(params?.model !== undefined && { model: params.model }),
             ...(params?.voice !== undefined && { voice: params.voice }),
-            ...(params?.instructions !== undefined && { instructions: params.instructions }),
             ...(model !== undefined && { model }),
             ...(voice !== undefined && { voice }),
-            ...(instructions !== undefined && { instructions }),
         };
         const hasParams = Object.keys(mergedParams).length > 0;
 
@@ -817,13 +668,9 @@ export class AzureOpenAIRealtime extends BaseMLLM {
             api_key: apiKey,
             url,
             ...(hasParams && { params: mergedParams }),
-            ...(maxHistory !== undefined && { max_history: maxHistory }),
-            ...(greetingMessage && { greeting_message: greetingMessage }),
             ...(outputModalities && { output_modalities: outputModalities }),
-            ...(messages && { messages }),
-            turn_detection: turnDetection,
-            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
-            ...(this.tools !== undefined && { tools: this.tools }),
+            ...(turnDetection && { turn_detection: turnDetection }),
+            ...this.sharedConfig,
         };
     }
 }
@@ -841,18 +688,14 @@ export interface GeminiLiveOptions extends BaseMllmOptions {
     /** Languages for Gemini 3.8, sent as params.language_codes. */
     languageCodes?: readonly string[];
     /**
-     * Switches the session to speech translation, sent as params.translate_to
-     * whenever set. The Gemini Live preview `gemini-4-live-translate` model uses it. Codes are a vendor allow-list that the SDK does not
-     * validate: `es` and `pt-BR` work, `es-ES` does not. A rejected code closes
-     * the session mid-stream with a 1007.
+     * Target language for `gemini-4-live-translate`, sent as `params.translate_to`. The provider accepts
+     * a fixed list of codes, which the SDK does not check: `es` and `pt-BR` work, `es-ES` does not.
      */
     translateTo?: string;
-    /** Sent as params.echo_target_language whenever set. Used with `translateTo`. */
+    /** Sent as `params.echo_target_language`. Used with `translateTo`. */
     echoTargetLanguage?: boolean;
     /** Endpoint override; Gemini 3.8 defaults to the Developer API host. */
     url?: string;
-    /** System instructions for the model */
-    instructions?: string;
     /** Voice name (e.g., 'Aoede', 'Charon') */
     voice?: GeminiLiveVoice;
     affectiveDialog?: boolean;
@@ -860,14 +703,10 @@ export interface GeminiLiveOptions extends BaseMllmOptions {
     transcribeAgent?: boolean;
     transcribeUser?: boolean;
     httpOptions?: Record<string, unknown>;
-    /** Agent greeting message */
-    greetingMessage?: string;
     /** Input modalities (e.g., ['audio'], ['audio', 'text']) */
     inputModalities?: string[];
     /** Output modalities (e.g., ['text', 'audio']) */
     outputModalities?: string[];
-    /** Conversation messages for short-term memory */
-    messages?: Record<string, unknown>[];
     /** Additional MLLM parameters passed directly to the model */
     additionalParams?: Record<string, unknown>;
     /** MLLM turn detection configuration. Overrides top-level turn_detection. */
@@ -888,7 +727,6 @@ export interface GeminiLiveOptions extends BaseMllmOptions {
  *   .withMllm(new GeminiLive({
  *     apiKey: process.env.GOOGLE_API_KEY,
  *     model: 'gemini-live-2.5-flash',
- *     greetingMessage: 'Hello! Gemini is listening.',
  *   }));
  * ```
  */
@@ -905,9 +743,7 @@ export class GeminiLive extends BaseMLLM {
         }
         const requestedModel = options.model?.trim();
         if (requestedModel === GeminiLiveDuplexModels.LiveDuplex1 || requestedModel === "gemini-live-duplex-1") {
-            throw new Error(
-                `GeminiLive does not support ${requestedModel}; it only works with the Interactions API. Use GeminiLiveDuplex instead`,
-            );
+            throw new Error(`GeminiLive does not support ${requestedModel}. Use GeminiLiveDuplex instead`);
         }
         this.options = { ...options, apiKey: options.apiKey.trim() };
     }
@@ -917,29 +753,27 @@ export class GeminiLive extends BaseMLLM {
             apiKey,
             model,
             url,
-            instructions,
             voice,
             affectiveDialog,
             proactiveAudio,
             transcribeAgent,
             transcribeUser,
             httpOptions,
-            greetingMessage,
             inputModalities,
             outputModalities,
-            messages,
             additionalParams,
             turnDetection,
         } = this.options;
 
         const selectedModel = model?.trim() || GEMINI_MLLM_DEFAULT_MODEL;
-        const spec = resolveGeminiLiveModel(selectedModel);
+        const spec = Object.getOwnPropertyDescriptor(GEMINI_LIVE_MODEL_TABLE, selectedModel)?.value as
+            | GeminiLiveModelSpec
+            | undefined;
         const isGemini38 = spec !== undefined;
         const isExtendedThinking = spec?.extendedThinking === true;
         const params: Record<string, unknown> = {
             ...additionalParams,
             model: selectedModel,
-            ...(instructions && { instructions }),
             ...((voice || isGemini38) && { voice: voice || "Puck" }),
             ...(isExtendedThinking &&
                 this.options.thinkingLevel !== undefined && {
@@ -966,14 +800,11 @@ export class GeminiLive extends BaseMLLM {
             api_key: apiKey,
             url: url ?? (isGemini38 ? GEMINI_MLLM_URL : ""),
             params,
-            ...(messages && { messages }),
-            ...(greetingMessage && { greeting_message: greetingMessage }),
             ...(inputModalities && { input_modalities: inputModalities }),
             ...(outputModalities && { output_modalities: outputModalities }),
             ...(this.options.failureMessage && { failure_message: this.options.failureMessage }),
             ...(turnDetection && { turn_detection: turnDetection }),
-            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
-            ...(this.tools !== undefined && { tools: this.tools }),
+            ...this.sharedConfig,
         };
     }
 }
@@ -1011,16 +842,10 @@ export interface GeminiLiveDuplexOptions extends BaseMllmOptions {
     voice?: string;
     /** Language code. Sent as `params.language`. The preview model supports English (en-US) only. */
     language?: string;
-    /** System instructions for the model. Sent as `params.instructions`. */
-    instructions?: string;
     /** Thinking level (`low`, `medium`, `high`). Sent as `params.thinking_level`; omitted when unset. */
     thinkingLevel?: GeminiThinkingLevel;
     /** Enables Google Search grounding. Sent as `params.google_search`; omitted when unset. */
     googleSearch?: boolean;
-    /** Agent greeting message. Sent as `mllm.greeting_message`. */
-    greetingMessage?: string;
-    /** Message played on failure */
-    failureMessage?: string;
     /** Additional MLLM parameters passed directly to the model. Typed options win on conflict. */
     additionalParams?: Record<string, unknown>;
     /** Turn detection. The model only supports `server_vad`; any other mode throws. It is always sent. */
@@ -1030,16 +855,14 @@ export interface GeminiLiveDuplexOptions extends BaseMllmOptions {
 /**
  * Google Gemini Live Duplex 1 preview MLLM vendor (full-duplex voice model, Interactions API).
  *
- * Sends `mllm.vendor: "gemini_duplex"`. Sessions route to the preview host with
- * `agora-feature: gemini`. Limits: English (en-US) only, server VAD only, no
- * conversation history or text input, prebuilt voices only. It does not work through
- * {@link GeminiLive}.
+ * Early access: available to ephemeral sessions. No routing setup is needed.
+ * Limits: English (en-US) only, server VAD only, no conversation history or text input, prebuilt
+ * voices only. It does not work through {@link GeminiLive}.
  *
  * @example
  * ```typescript
  * const agent = new Agent({ client }).withMllm(new GeminiLiveDuplex({
  *   apiKey: process.env.GOOGLE_API_KEY!,
- *   instructions: 'You are a helpful voice assistant.',
  *   googleSearch: true,
  * }));
  * ```
@@ -1067,7 +890,6 @@ export class GeminiLiveDuplex extends BaseMLLM {
         const params: Record<string, unknown> = {
             ...o.additionalParams,
             model: o.model?.trim() || GeminiLiveDuplexModels.LiveDuplex1,
-            ...(o.instructions && { instructions: o.instructions }),
             ...(o.voice && { voice: o.voice }),
             ...(o.language && { language: o.language }),
             ...(o.thinkingLevel !== undefined && { thinking_level: o.thinkingLevel }),
@@ -1079,10 +901,7 @@ export class GeminiLiveDuplex extends BaseMLLM {
             api_key: o.apiKey,
             params,
             turn_detection: { ...o.turnDetection, mode: "server_vad" },
-            ...(o.greetingMessage && { greeting_message: o.greetingMessage }),
-            ...(o.failureMessage && { failure_message: o.failureMessage }),
-            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
-            ...(this.tools !== undefined && { tools: this.tools }),
+            ...this.sharedConfig,
         };
     }
 }
@@ -1100,9 +919,8 @@ export interface VertexAIOptions extends BaseMllmOptions {
     /** Google Cloud location/region */
     location: string;
     /** Application Default Credentials JSON string */
-    adcCredentialsString: string;
-    /** System instructions for the model */
-    instructions?: string;
+    adcCredentialsString?: string;
+    apiKey?: string;
     /** Voice name (e.g., 'Aoede', 'Charon') */
     voice?: string;
     affectiveDialog?: boolean;
@@ -1110,14 +928,10 @@ export interface VertexAIOptions extends BaseMllmOptions {
     transcribeAgent?: boolean;
     transcribeUser?: boolean;
     httpOptions?: Record<string, unknown>;
-    /** Agent greeting message */
-    greetingMessage?: string;
     /** Input modalities (e.g., ['audio'], ['audio', 'text']) */
     inputModalities?: string[];
     /** Output modalities (e.g., ['text', 'audio']) */
     outputModalities?: string[];
-    /** Conversation messages for short-term memory */
-    messages?: Record<string, unknown>[];
     /** Additional MLLM parameters */
     additionalParams?: Record<string, unknown>;
     /** MLLM turn detection configuration. Overrides top-level turn_detection. */
@@ -1138,9 +952,7 @@ export interface VertexAIOptions extends BaseMllmOptions {
  *     projectId: process.env.GOOGLE_PROJECT_ID,
  *     location: 'us-central1',
  *     adcCredentialsString: process.env.GOOGLE_ADC_CREDENTIALS,
- *     instructions: 'You are a helpful voice assistant.',
  *     voice: 'Aoede',
- *     greetingMessage: 'Hello! Gemini is listening.',
  *   }));
  * ```
  */
@@ -1149,6 +961,8 @@ export class VertexAI extends BaseMLLM {
 
     constructor(options: VertexAIOptions) {
         super(options);
+        if (!!options.apiKey === !!options.adcCredentialsString)
+            throw new Error("VertexAI requires exactly one of apiKey or adcCredentialsString");
         this.options = options;
     }
 
@@ -1159,17 +973,14 @@ export class VertexAI extends BaseMLLM {
             projectId,
             location,
             adcCredentialsString,
-            instructions,
             voice,
             affectiveDialog,
             proactiveAudio,
             transcribeAgent,
             transcribeUser,
             httpOptions,
-            greetingMessage,
             inputModalities,
             outputModalities,
-            messages,
             additionalParams,
             turnDetection,
         } = this.options;
@@ -1183,8 +994,9 @@ export class VertexAI extends BaseMLLM {
                 model,
                 project_id: projectId,
                 location,
-                adc_credentials_string: adcCredentialsString,
-                ...(instructions && { instructions }),
+                ...(adcCredentialsString
+                    ? { adc_credentials_string: adcCredentialsString }
+                    : { api_key: this.options.apiKey }),
                 ...(voice && { voice }),
                 ...(affectiveDialog !== undefined && { affective_dialog: affectiveDialog }),
                 ...(proactiveAudio !== undefined && { proactive_audio: proactiveAudio }),
@@ -1192,14 +1004,11 @@ export class VertexAI extends BaseMLLM {
                 ...(transcribeUser !== undefined && { transcribe_user: transcribeUser }),
                 ...(httpOptions && { http_options: httpOptions }),
             },
-            ...(messages && { messages }),
-            ...(greetingMessage && { greeting_message: greetingMessage }),
             ...(inputModalities && { input_modalities: inputModalities }),
             ...(outputModalities && { output_modalities: outputModalities }),
             ...(this.options.failureMessage && { failure_message: this.options.failureMessage }),
             ...(turnDetection && { turn_detection: turnDetection }),
-            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
-            ...(this.tools !== undefined && { tools: this.tools }),
+            ...this.sharedConfig,
         };
     }
 }
@@ -1218,16 +1027,12 @@ export interface XaiGrokOptions extends BaseMllmOptions {
     language?: string;
     /** Audio sample rate in Hz (e.g., 24000) */
     sampleRate?: number;
-    /** Agent greeting message */
-    greetingMessage?: string;
     /** Message played on failure */
     failureMessage?: string;
     /** Input modalities (e.g., ['audio'], ['audio', 'text']) */
     inputModalities?: string[];
     /** Output modalities (e.g., ['audio'], ['text', 'audio']) */
     outputModalities?: string[];
-    /** Conversation messages for short-term memory */
-    messages?: Record<string, unknown>[];
     /** Additional MLLM parameters passed directly to xAI */
     params?: Record<string, unknown>;
     /** MLLM turn detection configuration. Overrides top-level turn_detection. */
@@ -1249,7 +1054,6 @@ export interface XaiGrokOptions extends BaseMllmOptions {
  *     voice: 'eve',
  *     language: 'en',
  *     sampleRate: 24000,
- *     greetingMessage: 'Hello, how can I help?',
  *   }));
  * ```
  */
@@ -1272,11 +1076,9 @@ export class XaiGrok extends BaseMLLM {
             voice,
             language,
             sampleRate,
-            greetingMessage,
             failureMessage,
             inputModalities,
             outputModalities,
-            messages,
             params,
             turnDetection,
         } = this.options;
@@ -1285,7 +1087,6 @@ export class XaiGrok extends BaseMLLM {
             vendor: "xai",
             api_key: apiKey,
             url,
-            ...(messages && { messages }),
             params: {
                 ...params,
                 ...(voice && { voice }),
@@ -1294,11 +1095,9 @@ export class XaiGrok extends BaseMLLM {
             },
             ...(inputModalities && { input_modalities: inputModalities }),
             ...(outputModalities && { output_modalities: outputModalities }),
-            ...(greetingMessage && { greeting_message: greetingMessage }),
             ...(failureMessage && { failure_message: failureMessage }),
             ...(turnDetection && { turn_detection: turnDetection }),
-            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
-            ...(this.tools !== undefined && { tools: this.tools }),
+            ...this.sharedConfig,
         };
     }
 }
@@ -1313,18 +1112,12 @@ export interface QwenOmniOptions extends BaseMllmOptions {
     url: string;
     /** Voice identifier for audio output */
     voice?: string;
-    /** System instructions that define agent behavior */
-    instructions?: string;
-    /** Agent greeting message */
-    greetingMessage?: string;
     /** Message played on failure */
     failureMessage?: string;
     /** Input modalities (e.g., ['audio'], ['audio', 'text']) */
     inputModalities?: string[];
     /** Output modalities (e.g., ['text', 'audio']) */
     outputModalities?: string[];
-    /** Conversation messages for short-term memory */
-    messages?: Record<string, unknown>[];
     /** Additional Qwen Omni parameters */
     params?: Record<string, unknown>;
     /** MLLM turn detection configuration. Overrides top-level turn_detection. */
@@ -1332,7 +1125,7 @@ export interface QwenOmniOptions extends BaseMllmOptions {
 }
 
 /**
- * Alibaba Cloud Qwen Omni Realtime MLLM vendor for Chinese mainland deployments.
+ * Alibaba Cloud Qwen Omni Realtime MLLM vendor for CN deployments.
  *
  * @example
  * ```typescript
@@ -1340,7 +1133,6 @@ export interface QwenOmniOptions extends BaseMllmOptions {
  *   apiKey: process.env.DASHSCOPE_API_KEY,
  *   model: 'qwen3.5-omni-plus-realtime',
  *   url: 'wss://dashscope.aliyuncs.com/api-ws/v1/realtime',
- *   greetingMessage: '你好，有什么可以帮你？',
  * }));
  * ```
  */
@@ -1356,20 +1148,8 @@ export class QwenOmni extends BaseCNMLLM {
     }
 
     toConfig(): MllmConfig {
-        const {
-            apiKey,
-            model,
-            url,
-            voice,
-            instructions,
-            greetingMessage,
-            failureMessage,
-            inputModalities,
-            outputModalities,
-            messages,
-            params,
-            turnDetection,
-        } = this.options;
+        const { apiKey, model, url, voice, failureMessage, inputModalities, outputModalities, params, turnDetection } =
+            this.options;
 
         return {
             vendor: "qwen_omni",
@@ -1379,16 +1159,12 @@ export class QwenOmni extends BaseCNMLLM {
                 ...params,
                 model,
                 ...(voice !== undefined && { voice }),
-                ...(instructions !== undefined && { instructions }),
             },
-            ...(greetingMessage && { greeting_message: greetingMessage }),
             ...(failureMessage && { failure_message: failureMessage }),
             ...(inputModalities && { input_modalities: inputModalities }),
             ...(outputModalities && { output_modalities: outputModalities }),
-            ...(messages && { messages }),
             ...(turnDetection && { turn_detection: turnDetection }),
-            ...(this.mcpServers !== undefined && { mcp_servers: this.mcpServers }),
-            ...(this.tools !== undefined && { tools: this.tools }),
+            ...this.sharedConfig,
         };
     }
 }

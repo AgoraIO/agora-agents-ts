@@ -1,4 +1,3 @@
-import type { MinimaxDuplexTtsParams } from "../../api/index.js";
 import type { AvatarConfig, LlmConfig, SttConfig, TtsConfig } from "../types.js";
 import { BaseCNAvatar, BaseCNLLM, BaseCNSTT, BaseCNTTS, type BaseLlmOptions } from "./base.js";
 
@@ -8,14 +7,14 @@ function requireString(value: unknown, field: string, vendor: string): asserts v
     }
 }
 
-/** Constructor options for mainland China Qwen ASR. */
+/** Constructor options for CN Qwen ASR. */
 export interface QwenSTTOptions {
     apiKey: string;
     /** Additional provider parameters. Explicit options take precedence. */
     additionalParams?: Record<string, unknown>;
 }
 
-/** Qwen ASR for mainland China. */
+/** Qwen ASR for the CN region. */
 export class QwenSTT extends BaseCNSTT {
     constructor(private readonly options: QwenSTTOptions) {
         super();
@@ -67,7 +66,7 @@ export interface StepFunSTTOptions {
     additionalParams?: Record<string, unknown>;
 }
 
-/** StepFun ASR for mainland China. */
+/** StepFun ASR for the CN region. */
 export class StepFunSTT extends BaseCNSTT {
     constructor(private readonly options: StepFunSTTOptions) {
         super();
@@ -267,7 +266,7 @@ export interface MiniMaxDuplexTTSOptions {
     additionalParams?: Record<string, unknown>;
 }
 
-/** MiniMax duplex streaming TTS. Currently available only in mainland China. */
+/** MiniMax duplex streaming TTS. Currently available only in the CN region. */
 export class MiniMaxDuplexTTS extends BaseCNTTS {
     constructor(private readonly options: MiniMaxDuplexTTSOptions) {
         super();
@@ -651,8 +650,6 @@ type CNLlmCommonOptions = BaseLlmOptions & {
     url: string;
     model: string;
     maxHistory?: number;
-    systemMessages?: Record<string, unknown>[];
-    greetingMessage?: string;
     failureMessage?: string;
     inputModalities?: string[];
     params?: Record<string, unknown>;
@@ -669,15 +666,11 @@ function cnLlmConfig(options: CNLlmCommonOptions, vendor: string): LlmConfig {
         },
         headers: options.headers,
         max_history: options.maxHistory,
-        system_messages: options.systemMessages,
-        greeting_message: options.greetingMessage,
-        greeting_audio_url: options.greetingAudioUrl,
         failure_message: options.failureMessage,
         input_modalities: options.inputModalities ?? ["text"],
         output_modalities: options.outputModalities,
         style: "openai",
         vendor,
-        greeting_configs: options.greetingConfigs,
         template_variables: options.templateVariables,
         mcp_servers: options.mcpServers?.map((server) =>
             server.transport ? server : { ...server, transport: "streamable_http" as const },
@@ -824,5 +817,64 @@ export class SpatiusAvatar extends BaseCNAvatar<number> {
                 ...(sessionExpireMinutes !== undefined && { session_expire_minutes: sessionExpireMinutes }),
             },
         };
+    }
+}
+
+namespace MinimaxDuplexTtsParams {
+    export interface VoiceSetting {
+        /** Voice identifier (e.g., female-shaonv). */
+        voice_id: string;
+        /** Speech speed multiplier. */
+        speed?: number;
+        /** Voice volume multiplier. */
+        vol?: number;
+        /** Voice pitch adjustment. */
+        pitch?: number;
+        /** Emotion preset. */
+        emotion?: string;
+        /** Whether to read LaTeX expressions. */
+        latex_read?: boolean;
+        /** Accepts any additional properties */
+        [key: string]: unknown;
+    }
+
+    /**
+     * Audio output settings.
+     */
+    export interface AudioSetting {
+        /** Audio sample rate in Hz. */
+        sample_rate?: number;
+        /** Audio output format (e.g., pcm). */
+        format?: string;
+        /** Number of audio channels. */
+        channels?: number;
+        /** Accepts any additional properties */
+        [key: string]: unknown;
+    }
+
+    /**
+     * Custom pronunciation dictionary settings.
+     */
+    export interface PronunciationDict {
+        /** Pronunciation override list. */
+        tone?: string[];
+        /** Accepts any additional properties */
+        [key: string]: unknown;
+    }
+
+    /**
+     * Voice modification settings.
+     */
+    export interface VoiceModify {
+        /** Voice modification pitch adjustment. */
+        pitch?: number;
+        /** Voice intensity adjustment. */
+        intensity?: number;
+        /** Voice timbre adjustment. */
+        timbre?: number;
+        /** Sound effect preset (e.g., spacious_echo). */
+        sound_effects?: string;
+        /** Accepts any additional properties */
+        [key: string]: unknown;
     }
 }

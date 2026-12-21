@@ -1,3 +1,13 @@
+import { callSessionOptions, createStoredSession, rejectRemovedOptions } from "./session-backend.js";
+import {
+    assertNoSecretRefs,
+    buildV3Agent,
+    type SavedAgent,
+    type SaveOptions,
+    saveAgent,
+    type VariableDefinition,
+    validateVariable,
+} from "./v3.js";
 /**
  * Agent class - A reusable agent definition.
  *
@@ -9,9 +19,8 @@
 import type { AgoraClient } from "../AgoraPoolClient.js";
 import type * as Agora from "../api/index.js";
 import { Area } from "../core/domain/index.js";
-import { AgentSession } from "./AgentSession.js";
+import type { AgentSession } from "./AgentSession.js";
 import type { AgoraArea } from "./area.js";
-import { AudioScenario } from "./constants.js";
 import type {
     AvatarVendor,
     CNMllmVendor,
@@ -22,58 +31,48 @@ import type {
 } from "./region-vendors.js";
 import { generateConvoAIToken } from "./token.js";
 import type {
-    AdvancedFeatures,
     AvatarConfig,
+    CallOptions,
     FillerWordsConfig,
-    GeofenceConfig,
-    InterruptionConfig,
-    Labels,
+    GreetingOptions,
     LlmConfig,
-    LlmGreetingConfigs,
     MllmConfig,
-    ParametersAudioScenario,
-    RtcConfig,
     SalConfig,
     SessionOptions,
-    SessionParamsInput,
+    SilenceConfig,
     SttConfig,
     TtsConfig,
     TurnDetectionConfig,
     TurnDetectionLanguage,
-    TurnDetectionLanguages,
 } from "./types.js";
 import { isOpenAIGPTLiveConfig } from "./vendors/mllm.js";
 
 const DEFAULT_TURN_DETECTION_LANGUAGE: TurnDetectionLanguage = "en-US";
 
+export type AgentMessage = Readonly<{ role: "user" | "assistant"; content: string }>;
+
+function snapshotMessages(messages: readonly AgentMessage[]): readonly AgentMessage[] {
+    if (!Array.isArray(messages)) throw new TypeError("messages must be an array");
+    return Object.freeze(
+        messages.map((message) => {
+            if (
+                !message ||
+                !["user", "assistant"].includes(message.role) ||
+                typeof message.content !== "string" ||
+                Object.keys(message).length !== 2
+            )
+                throw new TypeError(
+                    "Expected a user or assistant message with string content. Use withInstructions() for system instructions.",
+                );
+            return Object.freeze({ ...message });
+        }),
+    );
+}
+
 function toGeneratedMllm(config: MllmConfig | undefined): Agora.Mllm | undefined {
     // GPT Live is not yet present in the generated schema enum. Keep the assertion at
     // this wire boundary so the public and builder APIs remain accurately typed.
     return config as Agora.Mllm | undefined;
-}
-
-/**
- * Returns a copy of an MLLM config without `mllm.enable`.
- *
- * The SDK enables MLLM with `advanced_features.enable_mllm`, never with
- * `mllm.enable`. When `mllm.enable` is present in the start body the backend
- * does not send RTM `message.metrics` (ttfb), even if
- * `advanced_features.enable_mllm` is also set. Audio and transcripts are not
- * affected, so the problem is easy to miss. A value set by a custom vendor or a
- * hand-written config is dropped for the same reason.
- */
-function withoutMllmEnable(config: MllmConfig): MllmConfig {
-    const { enable: _dropped, ...rest } = config;
-    return rest;
-}
-
-/**
- * Merges `enable_mllm: true` into the caller's advanced features (for example
- * `enable_rtm`). Used only for MLLM sessions; the cascading pipeline never
- * gets `enable_mllm`.
- */
-function withEnableMllm(features: AdvancedFeatures | undefined): AdvancedFeatures {
-    return { ...features, enable_mllm: true };
 }
 
 const INTERACTION_LANGUAGES = new Set<string>([
@@ -121,51 +120,6 @@ function assertTurnDetectionLanguage(value: string): asserts value is TurnDetect
     }
 }
 
-/** Wire shape of `turn_detection` once AgentKit has resolved `language` to one string. */
-type ResolvedTurnDetectionConfig = Omit<TurnDetectionConfig, "language"> & { language?: string };
-
-/** Joins a language list into the comma-separated string the API expects. */
-function toWireLanguage(language: TurnDetectionLanguages): string {
-    return typeof language === "string" ? language : [...new Set(language)].join(",");
-}
-
-/**
- * Validates `turnDetection` and resolves `language` to the wire string.
- *
- * - Defaults `language` to en-US.
- * - Semantic EoS takes only one English or Chinese language. The types already
- *   enforce this; the runtime check covers untyped callers.
- * - Several languages with no EoS mode set fall back to silence VAD.
- */
-function resolveTurnDetectionConfig(config: TurnDetectionConfig | undefined): ResolvedTurnDetectionConfig {
-    const language: TurnDetectionLanguages = config?.language ?? DEFAULT_TURN_DETECTION_LANGUAGE;
-    const languages: string[] = typeof language === "string" ? [language] : [...new Set(language)];
-    if (languages.length === 0) {
-        throw new Error("turnDetection.language must not be an empty list");
-    }
-    languages.forEach(assertTurnDetectionLanguage);
-
-    const endOfSpeech = config?.config?.end_of_speech;
-    if (endOfSpeech?.mode === "semantic") {
-        if (typeof language !== "string") {
-            throw new Error(
-                "turnDetection.language cannot be a list when end_of_speech.mode is semantic; use one English or Chinese language, or use end_of_speech.mode vad. Otherwise the service silently uses VAD instead of semantic end of speech",
-            );
-        }
-        if (!/^(en|zh)-/.test(language)) {
-            throw new Error(
-                `Semantic end_of_speech supports only English and Chinese languages; got turnDetection.language: ${language}. Otherwise the service silently uses VAD instead of semantic end of speech`,
-            );
-        }
-    }
-
-    const resolved: ResolvedTurnDetectionConfig = { ...config, language: languages.join(",") };
-    if (languages.length > 1 && endOfSpeech?.mode === undefined) {
-        resolved.config = { ...config?.config, end_of_speech: { ...endOfSpeech, mode: "vad" } };
-    }
-    return resolved;
-}
-
 /**
  * Configuration options for creating an Agent.
  *
@@ -178,55 +132,28 @@ export interface AgentOptions<TArea extends AgoraArea = AgoraArea> {
     /**
      * Published AI Studio pipeline ID to use as this agent's base configuration.
      * Explicit Agent config such as .withLlm(), .withTts(), .withStt(),
-     * advancedFeatures, and other builder options may send fields in
+     * and other builder options may send fields in
      * `properties` that override the saved pipeline settings.
      */
     pipelineId?: string;
     /**
      * System instructions for the agent.
-     * @deprecated Configure this on the LLM vendor with `systemMessages` instead.
      */
     instructions?: string;
+    /** Initial conversation history, after the agent instructions. */
+    messages?: readonly AgentMessage[];
     /** Turn detection configuration */
     turnDetection?: TurnDetectionConfig;
-    /** Unified interruption control configuration */
-    interruption?: InterruptionConfig;
     /** SAL configuration */
     sal?: SalConfig;
     /** Avatar configuration */
     avatar?: AvatarConfig;
-    /** Advanced features */
-    advancedFeatures?: AdvancedFeatures;
-    /** Session parameters */
-    parameters?: SessionParamsInput;
     /**
      * Greeting message.
-     * @deprecated Configure this on the LLM or MLLM vendor with `greetingMessage` instead.
      */
     greeting?: string;
-    /**
-     * Failure message.
-     * @deprecated Configure this on the LLM or MLLM vendor with `failureMessage` instead.
-     */
-    failureMessage?: string;
-    /**
-     * Max conversation history for the standard LLM pipeline. Does not apply to MLLM.
-     * @deprecated Configure this on the LLM vendor with `maxHistory` instead.
-     */
-    maxHistory?: number;
-    /** Regional access restriction configuration */
-    geofence?: GeofenceConfig;
-    /** Custom key-value labels attached to the agent (returned in notification callbacks) */
-    labels?: Labels;
-    /** RTC media encryption configuration */
-    rtc?: RtcConfig;
     /** Filler word configuration (plays filler words while waiting for LLM responses) */
     fillerWords?: FillerWordsConfig;
-    /**
-     * Greeting playback configuration for multi-user channels.
-     * @deprecated Configure this on the LLM vendor with `greetingConfigs` instead.
-     */
-    greetingConfigs?: LlmGreetingConfigs;
 }
 
 /**
@@ -253,41 +180,35 @@ export interface AgentOptions<TArea extends AgoraArea = AgoraArea> {
  * ```
  */
 export class Agent<TTSSampleRate extends number = number, TArea extends AgoraArea = AgoraArea> {
+    private _variables: Record<string, VariableDefinition> = {};
     private _client: AgoraClient<TArea>;
     private _pipelineId?: string;
     private _llm?: LlmConfig;
     private _tts?: TtsConfig;
     private _stt?: SttConfig;
     private _mllm?: MllmConfig;
+    private _silence?: SilenceConfig;
     private _turnDetection?: TurnDetectionConfig;
-    private _interruption?: InterruptionConfig;
     private _sal?: SalConfig;
     private _avatar?: AvatarConfig;
-    private _advancedFeatures?: AdvancedFeatures;
-    private _parameters?: SessionParamsInput;
     private _instructions?: string;
+    private _messages?: AgentOptions["messages"];
     private _greeting?: string;
-    private _failureMessage?: string;
-    private _maxHistory?: number;
-    private _geofence?: GeofenceConfig;
-    private _labels?: Labels;
-    private _rtc?: RtcConfig;
     private _fillerWords?: FillerWordsConfig;
-    private _greetingConfigs?: LlmGreetingConfigs;
+    private _greetingOptions?: GreetingOptions;
 
     constructor(options: AgentOptions<TArea>) {
         this._client = options.client;
         this._pipelineId = options.pipelineId;
         this._instructions = options.instructions;
+        if (options.messages !== undefined) this._messages = snapshotMessages(options.messages);
         this._greeting = options.greeting;
-        this._failureMessage = options.failureMessage;
-        this._maxHistory = options.maxHistory;
 
         if (options.turnDetection) {
             this._turnDetection = options.turnDetection;
         }
-        if (options.interruption) {
-            this._interruption = options.interruption;
+        if ("interruption" in options) {
+            throw new TypeError("Set turnDetection.interruption on the agent.");
         }
         if (options.sal) {
             this._sal = options.sal;
@@ -295,26 +216,22 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         if (options.avatar) {
             this._avatar = options.avatar;
         }
-        if (options.advancedFeatures) {
-            this._advancedFeatures = options.advancedFeatures;
+        if ("parameters" in options) {
+            throw new TypeError(
+                "Agent parameters were removed in v3. Pass session options to createSession() or call().",
+            );
         }
-        if (options.parameters) {
-            this._parameters = options.parameters;
+        if ("geofence" in options) {
+            throw new TypeError("Pass geofence to createSession().");
         }
-        if (options.geofence) {
-            this._geofence = options.geofence;
+        if ("labels" in options) {
+            throw new TypeError("Pass labels to createSession() or call().");
         }
-        if (options.labels) {
-            this._labels = options.labels;
-        }
-        if (options.rtc) {
-            this._rtc = options.rtc;
+        if ("rtc" in options) {
+            throw new TypeError("Pass encryption to createSession() instead of setting rtc on the agent.");
         }
         if (options.fillerWords) {
             this._fillerWords = options.fillerWords;
-        }
-        if (options.greetingConfigs) {
-            this._greetingConfigs = options.greetingConfigs;
         }
     }
 
@@ -371,33 +288,19 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     /**
      * Returns a new Agent with the specified MLLM vendor.
      *
-     * MLLM vendors handle real-time audio end-to-end, bypassing the standard
-     * ASR → LLM → TTS pipeline. Calling this method makes the start request
-     * send `advanced_features.enable_mllm: true` (merged with any other
-     * advanced features), so `withLlm()`, `withTts()`, and `withStt()` are not
-     * needed. `mllm.enable` is never sent: when it is present the backend does
-     * not deliver RTM `message.metrics`. A vendor config that sets it has it
-     * removed.
-     *
-     * Note: avatars are not supported with MLLM. The avatar publisher requires
-     * the cascading ASR + LLM + TTS pipeline. Combining `withMllm()` and
-     * `withAvatar()` throws at `toProperties()` / `session.start()`.
-     *
+     * This selects a realtime pipeline. Omit the separate ASR, LLM and TTS stages.
      * @param vendor - MLLM vendor instance (e.g., new VertexAI({ model: '...', projectId: '...', ... }))
      */
     withMllm(vendor: GlobalMllmVendor | CNMllmVendor): Agent<TTSSampleRate, TArea> {
         const newAgent = this._clone();
-        newAgent._mllm = withoutMllmEnable(vendor.toConfig());
+        newAgent._mllm = { ...vendor.toConfig(), enable: true };
         return newAgent;
     }
 
     /**
      * Returns a new Agent with the specified Avatar vendor.
      *
-     * ⚠️ IMPORTANT: avatars are only supported with the cascading
-     * ASR + LLM + TTS pipeline. They are not supported with MLLM
-     * (`withMllm()`); combining the two throws at `toProperties()` /
-     * `session.start()`.
+     * Check avatar availability for the selected realtime provider.
      *
      * Different avatar vendors require specific TTS sample rates:
      * - HeyGen / LiveAvatar: Requires 24,000 Hz (24kHz)
@@ -441,6 +344,13 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         return newAgent;
     }
 
+    /** Prompt the participant after 0–60000 ms of silence. */
+    withSilence(config: SilenceConfig): Agent<TTSSampleRate, TArea> {
+        const agent = this._clone();
+        agent._silence = { ...config };
+        return agent;
+    }
+
     /**
      * Returns a new Agent with the specified turn detection configuration.
      */
@@ -451,18 +361,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Returns a new Agent with unified interruption control configured.
-     */
-    withInterruption(config: InterruptionConfig): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._interruption = config;
-        return newAgent;
-    }
-
-    /**
      * Returns a new Agent with the specified instructions.
-     *
-     * @deprecated Configure system messages on the LLM vendor instead.
      */
     withInstructions(instructions: string): Agent<TTSSampleRate, TArea> {
         const newAgent = this._clone();
@@ -470,29 +369,28 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         return newAgent;
     }
 
-    /**
-     * Returns a new Agent with the specified greeting message.
-     *
-     * @deprecated Configure the greeting on the LLM or MLLM vendor instead.
-     */
-    withGreeting(greeting: string): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._greeting = greeting;
-        return newAgent;
+    /** Replace initial history. An empty array clears it. */
+    withMessages(messages: readonly AgentMessage[]): Agent<TTSSampleRate, TArea> {
+        const agent = this._clone();
+        agent._messages = snapshotMessages(messages);
+        return agent;
     }
 
-    /**
-     * Returns a new Agent with the specified greeting playback configuration.
-     *
-     * Serializes to `llm.greeting_configs`. Agent-level values override any
-     * vendor-level `greeting_configs` configured on the LLM vendor.
-     *
-     * @deprecated Configure greeting playback on the LLM vendor instead.
-     */
-    withGreetingConfigs(configs: LlmGreetingConfigs): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._greetingConfigs = configs;
-        return newAgent;
+    get messages(): AgentOptions["messages"] {
+        return this._messages;
+    }
+
+    /** Set the greeting for this agent, independent of the model provider. */
+    withGreeting(text: string, options: GreetingOptions = {}): Agent<TTSSampleRate, TArea> {
+        const { on, delayMs } = options;
+        if (on !== undefined && on !== "first_join" && on !== "each_join")
+            throw new Error("Greeting on must be first_join or each_join");
+        if (delayMs !== undefined && (!Number.isInteger(delayMs) || delayMs < 0 || delayMs > 5000))
+            throw new Error("Greeting delayMs must be an integer from 0 to 5000");
+        const agent = this._clone();
+        agent._greeting = text;
+        agent._greetingOptions = Object.freeze({ on, delayMs });
+        return agent;
     }
 
     /**
@@ -501,103 +399,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     withSal(config: SalConfig): Agent<TTSSampleRate, TArea> {
         const newAgent = this._clone();
         newAgent._sal = config;
-        return newAgent;
-    }
-
-    /**
-     * Returns a new Agent with the specified advanced features configuration.
-     *
-     * Use this to enable features like RTM and others.
-     */
-    withAdvancedFeatures(features: AdvancedFeatures): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._advancedFeatures = features;
-        return newAgent;
-    }
-
-    /**
-     * Returns a new Agent with MCP and inline REST tool invocation enabled or disabled.
-     */
-    withTools(enabled = true): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._advancedFeatures = { ...newAgent._advancedFeatures, enable_tools: enabled };
-        return newAgent;
-    }
-
-    /**
-     * Returns a new Agent with the specified session parameters.
-     *
-     * Use this to configure silence behaviour, graceful hang-up, data channel, and more.
-     */
-    withParameters(parameters: SessionParamsInput): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._parameters = parameters;
-        return newAgent;
-    }
-
-    /**
-     * Returns a new Agent with the specified RTC audio scenario.
-     */
-    withAudioScenario(audioScenario: ParametersAudioScenario): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._parameters = { ...newAgent._parameters, audio_scenario: audioScenario };
-        return newAgent;
-    }
-
-    /**
-     * Returns a new Agent with the specified failure message.
-     *
-     * The failure message is played via TTS when the LLM call fails.
-     *
-     * @deprecated Configure the failure message on the LLM or MLLM vendor instead.
-     */
-    withFailureMessage(message: string): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._failureMessage = message;
-        return newAgent;
-    }
-
-    /**
-     * Returns a new Agent with the specified maximum conversation history length.
-     * Applies to the standard LLM pipeline only. For Azure OpenAI Realtime MLLM,
-     * configure `maxHistory` on the MLLM vendor instead.
-     *
-     * @deprecated Configure max history on the LLM vendor instead.
-     */
-    withMaxHistory(maxHistory: number): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._maxHistory = maxHistory;
-        return newAgent;
-    }
-
-    /**
-     * Returns a new Agent with the specified geofence configuration.
-     *
-     * Restricts which geographic regions the agent's backend servers may run in.
-     */
-    withGeofence(geofence: GeofenceConfig): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._geofence = geofence;
-        return newAgent;
-    }
-
-    /**
-     * Returns a new Agent with the specified custom labels.
-     *
-     * Labels are key-value pairs attached to the agent and returned in notification callbacks.
-     */
-    withLabels(labels: Labels): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._labels = labels;
-        return newAgent;
-    }
-
-    /**
-     * Returns a new Agent with the specified RTC configuration.
-     */
-    withRtc(rtc: RtcConfig): Agent<TTSSampleRate, TArea> {
-        const newAgent = this._clone();
-        newAgent._rtc = rtc;
         return newAgent;
     }
 
@@ -655,13 +456,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Get the interruption configuration.
-     */
-    get interruption(): InterruptionConfig | undefined {
-        return this._interruption;
-    }
-
-    /**
      * Get the instructions.
      */
     get instructions(): string | undefined {
@@ -678,22 +472,8 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     /**
      * Get the greeting playback configuration.
      */
-    get greetingConfigs(): LlmGreetingConfigs | undefined {
-        return this._greetingConfigs;
-    }
-
-    /**
-     * Get the failure message (played via TTS when the LLM call fails).
-     */
-    get failureMessage(): string | undefined {
-        return this._failureMessage;
-    }
-
-    /**
-     * Get the maximum conversation history length.
-     */
-    get maxHistory(): number | undefined {
-        return this._maxHistory;
+    get greetingOptions(): GreetingOptions | undefined {
+        return this._greetingOptions;
     }
 
     /**
@@ -711,41 +491,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
     }
 
     /**
-     * Get the advanced features configuration.
-     */
-    get advancedFeatures(): AdvancedFeatures | undefined {
-        return this._advancedFeatures;
-    }
-
-    /**
-     * Get the session parameters configuration.
-     */
-    get parameters(): SessionParamsInput | undefined {
-        return this._parameters;
-    }
-
-    /**
-     * Get the geofence configuration.
-     */
-    get geofence(): GeofenceConfig | undefined {
-        return this._geofence;
-    }
-
-    /**
-     * Get the custom labels.
-     */
-    get labels(): Labels | undefined {
-        return this._labels;
-    }
-
-    /**
-     * Get the RTC configuration.
-     */
-    get rtc(): RtcConfig | undefined {
-        return this._rtc;
-    }
-
-    /**
      * Get the filler words configuration.
      */
     get fillerWords(): FillerWordsConfig | undefined {
@@ -758,6 +503,8 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
      * including all vendor configs set via builder methods.
      */
     get config(): AgentOptions & {
+        silence?: SilenceConfig;
+        greetingOptions?: GreetingOptions;
         llm?: LlmConfig;
         tts?: TtsConfig;
         stt?: SttConfig;
@@ -767,20 +514,14 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             client: this._client,
             pipelineId: this._pipelineId,
             instructions: this._instructions,
+            messages: this._messages,
             turnDetection: this._turnDetection,
-            interruption: this._interruption,
+            silence: this._silence && { ...this._silence },
             sal: this._sal,
             avatar: this._avatar,
-            advancedFeatures: this._advancedFeatures,
-            parameters: this._parameters,
             greeting: this._greeting,
-            failureMessage: this._failureMessage,
-            maxHistory: this._maxHistory,
-            geofence: this._geofence,
-            labels: this._labels,
-            rtc: this._rtc,
             fillerWords: this._fillerWords,
-            greetingConfigs: this._greetingConfigs,
+            greetingOptions: this._greetingOptions,
             llm: this._llm,
             tts: this._tts,
             stt: this._stt,
@@ -799,7 +540,7 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
      * const client = new AgoraClient({ area: Area.US, appId: '...', appCertificate: '...' });
      * const agent = new Agent({ client })
      *   .withLlm(new OpenAI({ apiKey: '...', model: 'gpt-4o-mini', url: 'https://api.openai.com/v1/chat/completions' }))
-     *   .withTts(new MiniMaxTTS({ model: 'speech_2_6_turbo', voiceId: 'English_captivating_female1' }));
+     *   .withTts(new MiniMaxTTS({ model: 'speech-2.6-turbo', voiceId: 'English_captivating_female1' }));
      *
      * const session = agent.createSession({
      *   name: `conversation-${Date.now()}`,
@@ -812,16 +553,59 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
      * const agentId = await session.start();
      * ```
      */
+    withVariable(name: string, definition: VariableDefinition): Agent<TTSSampleRate, TArea> {
+        validateVariable(name, definition);
+        const next = this._clone();
+        next._variables = {
+            ...this._variables,
+            [name]: { ...definition, ...(definition.options ? { options: [...definition.options] } : {}) },
+        };
+        return next;
+    }
+
+    /** Persist this configuration and return a stored-agent handle. Does not start a session. */
+    save(options: SaveOptions = {}): Promise<SavedAgent> {
+        const config = this.config;
+        if (config.mllm === undefined && (config.stt !== undefined || config.turnDetection?.language !== undefined)) {
+            // Keep Platform language precedence separate from legacy interaction defaults.
+            config.stt = this._resolvePlatformAsrConfig();
+        }
+        return saveAgent(
+            this._client,
+            buildV3Agent(config, this._variables, options.name ?? `agent-${Date.now()}`, options.agentId !== undefined),
+            options,
+        );
+    }
+
+    /** Build an ephemeral session from this configuration, even after save(). */
     createSession(options: SessionOptions): AgentSession {
-        const name = options.name ?? `agent-${Date.now()}`;
-        return new AgentSession({
-            client: this._client,
-            agent: this,
-            appId: this._client.appId,
-            appCertificate: this._client.appCertificate,
-            ...options,
-            name,
+        return this._createPlatformSession(options);
+    }
+
+    /** Create an outbound phone-call session from this unsaved configuration. */
+    call(options: CallOptions): AgentSession {
+        return this._createPlatformSession(callSessionOptions(options), {
+            type: "telephony",
+            from: options.from,
+            to: options.to,
+            call_policy: options.callPolicy,
         });
+    }
+
+    private _createPlatformSession(
+        options: SessionOptions,
+        transport?: import("../v3/types.js").TelephonyTransport,
+    ): AgentSession {
+        rejectRemovedOptions(options);
+        const normalized = this.config;
+        if (
+            normalized.mllm === undefined &&
+            (normalized.stt !== undefined || normalized.turnDetection?.language !== undefined)
+        ) {
+            normalized.stt = this._resolvePlatformAsrConfig();
+        }
+        const { agent_name: _name, ...agent } = buildV3Agent(normalized, this._variables, options.name ?? "ephemeral");
+        return createStoredSession(this._client, options, { agent }, this, transport);
     }
 
     /**
@@ -853,9 +637,11 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             | { token?: undefined; appId: string; appCertificate: string; expiresIn?: number }
         ),
     ): Agora.StartAgentsRequest.Properties {
+        const { client: _client, ...config } = this.config;
+        assertNoSecretRefs(config);
         // In MLLM mode the backend handles audio end-to-end; LLM, TTS, and ASR
         // are not required.
-        const isMllmMode = this._mllm !== undefined;
+        const isMllmMode = this._mllm?.enable === true || this._mllm !== undefined;
 
         // Reject incompatible combinations before any work (token generation, etc.).
         // Avatars are currently supported only with the cascading ASR/LLM/TTS pipeline;
@@ -889,17 +675,6 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             });
         }
 
-        // When RTM is enabled, data_channel must also be 'rtm' for the client
-        // to receive transcripts and state events. Default it automatically so
-        // callers only need to set advancedFeatures.enable_rtm: true.
-        let resolvedParameters = this._parameters;
-        if (this._advancedFeatures?.enable_rtm && !resolvedParameters?.data_channel) {
-            resolvedParameters = { ...resolvedParameters, data_channel: "rtm" as const };
-        }
-        if (resolvedParameters?.audio_scenario === undefined) {
-            resolvedParameters = { ...resolvedParameters, audio_scenario: AudioScenario.Default };
-        }
-
         const base = {
             channel: opts.channel,
             token,
@@ -908,32 +683,15 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             idle_timeout: opts.idleTimeout,
             enable_string_uid: opts.enableStringUid,
             mllm: toGeneratedMllm(this._mllm),
-            interruption: this._interruption,
             sal: this._sal,
             avatar: this._avatar,
-            advanced_features: this._advancedFeatures,
-            parameters: resolvedParameters,
-            geofence: this._geofence,
-            labels: this._labels,
-            rtc: this._rtc,
-            filler_words: this._fillerWords,
         };
 
         if (isMllmMode) {
-            // `mllm.enable` is never sent; `advanced_features.enable_mllm` enables MLLM.
-            // See withoutMllmEnable() for why.
-            const mllmConfig = toGeneratedMllm(this._mllm ? withoutMllmEnable(this._mllm) : undefined);
+            const mllmConfig = toGeneratedMllm(this._mllm ? { ...this._mllm } : undefined);
             if (mllmConfig) {
-                // Vendor config wins: only apply agent-level values when the vendor hasn't already set them.
-                // Consistent with Python (setdefault) and Go (!exists) semantics.
-                //
-                const c = mllmConfig as Record<"greeting_message" | "failure_message", unknown>;
-                if (this._greeting !== undefined && c.greeting_message === undefined) {
-                    c.greeting_message = this._greeting;
-                }
-                if (this._failureMessage !== undefined && c.failure_message === undefined) {
-                    c.failure_message = this._failureMessage;
-                }
+                if (this._messages) mllmConfig.messages = [...this._messages];
+                if (this._greeting !== undefined) mllmConfig.greeting_message ??= this._greeting;
             }
             const isOpenAIGPTLive = isOpenAIGPTLiveConfig(mllmConfig);
             if (isOpenAIGPTLive && this._turnDetection !== undefined) {
@@ -941,16 +699,10 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             }
             return {
                 ...base,
-                advanced_features: withEnableMllm(this._advancedFeatures),
                 mllm: mllmConfig,
                 ...(!isOpenAIGPTLive &&
                     this._turnDetection !== undefined && {
-                        turn_detection: {
-                            ...this._turnDetection,
-                            ...(this._turnDetection.language !== undefined && {
-                                language: toWireLanguage(this._turnDetection.language),
-                            }),
-                        } as Agora.StartAgentsRequest.Properties.TurnDetection,
+                        turn_detection: this._turnDetection as Agora.StartAgentsRequest.Properties.TurnDetection,
                     }),
             };
         }
@@ -977,23 +729,19 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
             throw new Error("LLM configuration is required. Use withLlm() to set it.");
         }
 
-        const llmConfig: Agora.Llm | undefined = this._llm
-            ? {
-                  ...this._llm,
-                  system_messages:
-                      this._llm.system_messages !== undefined
-                          ? this._llm.system_messages
-                          : this._instructions
-                            ? [{ role: "system", content: this._instructions }]
-                            : undefined,
-                  greeting_message: this._llm.greeting_message ?? this._greeting,
-                  greeting_configs: this._llm.greeting_configs ?? this._greetingConfigs,
-                  failure_message: this._llm.failure_message ?? this._failureMessage,
-                  max_history: this._llm.max_history ?? this._maxHistory,
-              }
-            : undefined;
-
-        const turnDetectionConfig = resolveTurnDetectionConfig(this._turnDetection);
+        let llmConfig: Agora.Llm | undefined;
+        if (this._llm) {
+            const messages = this._messages?.slice();
+            llmConfig = {
+                ...this._llm,
+                system_messages:
+                    this._instructions === undefined
+                        ? messages
+                        : [{ role: "system", content: this._instructions }, ...(messages ?? [])],
+                greeting_message: this._greeting,
+            };
+        }
+        const turnDetectionConfig = this._resolveTurnDetectionConfig();
         const asrConfig =
             this._stt !== undefined || !allowMissingAsr
                 ? (this._resolveAsrConfig(turnDetectionConfig) as Agora.Asr | undefined)
@@ -1021,30 +769,39 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
      */
     private _clone(): Agent<TTSSampleRate, TArea> {
         const newAgent = new Agent({ client: this._client }) as Agent<TTSSampleRate, TArea>;
+        newAgent._variables = { ...this._variables };
         newAgent._pipelineId = this._pipelineId;
         newAgent._llm = this._llm;
         newAgent._tts = this._tts;
         newAgent._stt = this._stt;
         newAgent._mllm = this._mllm;
+        newAgent._silence = this._silence;
         newAgent._turnDetection = this._turnDetection;
-        newAgent._interruption = this._interruption;
         newAgent._sal = this._sal;
         newAgent._avatar = this._avatar;
-        newAgent._advancedFeatures = this._advancedFeatures;
-        newAgent._parameters = this._parameters;
         newAgent._instructions = this._instructions;
+        newAgent._messages = this._messages;
         newAgent._greeting = this._greeting;
-        newAgent._failureMessage = this._failureMessage;
-        newAgent._maxHistory = this._maxHistory;
-        newAgent._geofence = this._geofence;
-        newAgent._labels = this._labels;
-        newAgent._rtc = this._rtc;
         newAgent._fillerWords = this._fillerWords;
-        newAgent._greetingConfigs = this._greetingConfigs;
+        newAgent._greetingOptions = this._greetingOptions;
         return newAgent;
     }
 
-    private _resolveAsrConfig(turnDetectionConfig: ResolvedTurnDetectionConfig): SttConfig | undefined {
+    private _resolvePlatformAsrConfig(): SttConfig | undefined {
+        const config = this._stt ? { ...this._stt } : { vendor: this._client.area === Area.CN ? "fengming" : "ares" };
+        const params = { ...(config as { params?: Record<string, unknown> }).params };
+        if (["assemblyai", "google", "microsoft", "sarvam", "speechmatics"].includes(config.vendor)) {
+            params.language ??= (config as { language?: string }).language;
+        }
+        const language =
+            this._turnDetection?.language ??
+            (config as { language?: string }).language ??
+            params?.language ??
+            (["ares", "fengming"].includes(config.vendor) ? DEFAULT_TURN_DETECTION_LANGUAGE : undefined);
+        return { ...config, params, ...(typeof language === "string" ? { language } : {}) } as SttConfig;
+    }
+
+    private _resolveAsrConfig(turnDetectionConfig: TurnDetectionConfig): SttConfig | undefined {
         const asrConfig =
             this._stt !== undefined
                 ? ({ ...this._stt } as SttConfig & { language?: string })
@@ -1072,6 +829,17 @@ export class Agent<TTSSampleRate extends number = number, TArea extends AgoraAre
         asrConfig.language = turnDetectionConfig.language;
 
         return Object.keys(asrConfig).length > 0 ? asrConfig : undefined;
+    }
+
+    private _resolveTurnDetectionConfig(): TurnDetectionConfig {
+        const turnDetection = { ...(this._turnDetection ?? {}) } as TurnDetectionConfig & { language?: string };
+        const existingTurnDetectionLanguage = turnDetection.language;
+        const language = existingTurnDetectionLanguage ?? DEFAULT_TURN_DETECTION_LANGUAGE;
+
+        assertTurnDetectionLanguage(language);
+        turnDetection.language = language;
+
+        return turnDetection;
     }
 }
 

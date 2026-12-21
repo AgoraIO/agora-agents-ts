@@ -1,4 +1,7 @@
 # Reference
+
+For the v3 client, see the [v3 API reference](docs/reference/v3.md). The resources below describe the v2 REST clients, which `AgoraClient` no longer includes. To move to v3, follow the [upgrade guide](docs/guides/v3-preview.md#upgrade-from-v2).
+
 ## Agents
 <details><summary><code>client.agents.<a href="/src/api/resources/agents/client/Client.ts">start</a>({ ...params }) -> Agora.StartAgentsResponse</code></summary>
 <dl>

@@ -1,8 +1,8 @@
 import { createHmac } from "node:crypto";
 import { inflateSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
-import { generateClientToken, generateConvoAIToken } from "../../../src/agentkit/token.js";
-import * as root from "../../../src/index.js";
+import { describe, expect, it, vi } from "vitest";
+import { generateClientToken, generateConvoAIToken, generateRtcToken } from "../../../src/agentkit/token.js";
+import { Agent, AgoraClient, Area, SavedAgent } from "../../../src/index.js";
 
 const appId = "0123456789abcdef0123456789abcdef";
 const appCertificate = "fedcba9876543210fedcba9876543210";
@@ -67,39 +67,94 @@ function decode(token: string) {
     return { expiry, services };
 }
 
-describe("ConvoAI tokens", () => {
+describe("ConvoAI authorization services", () => {
+    it.each([undefined, 0, 120])(
+        "includes ConvoAI and preserves RTC/RTM identity and expiry: %s",
+        (privilegeExpire) => {
+            const decoded = decode(
+                generateConvoAIToken({
+                    appId,
+                    appCertificate,
+                    channelName: "room",
+                    uid: 42,
+                    tokenExpire: 600,
+                    privilegeExpire,
+                }),
+            );
+            const ttl = privilegeExpire || 600;
+            expect(decoded.expiry).toBe(600);
+            expect(decoded.services).toEqual({
+                1: { channel: "room", account: "42", privileges: { 1: ttl, 2: ttl, 3: ttl, 4: ttl } },
+                2: { account: "42", privileges: { 1: 600 } },
+                9: { privileges: {} },
+            });
+        },
+    );
+    it("keeps RTC-only tokens scoped to RTC", () => {
+        expect(
+            Object.keys(decode(generateRtcToken({ appId, appCertificate, channel: "room", uid: 42 })).services),
+        ).toEqual(["1"]);
+    });
+    it("uses ConvoAI authorization for listing, saved sessions, and ephemeral sessions", async () => {
+        const fetch = vi.fn(
+            async () =>
+                new Response(
+                    JSON.stringify({ items: [], agent_session_id: "session", status: "RUNNING", create_ts: 1 }),
+                    { headers: { "Content-Type": "application/json" } },
+                ),
+        );
+        const client = new AgoraClient({ area: Area.US, appId, appCertificate, fetch });
+        await client.sessions.list();
+        await new SavedAgent(client, { agent_id: "saved", agent_name: "Support" } as never, '"1"')
+            .createSession({ channel: "room", agentUid: "1", remoteUids: ["2"] })
+            .start();
+        await new Agent({ client }).createSession({ channel: "room", agentUid: "1", remoteUids: ["2"] }).start();
+        expect(fetch).toHaveBeenCalledTimes(3);
+        for (const [, init] of fetch.mock.calls as unknown as [unknown, RequestInit][]) {
+            const token = new Headers(init.headers).get("authorization")!.match(/^agora token="(.+)"$/)![1]!;
+            expect(Object.keys(decode(token).services)).toEqual(["1", "2", "9"]);
+        }
+        for (const [, init] of fetch.mock.calls.slice(1) as unknown as [unknown, RequestInit][]) {
+            const payload = JSON.parse(init.body as string);
+            expect(new Headers(init.headers).get("authorization")).toBe(`agora token="${payload.transport.token}"`);
+            expect(Object.keys(decode(payload.transport.token).services)).toEqual(["1", "2", "9"]);
+        }
+    });
     it.each([
         [42, "42"],
         ["agent-a", "agent-a"],
-    ] as const)("sign numeric and string UIDs as the same account: %s", (uid, account) => {
-        const decoded = decode(
+    ] as const)("signs numeric and string UIDs alike: %s", (uid, account) => {
+        const { services } = decode(
             generateConvoAIToken({ appId, appCertificate, channelName: "room", uid, tokenExpire: 600 }),
         );
-        expect(decoded.services).toEqual({
-            1: { channel: "room", account, privileges: { 1: 600, 2: 600, 3: 600, 4: 600 } },
-            2: { account, privileges: { 1: 600 } },
-            9: { privileges: {} },
-        });
+        expect(services[1]).toMatchObject({ channel: "room", account });
+        expect(services[2]).toMatchObject({ account });
+        expect(services[9]).toEqual({ privileges: {} });
     });
-
-    // agora-token 2.0.7 changed ConvoAITokenBuilder.buildToken to
-    // (appId, appCertificate, channelName, account, tokenExpire, privilegeExpire).
-    // Passing the 2.0.6 role argument there signs a token that expires in 1 second.
-    it.each([
-        [{}, 86400, 86400],
-        [{ tokenExpire: 600 }, 600, 600],
-        [{ tokenExpire: 600, privilegeExpire: 300 }, 600, 300],
-    ] as const)("sign the requested token and privilege expiry: %j", (expiry, tokenTtl, privilegeTtl) => {
-        const decoded = decode(
-            generateConvoAIToken({ appId, appCertificate, channelName: "room", uid: 42, ...expiry }),
+    it("signs string-UID agent transport tokens with RTC, RTM, and ConvoAI", async () => {
+        const fetch = vi.fn(
+            async () =>
+                new Response(JSON.stringify({ agent_session_id: "session", status: "RUNNING", create_ts: 1 }), {
+                    headers: { "Content-Type": "application/json" },
+                }),
         );
-        expect(decoded.expiry).toBe(tokenTtl);
-        const p = privilegeTtl;
-        expect(decoded.services).toEqual({
-            1: { channel: "room", account: "42", privileges: { 1: p, 2: p, 3: p, 4: p } },
-            2: { account: "42", privileges: { 1: p } },
-            9: { privileges: {} },
-        });
+        const client = new AgoraClient({ area: Area.US, appId, appCertificate, fetch });
+        await new Agent({ client })
+            .createSession({ channel: "room", agentUid: "agent-a", remoteUids: ["user-b"] })
+            .start();
+        const init = (fetch.mock.calls as unknown as [unknown, RequestInit][])[0][1];
+        const { services } = decode(JSON.parse(init.body as string).transport.token);
+        expect(Object.keys(services)).toEqual(["1", "2", "9"]);
+        expect(services[1]).toMatchObject({ channel: "room", account: "agent-a" });
+        expect(services[2]).toMatchObject({ account: "agent-a" });
+    });
+    it("preserves externally supplied authorization", async () => {
+        const fetch = vi.fn(
+            async () => new Response('{"items":[]}', { headers: { "Content-Type": "application/json" } }),
+        );
+        await new AgoraClient({ area: Area.US, appId, authToken: "external-token", fetch }).sessions.list();
+        const init = (fetch.mock.calls as unknown as [unknown, RequestInit][])[0][1];
+        expect(new Headers(init.headers).get("authorization")).toBe('agora token="external-token"');
     });
 });
 
@@ -127,11 +182,5 @@ describe("client tokens", () => {
         expect(() => generateClientToken({ appId: `${appId}\n`, appCertificate, channelName: "room", uid: 1 })).toThrow(
             /appId is 33 characters/,
         );
-    });
-});
-
-describe("exports", () => {
-    it("exposes generateClientToken from the package root", () => {
-        expect(root.generateClientToken).toBe(generateClientToken);
     });
 });

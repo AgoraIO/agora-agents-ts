@@ -14,16 +14,18 @@ description: Install the Agora Conversational AI TypeScript SDK.
 ## Install
 
 ```sh
-npm install agora-agents
+npm install agora-agents@3
 ```
 
 ```sh
-pnpm add agora-agents
+pnpm add agora-agents@3
 ```
 
 ```sh
-yarn add agora-agents
+yarn add agora-agents@3
 ```
+
+Keep the `@3`. Installing without a version still gets v2 for now.
 
 ## Runtime compatibility
 
@@ -55,28 +57,7 @@ The package installs as `agora-agents`.
 
 ## Migrating from a previous package name
 
-The npm package was renamed from `agora-agent-server-sdk` to `agora-agents` in v2.0.0. Update `package.json` and change imports to `agora-agents`; the public API is unchanged.
-
-The legacy npm name remains available as a compatibility shim that re-exports `agora-agents`. See [compat/agora-agent-server-sdk](../../compat/agora-agent-server-sdk/README.md).
-
-For release and version details, see [changelog — Migration notes](../../changelog.md#migration-notes).
-
-## Imports
-
-```typescript
-import { Agent, AgoraClient, Area, DeepgramSTT, OpenAI } from 'agora-agents';
-```
-
-The package installs as `agora-agents`.
-
-## Next steps
-
-- [Authentication](./authentication.md) — configure your credentials
-- [Quick Start](./quick-start.md) — build your first conversational agent
-
-## Migrating from a previous package name
-
-The npm package was renamed from `agora-agent-server-sdk` to `agora-agents` in v2.0.0. Update `package.json` and change imports to `agora-agents`; the public API is unchanged.
+The npm package was renamed from `agora-agent-server-sdk` to `agora-agents` in v2.0.0. Update `package.json` and change imports to `agora-agents`; v2.0.0 kept the public API unchanged. To move from v2 to v3, follow the [upgrade guide](../guides/v3-preview.md#upgrade-from-v2).
 
 The legacy npm name remains available as a compatibility shim that re-exports `agora-agents`. See [compat/agora-agent-server-sdk](../../compat/agora-agent-server-sdk/README.md).
 

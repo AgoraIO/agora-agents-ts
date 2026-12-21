@@ -1,14 +1,12 @@
 ---
 sidebar_position: 9
 title: Low-Level API
-description: Use generated clients for escape-hatch APIs while keeping agent sessions on AgentKit.
+description: Call the v3 REST API directly while keeping agent sessions on AgentKit.
 ---
 
 # Low-Level API
 
-Use the `Agent` builder and `AgentSession` for conversational agent starts. That path generates ConvoAI REST auth and RTC join tokens from `appId` and `appCertificate`, so application code does not need prebuilt REST tokens, RTC tokens, Customer ID, or Customer Secret.
-
-Generated clients are still available for API surface that AgentKit does not wrap yet, such as telephony and phone-number management.
+Use the `Agent` builder and `AgentSession` to run conversations. They handle authentication, RTC tokens, provider settings and session state. Use the resources on the client when you need a REST operation directly.
 
 ## Client setup
 
@@ -22,37 +20,23 @@ const client = new AgoraClient({
 });
 ```
 
-## Raw telephony and phone-number APIs
+## Resources
 
-AgentKit focuses on realtime agent session helpers. Use generated clients for operational APIs:
-
-- `client.telephony` for call status and hangup operations
-- `client.phoneNumbers` for phone-number list, create, retrieve, update, and delete operations
-
-```typescript
-const calls = await client.telephony.list({
-  appid: client.appId,
-  type: "sip",
-});
-
-for (const call of calls.data) {
-  console.log(call.id, call.state);
-}
-```
-
-## Direct agent APIs
-
-`client.agents` exposes the generated REST surface for advanced integrations. Prefer `agent.createSession(...).start()` for new session starts because it handles auth, token generation, vendor serialization, lifecycle state, and avatar enrichment.
-
-If you need an endpoint that is not wrapped by `AgentSession`, use `session.raw` after creating the session:
+| Resource | Use it for |
+|---|---|
+| `client.agents` | Saved agent configurations |
+| `client.sessions` | Start, read, update and stop sessions |
+| `client.secrets` | Stored provider credentials |
+| `client.numbers` | Phone numbers and SIP trunks |
+| `client.campaigns` | Outbound call campaigns |
 
 ```typescript
-const info = await session.raw.get({
-  appid: session.appId,
-  agentId: session.id!,
-});
+const info = await client.sessions.get({ agentSessionId: session.id! });
+console.log(info.status);
 ```
 
-You must pass `appid` and `agentId` manually when using generated raw methods.
+`session.raw` is the same object as `client.sessions`.
 
-After `start()`, `session.raw` uses the session's resolved route. Direct `client.agents` calls use the configured regional production endpoint. [Preview Endpoint](preview-endpoint.md)
+Numbers, campaigns and phone calls need `customerId` and `customerSecret` on the client. An App Certificate or token alone is rejected before the request.
+
+See the [v3 API reference](../reference/v3.md) for every method, request and response.

@@ -1,6 +1,6 @@
 {
     "name": "agora-agent-server-sdk",
-    "version": "2.21.0",
+    "version": "3.0.0",
     "private": false,
     "description": "Compatibility shim for the renamed agora-agents package.",
     "repository": "github:AgoraIO/agora-agents-ts",
@@ -21,10 +21,11 @@
         "index.js",
         "index.mjs",
         "index.d.ts",
-        "README.md"
+        "README.md",
+        "LICENSE"
     ],
     "sideEffects": false,
     "dependencies": {
-        "agora-agents": "^2.21.0"
+        "agora-agents": "^3.0.0"
     }
 }

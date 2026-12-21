@@ -30,6 +30,8 @@ const SENSITIVE_BODY_KEYS: ReadonlySet<string> = new Set([
     "apisecret",
     "password",
     "access_key_id",
+    "aws_access_key_id",
+    "awsaccesskeyid",
     "accesskeyid",
     "secret_access_key",
     "secretaccesskey",
@@ -53,12 +55,26 @@ const SENSITIVE_BODY_KEYS: ReadonlySet<string> = new Set([
     "agoraappid",
     "app_certificate",
     "appcertificate",
+    "client_id",
+    "clientid",
+    "client_secret",
+    "clientsecret",
     "customer_secret",
     "customersecret",
 ]);
 
 function isSensitiveKey(key: string): boolean {
-    return SENSITIVE_BODY_KEYS.has(key.toLowerCase());
+    const lowered = key.toLowerCase();
+    return SENSITIVE_BODY_KEYS.has(lowered) || /(key|token|secret|password)$/.test(lowered.replace(/[_-]/g, ""));
+}
+
+/** Replaces every value, for maps whose key names the caller chooses. */
+function redactAll(value: unknown): unknown {
+    if (value === null || value === undefined || value === "") return value;
+    if (Array.isArray(value)) return value.map(redactAll);
+    if (typeof value === "object")
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, redactAll(item)]));
+    return REDACTED;
 }
 
 function redactQueryKeys(value: string): string {
@@ -108,6 +124,10 @@ export function redactSecrets(value: unknown): unknown {
             result[key] = REDACTED;
         } else if (typeof item === "string") {
             result[key] = redactQueryKeys(item);
+        } else if (["headers", "secrets"].includes(key.toLowerCase())) {
+            result[key] = redactAll(item);
+        } else if (key === "credential" && item !== null && typeof item === "object" && "fields" in item) {
+            result[key] = { ...(redactSecrets(item) as object), fields: redactAll(item.fields) };
         } else {
             result[key] = redactSecrets(item);
         }
@@ -142,4 +162,24 @@ export function redactHeadersForDebug(headers: Record<string, string>): Record<s
         result[key] = scheme && scheme !== value ? `${scheme} ${REDACTED}` : REDACTED;
     }
     return result;
+}
+
+/** Wraps `fetch` to print each request, with credentials and the App ID redacted. */
+export function debugFetch(send: typeof fetch): typeof fetch {
+    return async (input, init) => {
+        try {
+            const url = redactQueryKeys(String(input instanceof Request ? input.url : input)).replace(
+                /(\/projects\/)[^/?]+/,
+                `$1${REDACTED}`,
+            );
+            const headers = Object.fromEntries(new Headers(init?.headers).entries());
+            console.log(`[Agora Debug] ${init?.method ?? "GET"} ${url}`);
+            console.log("[Agora Debug] Headers:", JSON.stringify(redactHeadersForDebug(headers), null, 2));
+            if (typeof init?.body === "string")
+                console.log("[Agora Debug] Request:", JSON.stringify(redactSecrets(JSON.parse(init.body)), null, 2));
+        } catch {
+            console.log("[Agora Debug] The request couldn't be printed.");
+        }
+        return send(input, init);
+    };
 }

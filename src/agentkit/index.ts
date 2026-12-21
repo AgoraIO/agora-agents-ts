@@ -19,30 +19,26 @@
  *    parts that need manual updates when adding new sugar.
  */
 
-export type {
-    MinimaxDuplexTts,
-    MinimaxDuplexTtsParams,
-    SonioxTts,
-    SonioxTtsParams,
-    SpekoAsr,
-    SpekoAsrParams,
-    SpekoTts,
-    SpekoTtsParams,
-    StepfunAsr,
-    StepfunAsrParams,
-} from "../api/index.js";
 // Re-export the underlying client type for advanced usage
 export type { AgentsClient } from "../api/resources/agents/client/Client.js";
-export type { AgentOptions } from "./Agent.js";
+// Early access providers.
+export type { PreviewFeature } from "../v3/preview-features.js";
+export {
+    PREVIEW_FEATURE_HEADER,
+    PreviewFeatures,
+    requiredPreviewFeatures,
+} from "../v3/preview-features.js";
+export type { AgentMessage, AgentOptions } from "./Agent.js";
 // Core classes
 export { Agent } from "./Agent.js";
-
 export type {
     AgentSessionEvent,
     AgentSessionEventHandler,
     AgentSessionOptions,
+    AgentSessionStatus,
+    KnownAgentSessionStatus,
 } from "./AgentSession.js";
-export { AgentSession } from "./AgentSession.js";
+export { AgentSession, isKnownAgentSessionStatus } from "./AgentSession.js";
 // Vendor-specific avatar types with strict constraints
 export type {
     AkoolAvatarConfig,
@@ -71,15 +67,8 @@ export {
 export {
     AudioScenario,
     CredentialMode,
-    DataChannel,
     FillerWordsSelectionRule,
     Geofence,
-    InterruptionDisabledStrategy,
-    InterruptionDisabledStrategyAppend,
-    InterruptionDisabledStrategyIgnore,
-    InterruptionModeKeywords,
-    InterruptionModeStartOfSpeech,
-    InterruptionModeValues,
     MllmTurnDetectionModeAgoraVad,
     MllmTurnDetectionModeSemanticVad,
     MllmTurnDetectionModeServerVad,
@@ -97,7 +86,6 @@ export {
     ThinkOnSpeakingActionInterrupt,
     ThinkOnThinkingActionIgnore,
     ThinkOnThinkingActionInterrupt,
-    TurnDetectionTypeValues,
 } from "./constants.js";
 export { REDACTED, redactHeadersForDebug, redactSecrets } from "./debug.js";
 export type {
@@ -113,16 +101,6 @@ export type {
     TtsPreset,
 } from "./presets.js";
 export { AgentPresets, normalizePresetInput } from "./presets.js";
-// Preview endpoint routing and feature-gating compatibility surface.
-export type { PreviewFeature, PreviewRoute } from "./preview/client.js";
-export {
-    createPreviewRoute,
-    PREVIEW_API_BASE_URL,
-    PREVIEW_FEATURE_HEADER,
-    PreviewFeatures,
-    previewRequestHeaders,
-    requiredPreviewFeatures,
-} from "./preview/client.js";
 export type {
     AvatarVendor,
     CNAvatarVendor,
@@ -139,6 +117,7 @@ export type {
     SttVendor,
     TtsVendor,
 } from "./region-vendors.js";
+export { UnsupportedSessionOperationError } from "./session-backend.js";
 export type {
     GenerateClientTokenOptions,
     GenerateConvoAITokenOptions,
@@ -154,7 +133,6 @@ export {
 } from "./token.js";
 // Clean type aliases
 export type {
-    AdvancedFeatures,
     // Agent configuration
     AgentConfig,
     AgentConfigUpdate,
@@ -164,6 +142,7 @@ export type {
     AsrVendorName,
     AvatarConfig,
     AvatarWireVendor,
+    CallOptions,
     CartesiaTts,
     CartesiaTtsParams,
     // Conversation types
@@ -172,43 +151,34 @@ export type {
     ConversationSessionTurn,
     ConversationTurn,
     ConversationTurns,
-    Eagerness,
     ElevenLabsTts,
     ElevenLabsTtsParams,
     EndOfSpeechConfig,
     EndOfSpeechMode,
-    EndOfSpeechSemanticConfig,
-    EndOfSpeechVadConfig,
-    FarewellConfig,
     FillerWordsConfig,
     FillerWordsContent,
     FillerWordsContentGeneratedConfig,
     FillerWordsContentSelectionRule,
     FillerWordsContentStaticConfig,
-    FillerWordsGeneratedLlmProvider,
     FillerWordsTrigger,
-    FillerWordsTriggerFixedTimeConfig,
     FishAudioTts,
     FishAudioTtsParams,
     GeminiAsrParams,
     GenericTts,
     GenericTtsParams,
     GeofenceArea,
-    GeofenceConfig,
     GeofenceExcludeArea,
     GetTurnsOptions,
     GoogleTts,
     GoogleTtsParams,
     GradiumTts,
     GradiumTtsParams,
-    InterruptionConfig,
-    InterruptionMode,
-    InterruptMode,
+    GreetingOptions,
+    HistoryMessage,
+    InjectOptions,
     Labels,
     // Core configuration types
     LlmConfig,
-    LlmGreetingConfigs,
-    LlmGreetingConfigsMode,
     LlmStyle,
     LlmTool,
     LlmToolExecution,
@@ -231,11 +201,8 @@ export type {
     MurfTtsParams,
     OpenAiTts,
     OpenAiTtsParams,
-    ParametersAudioScenario,
-    ParametersDataChannel,
     RimeTts,
     RimeTtsParams,
-    RtcConfig,
     RtzrAsr,
     RtzrAsrParams,
     SalConfig,
@@ -244,13 +211,12 @@ export type {
     SarvamTtsParams,
     // Say/Speak types
     SayOptions,
-    SemanticEndOfSpeechLanguage,
+    SessionActionReceipt,
+    SessionHistory,
     SessionInfo,
     SessionListResponse,
     // Session types
     SessionOptions,
-    SessionParams,
-    SessionParamsInput,
     SessionStatus,
     SessionSummary,
     SilenceAction,
@@ -260,14 +226,9 @@ export type {
     SmallestAiTts,
     SmallestAiTtsParams,
     SpatiusAvatarParams,
-    SpeakConfig,
     SpeakPriority,
     StartOfSpeechConfig,
-    StartOfSpeechDisabledConfig,
-    StartOfSpeechDisabledConfigStrategy,
-    StartOfSpeechKeywordsConfig,
     StartOfSpeechMode,
-    StartOfSpeechVadConfig,
     SttConfig,
     ThinkOnListeningAction,
     ThinkOnSpeakingAction,
@@ -277,9 +238,6 @@ export type {
     TtsConfig,
     TurnDetectionConfig,
     TurnDetectionLanguage,
-    TurnDetectionLanguages,
-    TurnDetectionNestedConfig,
-    TurnDetectionType,
     TypecastTts,
     TypecastTtsParams,
     XAiAsr,
@@ -287,6 +245,14 @@ export type {
     XAiTts,
     XAiTtsParams,
 } from "./types.js";
+export type { AssignNumberOptions, SaveOptions, SecretRef, VariableDefinition } from "./v3.js";
+export {
+    NumberNotFoundError,
+    SavedAgent,
+    SecretRefNotSupportedError,
+    secretRef,
+    UnsupportedFieldError,
+} from "./v3.js";
 export type {
     AkoolAvatarOptions,
     AnamAvatarOptions,
@@ -415,7 +381,6 @@ export type {
     GeminiLiveDuplexModel,
     GeminiLiveDuplexOptions,
     GeminiLiveModel,
-    GeminiLiveModelRow,
     GeminiLiveModelSpec,
     GeminiLiveOptions,
     GeminiLiveVoice,
@@ -436,7 +401,6 @@ export {
     FISH_AUDIO_REALTIME_URL,
     FishAudioRealtime,
     FishAudioRealtimeModels,
-    GEMINI_EAP_MLLM_MODELS,
     GEMINI_LIVE_DUPLEX_URL,
     GEMINI_LIVE_MODEL_TABLE,
     GEMINI_MLLM_DEFAULT_MODEL,

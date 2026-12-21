@@ -1,12 +1,14 @@
 ---
 sidebar_position: 2
 title: MLLM Flow (Multimodal)
-description: Use global or Chinese mainland MLLM providers for end-to-end audio processing.
+description: Use global or CN MLLM providers for end-to-end audio processing.
 ---
 
 # MLLM Flow (Multimodal)
 
-In MLLM mode, a single multimodal model handles audio input and output end-to-end — no separate STT or TTS step. AgentKit supports global OpenAI Realtime, Azure OpenAI Realtime, Gemini Live, Vertex AI, and xAI Grok providers, plus Qwen Omni for Chinese mainland deployments.
+For v3, use OpenAI Realtime, Azure OpenAI, Gemini Live, Vertex AI, OpenAI GPT Live or xAI. Rime Prism, Soniox Omnio, Fish Audio Realtime, Gemini Live Duplex and the Gemini Live preview models are in [early access](./preview-endpoint.md).
+
+In MLLM mode, a single multimodal model handles audio input and output end-to-end — no separate STT or TTS step. AgentKit supports global OpenAI Realtime, Azure OpenAI Realtime, Gemini Live, Vertex AI, and xAI Grok providers. Qwen Omni is a CN vendor, so it isn't available in v3 yet.
 
 ## When to use MLLM
 
@@ -16,20 +18,15 @@ In MLLM mode, a single multimodal model handles audio input and output end-to-en
 
 ## Requirements
 
-Call `agent.withMllm(vendor)` — that's it. MLLM mode is enabled automatically through `advanced_features.enable_mllm: true`, merged with any advanced features you set (for example `enable_rtm`). The SDK never sends `mllm.enable` and drops it from custom vendor configs: when it is in the start body, RTM `message.metrics` are not delivered (currently a known Conversational AI API bug, reported to the API team; only Gemini Live was verified). The `withLlm()`, `withTts()`, and `withStt()` methods are not needed — the MLLM vendor handles everything.
+Call `agent.withMllm(vendor)` — that's it. MLLM mode is enabled automatically through `mllm.enable`. The `withLlm()`, `withTts()`, and `withStt()` methods are not needed — the MLLM vendor handles everything.
 
-`AzureOpenAIRealtime` is a global MLLM (`GlobalMllmVendor`). `QwenOmni` is a Chinese mainland MLLM (`CNMllmVendor`). As with the other explicit vendor helpers, `client.area` controls Agora REST routing but does not prevent you from selecting a provider explicitly.
+`AzureOpenAIRealtime` is a global MLLM (`GlobalMllmVendor`). `QwenOmni` is a CN MLLM (`CNMllmVendor`). As with the other explicit vendor helpers, `client.area` selects the API region but does not prevent you from selecting a provider explicitly.
 
-All MLLM helpers accept inline REST `tools` and `mcpServers`: OpenAI Realtime, Azure OpenAI Realtime, Gemini Live, Vertex AI, xAI Grok, GPT Live, and CN Qwen Omni. Call `.withTools()` on the agent whenever either option is configured.
+All MLLM helpers accept inline REST `tools` and `mcpServers`: OpenAI Realtime, Azure OpenAI Realtime, Gemini Live, Vertex AI, xAI Grok, GPT Live, and CN Qwen Omni.
 
 ## Limitations
 
-Avatars are not supported with MLLM at this time. The avatar publisher requires the cascading ASR + LLM + TTS pipeline, so combining `withMllm()` with `withAvatar()` throws at `Agent.toProperties()` and `AgentSession.start()`:
-
-```
-Avatars are only supported with the cascading ASR + LLM + TTS pipeline.
-Remove the avatar configuration when using MLLM, or switch to a cascading session.
-```
+Avatars are not supported with MLLM at this time. The avatar publisher requires the cascading ASR + LLM + TTS pipeline, so do not combine `withMllm()` with `withAvatar()`.
 
 If you need an avatar, switch to the [cascading flow](./cascading-flow.md). If you need MLLM, omit the avatar.
 
@@ -45,10 +42,9 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withMllm(new OpenAIRealtime({
+  .withGreeting('Hello! Ready to chat.').withMllm(new OpenAIRealtime({
     apiKey: 'your-openai-key',
     model: 'gpt-4o-realtime-preview',
-    greetingMessage: 'Hello! Ready to chat.',
     inputModalities: ['audio'],
     outputModalities: ['text', 'audio'],
   }));
@@ -78,11 +74,10 @@ const client = new AgoraClient({
   appCertificate: 'your-app-certificate',
 });
 
-const agent = new Agent({ client }).withMllm(new AzureOpenAIRealtime({
+const agent = new Agent({ client }).withInstructions('You are a conversational AI agent developed by Agora.').withMllm(new AzureOpenAIRealtime({
   apiKey: 'your-azure-openai-key',
   url: 'wss://example.openai.azure.com/openai/realtime',
   params: {
-    instructions: 'You are a conversational AI agent developed by Agora.',
     model: 'gpt-realtime-2',
     voice: 'alloy',
   },
@@ -106,12 +101,10 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withMllm(new GeminiLive({
+  .withGreeting('Hello! Gemini is listening.').withInstructions('You are a helpful voice assistant.').withMllm(new GeminiLive({
     apiKey: 'your-google-ai-api-key',
     model: 'gemini-live-2.5-flash',
-    instructions: 'You are a helpful voice assistant.',
     voice: 'Aoede',
-    greetingMessage: 'Hello! Gemini is listening.',
   }));
 
 const session = agent.createSession({
@@ -138,12 +131,11 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withMllm(new XaiGrok({
+  .withGreeting('Hello! Grok is listening.').withMllm(new XaiGrok({
     apiKey: 'your-xai-key',
     voice: 'eve',
     language: 'en',
     sampleRate: 24000,
-    greetingMessage: 'Hello! Grok is listening.',
   }));
 
 const session = agent.createSession({
@@ -157,7 +149,9 @@ const agentId = await session.start();
 console.log('Grok agent running:', agentId);
 ```
 
-## Example: Qwen Omni (Chinese mainland)
+## Example: Qwen Omni (CN)
+
+> V3 supports global regions only. If you use `Area.CN` or the CN vendors, stay on v2.21. This example needs a v3 base URL to run.
 
 ```typescript
 import { AgoraClient, Area, Agent, QwenOmni } from 'agora-agents';
@@ -168,12 +162,11 @@ const client = new AgoraClient({
   appCertificate: 'your-app-certificate',
 });
 
-const agent = new Agent({ client }).withMllm(new QwenOmni({
+const agent = new Agent({ client }).withGreeting('Hello, Qwen Omni is ready.').withMllm(new QwenOmni({
   apiKey: 'your-dashscope-key',
   model: 'qwen3.5-omni-plus-realtime',
   url: 'wss://dashscope.aliyuncs.com/api-ws/v1/realtime',
   voice: 'Cherry',
-  greetingMessage: 'Hello, Qwen Omni is ready.',
 }));
 ```
 
@@ -222,8 +215,7 @@ const agent = new Agent({ client })
     model: 'gpt-4o-realtime-preview',
     tools: [lookupOrder],
     mcpServers: [supportMcp],
-  }))
-  .withTools();
+  }));
 ```
 
 The same `tools` and `mcpServers` options can be passed unchanged to `QwenOmni` for an Alibaba Cloud CN MLLM session. For the cascading Alibaba Cloud flow, `AliyunLLM` accepts the same options and emits them under top-level `llm`. Template placeholders are evaluated by the service. Inline tool headers allow `{{template_variables.<name>}}` and `{{tool_call_id}}`, but not `{{args.*}}`.
@@ -244,10 +236,9 @@ const client = new AgoraClient({
 });
 
 const agent = new Agent({ client })
-  .withMllm(new OpenAIRealtime({
+  .withGreeting('Hi!').withMllm(new OpenAIRealtime({
     apiKey: 'your-openai-key',
     model: 'gpt-4o-realtime-preview',
-    greetingMessage: 'Hi!',
     turnDetection: {
       mode: 'server_vad',
       server_vad_config: {
