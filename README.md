@@ -33,6 +33,8 @@ npm install agora-agents@2
 
 See the [v2 documentation](https://github.com/AgoraIO/agora-agents-ts/tree/release/v2.x).
 
+> **Global only:** v3 doesn't support `Area.CN` or the CN vendors yet. If you use them, stay on v2.
+
 ## Quick Start
 
 Start with the `Agent` builder: create a client with app credentials, configure ASR, LLM, and TTS with vendor classes, then start a session. Omit vendor API keys for supported Agora-managed models, or provide keys when you want BYOK.

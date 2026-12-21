@@ -1125,7 +1125,7 @@ export interface QwenOmniOptions extends BaseMllmOptions {
 }
 
 /**
- * Alibaba Cloud Qwen Omni Realtime MLLM vendor for Chinese mainland deployments.
+ * Alibaba Cloud Qwen Omni Realtime MLLM vendor for CN deployments.
  *
  * @example
  * ```typescript

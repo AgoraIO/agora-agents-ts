@@ -315,7 +315,7 @@ export abstract class BaseMLLM extends ScopedBaseMLLM<"global"> {
     }
 }
 
-/** Base class for Chinese mainland MLLM vendors. */
+/** Base class for CN MLLM vendors. */
 export abstract class BaseCNMLLM extends ScopedBaseMLLM<"cn"> {
     constructor(options?: BaseMllmOptions) {
         super("cn", options);

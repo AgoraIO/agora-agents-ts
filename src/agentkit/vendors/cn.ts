@@ -7,14 +7,14 @@ function requireString(value: unknown, field: string, vendor: string): asserts v
     }
 }
 
-/** Constructor options for mainland China Qwen ASR. */
+/** Constructor options for CN Qwen ASR. */
 export interface QwenSTTOptions {
     apiKey: string;
     /** Additional provider parameters. Explicit options take precedence. */
     additionalParams?: Record<string, unknown>;
 }
 
-/** Qwen ASR for mainland China. */
+/** Qwen ASR for the CN region. */
 export class QwenSTT extends BaseCNSTT {
     constructor(private readonly options: QwenSTTOptions) {
         super();
@@ -66,7 +66,7 @@ export interface StepFunSTTOptions {
     additionalParams?: Record<string, unknown>;
 }
 
-/** StepFun ASR for mainland China. */
+/** StepFun ASR for the CN region. */
 export class StepFunSTT extends BaseCNSTT {
     constructor(private readonly options: StepFunSTTOptions) {
         super();
@@ -266,7 +266,7 @@ export interface MiniMaxDuplexTTSOptions {
     additionalParams?: Record<string, unknown>;
 }
 
-/** MiniMax duplex streaming TTS. Currently available only in mainland China. */
+/** MiniMax duplex streaming TTS. Currently available only in the CN region. */
 export class MiniMaxDuplexTTS extends BaseCNTTS {
     constructor(private readonly options: MiniMaxDuplexTTSOptions) {
         super();

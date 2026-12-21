@@ -11,7 +11,7 @@ Start with [Saving agents](./saved-agents.md) for the configuration, session and
 
 Install the new version with `npm install agora-agents`. The package name and import path stay the same. The [changelog](../../changelog.md) lists every breaking change.
 
-The v3 API isn't available in mainland China yet. Stay on v2.21 if your client uses `Area.CN`.
+V3 supports global regions only. If you use `Area.CN` or the CN vendors, stay on v2.21.
 
 This is a v2.21 agent:
 
@@ -336,7 +336,7 @@ const client = new AgoraClient({
 
 The default is `https://agents.api.agora.io/v1/projects/{appid}`. The SDK supplies the path and project. Optional `v3.baseUrl` or `AGORA_AGENTS_V3_BASE_URL` changes the origin; the explicit option wins. A blank or whitespace-only value counts as unset, and surrounding whitespace is ignored.
 
-Use app credentials for fresh ConvoAI REST tokens, supply `authToken`, or configure `customerId` and `customerSecret` for HTTP Basic authentication. Basic credentials and an explicit `authToken` are mutually exclusive; an optional App Certificate still enables RTC token signing. Do not supply internal gateway headers or `X-Studio-Region`; they are rejected before network calls. Normal custom headers, timeout, cancellation, and custom fetch remain available. The v3 API isn't available in mainland China yet, so use SDK v2.21 for the CN region.
+Use app credentials for fresh ConvoAI REST tokens, supply `authToken`, or configure `customerId` and `customerSecret` for HTTP Basic authentication. Basic credentials and an explicit `authToken` are mutually exclusive; an optional App Certificate still enables RTC token signing. Do not supply internal gateway headers or `X-Studio-Region`; they are rejected before network calls. Normal custom headers, timeout, cancellation, and custom fetch remain available. V3 supports global regions only. If you use `Area.CN` or the CN vendors, stay on v2.21.
 
 ## 2. Session routing
 

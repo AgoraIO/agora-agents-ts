@@ -69,7 +69,7 @@ describe("region", () => {
         const error = await run(client).catch((reason: unknown) => reason);
         expect(error).toBeInstanceOf(V3ConfigurationError);
         expect((error as Error).message).toBe(
-            "The v3 API isn't available in mainland China yet. Use SDK v2.21 for the CN region, or set a v3 base URL.",
+            "The v3 API supports global regions only, so Area.CN isn't available yet. Use SDK v2.21, or set a v3 base URL.",
         );
         expect(fetch).not.toHaveBeenCalled();
     });

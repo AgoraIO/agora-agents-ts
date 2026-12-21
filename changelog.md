@@ -13,7 +13,7 @@ Version 3 moves the SDK to the v3 Conversational AI API, with agents that you ca
 **Client and API**
 
 - `Area.US`, `Area.EU` and `Area.AP` all use `https://agents.api.agora.io`. The domain pool methods, such as `nextRegion()`, no longer affect requests.
-- `Area.CN` requests throw `V3ConfigurationError`, because the v3 API isn't available in mainland China yet. Use v2.21 for the CN region, or set a v3 base URL.
+- **Global regions only:** v3 doesn't support `Area.CN` or the CN vendors yet, so `Area.CN` requests throw `V3ConfigurationError`. Stay on v2.21 if you use them, or set a v3 base URL.
 - `AGORA_AGENTS_API_BASE_URL` → `AGORA_AGENTS_V3_BASE_URL` or the `v3.baseUrl` option.
 - `client.agents` now manages saved agents. Use `client.sessions` to start, list, read and stop running agents.
 - `client.telephony` → `agent.call()`, `saved.call()` and `client.sessions`.

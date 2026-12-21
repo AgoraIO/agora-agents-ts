@@ -8,9 +8,9 @@ description: What the client area controls and how to change the API endpoint.
 
 `area` selects the API region and the default ASR vendor. It is optional and defaults to `Area.US`. `Area.US`, `Area.EU` and `Area.AP` all use the global API at `https://agents.api.agora.io`.
 
-## Mainland China
+## CN region
 
-The v3 API isn't available in mainland China yet. Use SDK v2.21 for the CN region. You can create a client with `Area.CN`, but its requests throw `V3ConfigurationError` before anything is sent, unless you [set a base URL](#change-the-endpoint).
+V3 supports global regions only. If you use `Area.CN` or the CN vendors, stay on v2.21. You can create a client with `Area.CN`, but its requests throw `V3ConfigurationError` before anything is sent, unless you [set a base URL](#change-the-endpoint).
 
 ## Area enum
 
@@ -23,7 +23,7 @@ import { Area } from 'agora-agents';
 | `Area.US` | United States (west + east) |
 | `Area.EU` | Europe (west + central) |
 | `Area.AP` | Asia-Pacific (southeast + northeast) |
-| `Area.CN` | Mainland China. Not available in v3 yet |
+| `Area.CN` | CN region. Not available in v3 yet |
 
 Pass the area when creating the client:
 
@@ -79,7 +79,7 @@ const session = agent.createSession({
 });
 ```
 
-CN client example. It needs a v3 base URL, because the v3 API isn't available in mainland China yet:
+CN client example. It needs a v3 base URL, because v3 supports global regions only:
 
 ```typescript
 import { AgoraClient, Agent, Area, AliyunLLM, FengmingSTT, MiniMaxCNTTS } from 'agora-agents';

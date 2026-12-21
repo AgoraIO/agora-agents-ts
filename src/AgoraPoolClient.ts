@@ -23,7 +23,7 @@ function platformOrigin(area: AgoraArea): string {
     const origin = PLATFORM_ORIGINS[area === Area.CN ? "cn" : "global"];
     if (origin === undefined)
         throw new V3ConfigurationError(
-            "The v3 API isn't available in mainland China yet. Use SDK v2.21 for the CN region, or set a v3 base URL.",
+            "The v3 API supports global regions only, so Area.CN isn't available yet. Use SDK v2.21, or set a v3 base URL.",
         );
     return origin;
 }

@@ -12,7 +12,7 @@ All vendor classes are imported from `agora-agents`.
 
 The cascaded pipeline supports separate speech recognition, language model and speech synthesis stages. These helpers are available. Provider availability depends on the project and region.
 
-| Stage | Global | Mainland China |
+| Stage | Global | CN |
 | --- | --- | --- |
 | ASR | `ElevenLabsSTT`, `FishAudioSTT`, `SpekoSTT` | `QwenSTT`, `StepFunSTT` |
 | LLM | `SpekoLLM` through the OpenAI-compatible custom endpoint | |
@@ -20,7 +20,7 @@ The cascaded pipeline supports separate speech recognition, language model and s
 
 Gemini ASR also accepts `gemini-transcribe-live-1` and `gemini-transcribe-1`. These are transcription models.
 
-The v3 API isn't available in mainland China yet. Use SDK v2.21 for the CN region.
+V3 supports global regions only. If you use `Area.CN` or the CN vendors, stay on v2.21.
 
 Use a secret reference for each saved provider key. Speko LLM defaults to model `auto` and reasoning effort `none`. Speko TTS requires a positive sample rate. Soniox accepts speed from 0.7 through 1.3.
 
@@ -66,7 +66,7 @@ const session = agent.createSession({
 });
 ```
 
-CN example. The v3 API isn't available in mainland China yet, so use SDK v2.21 for the CN region or set a v3 base URL:
+CN example. V3 supports global regions only. Stay on v2.21, or set a v3 base URL:
 
 ```typescript
 import { AgoraClient, Area, AliyunLLM, FengmingSTT, MiniMaxCNTTS } from 'agora-agents';
@@ -672,7 +672,7 @@ new XaiGrok(options: XaiGrokOptions)
 new QwenOmni(options: QwenOmniOptions)
 ```
 
-Chinese mainland Alibaba Cloud Qwen Omni Realtime wrapper. It emits `mllm.vendor = 'qwen_omni'` and is assignable to `CNMllmVendor`, not `GlobalMllmVendor`.
+Alibaba Cloud Qwen Omni Realtime wrapper. It emits `mllm.vendor = 'qwen_omni'` and is assignable to `CNMllmVendor`, not `GlobalMllmVendor`.
 
 | Option | Type | Required | Description |
 |---|---|---|---|

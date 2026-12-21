@@ -1,14 +1,14 @@
 ---
 sidebar_position: 2
 title: MLLM Flow (Multimodal)
-description: Use global or Chinese mainland MLLM providers for end-to-end audio processing.
+description: Use global or CN MLLM providers for end-to-end audio processing.
 ---
 
 # MLLM Flow (Multimodal)
 
 For v3, use OpenAI Realtime, Azure OpenAI, Gemini Live, Vertex AI, OpenAI GPT Live or xAI. Rime Prism, Soniox Omnio, Fish Audio Realtime, Gemini Live Duplex and the Gemini Live preview models are in [early access](./preview-endpoint.md).
 
-In MLLM mode, a single multimodal model handles audio input and output end-to-end — no separate STT or TTS step. AgentKit supports global OpenAI Realtime, Azure OpenAI Realtime, Gemini Live, Vertex AI, and xAI Grok providers. Qwen Omni is for mainland China, where the v3 API isn't available yet.
+In MLLM mode, a single multimodal model handles audio input and output end-to-end — no separate STT or TTS step. AgentKit supports global OpenAI Realtime, Azure OpenAI Realtime, Gemini Live, Vertex AI, and xAI Grok providers. Qwen Omni is a CN vendor, so it isn't available in v3 yet.
 
 ## When to use MLLM
 
@@ -20,7 +20,7 @@ In MLLM mode, a single multimodal model handles audio input and output end-to-en
 
 Call `agent.withMllm(vendor)` — that's it. MLLM mode is enabled automatically through `mllm.enable`. The `withLlm()`, `withTts()`, and `withStt()` methods are not needed — the MLLM vendor handles everything.
 
-`AzureOpenAIRealtime` is a global MLLM (`GlobalMllmVendor`). `QwenOmni` is a Chinese mainland MLLM (`CNMllmVendor`). As with the other explicit vendor helpers, `client.area` selects the API region but does not prevent you from selecting a provider explicitly.
+`AzureOpenAIRealtime` is a global MLLM (`GlobalMllmVendor`). `QwenOmni` is a CN MLLM (`CNMllmVendor`). As with the other explicit vendor helpers, `client.area` selects the API region but does not prevent you from selecting a provider explicitly.
 
 All MLLM helpers accept inline REST `tools` and `mcpServers`: OpenAI Realtime, Azure OpenAI Realtime, Gemini Live, Vertex AI, xAI Grok, GPT Live, and CN Qwen Omni.
 
@@ -149,9 +149,9 @@ const agentId = await session.start();
 console.log('Grok agent running:', agentId);
 ```
 
-## Example: Qwen Omni (Chinese mainland)
+## Example: Qwen Omni (CN)
 
-> The v3 API isn't available in mainland China yet. Use SDK v2.21 for the CN region. This example needs a v3 base URL to run.
+> V3 supports global regions only. If you use `Area.CN` or the CN vendors, stay on v2.21. This example needs a v3 base URL to run.
 
 ```typescript
 import { AgoraClient, Area, Agent, QwenOmni } from 'agora-agents';

@@ -145,9 +145,9 @@ const mllm = new OpenAIRealtime({
 
 See [MLLM Flow Guide](../guides/mllm-flow.md) for full examples.
 
-## CN vendors (Chinese mainland)
+## CN vendors
 
-> The v3 API isn't available in mainland China yet. Use SDK v2.21 for the CN region.
+> V3 supports global regions only. If you use `Area.CN` or the CN vendors, stay on v2.21.
 
 CN vendor classes use the same builder methods (`.withLlm()`, `.withStt()`, `.withTts()`, `.withMllm()`, `.withAvatar()`). `client.area` does not restrict which explicit vendor classes you can pass, and it also affects the default ASR vendor when `.withStt()` is omitted:
 
