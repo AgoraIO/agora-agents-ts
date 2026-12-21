@@ -18,6 +18,7 @@ export {
 } from "./errors.js";
 export * from "./resources.js";
 export * from "./transport.js";
+export type { HistoryMessage, SessionHistory } from "./types.js";
 export * as V3 from "./types.js";
 export class V3Client {
     readonly campaigns: CampaignsResource;

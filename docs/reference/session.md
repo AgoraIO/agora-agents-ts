@@ -81,6 +81,15 @@ Update the agent configuration mid-session (LLM params, instructions, etc.).
 - Only valid in `running` state
 - Accepts a partial configuration object
 
+### `history(options?: BaseRequestOptions): Promise<SessionHistory>`
+
+Read the conversation for this session with `GET /sessions/{agent_session_id}/history`.
+
+- Requires a session ID (`start()` must have succeeded, or the handle came from `AgentSession.get`)
+- Returns `agent_session_id`, `status`, optional `start_ts` (Unix seconds) and `items: HistoryMessage[]`, oldest first
+- Replace the previous view on each read; the runtime can merge entries and omit older turns
+- Throws `V3Error` with `403 HistoryDisabled` (retention `none`), `404 TaskNotFound` or `409 TaskNotRunning`
+
 ### `getHistory(): Promise<ConversationHistory>`
 
 Fetch the conversation history for this session.

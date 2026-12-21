@@ -366,6 +366,15 @@ export type SessionSummary = import("../v3/types.js").SessionSummary;
 /** Receipt returned by the `:speak`, `:inject` and `:interrupt` session actions. */
 export type SessionActionReceipt = import("../v3/types.js").SessionActionReceipt;
 
+/**
+ * Conversation history window from `GET /sessions/{agent_session_id}/history`.
+ * Replace the previous view on each read; the runtime can merge entries and omit older turns.
+ */
+export type SessionHistory = import("../v3/types.js").SessionHistory;
+
+/** A user or assistant message in {@link SessionHistory}. Timing fields appear only when measured. */
+export type HistoryMessage = import("../v3/types.js").HistoryMessage;
+
 // =============================================================================
 // Conversation Types
 // =============================================================================

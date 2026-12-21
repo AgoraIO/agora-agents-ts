@@ -144,6 +144,7 @@ export type ErrorReason =
     | "SecretSetInUse"
     | "SecretSetEmpty"
     | "TaskNotRunning"
+    | "HistoryDisabled"
     | "RateLimitExceeded"
     | "PreconditionFailed"
     | "PreconditionRequired"
@@ -866,6 +867,20 @@ export type Session = {
     failure: Failure | null;
 };
 export type SessionActionReceipt = { agent_session_id: string; channel: string; start_ts: number };
+export type HistoryMessage = {
+    role: "user" | "assistant";
+    content: string;
+    turn_id?: number;
+    speech_started_ms?: number;
+    speech_ended_ms?: number;
+    audio_processing_delay_ms?: number;
+};
+export type SessionHistory = {
+    agent_session_id: string;
+    status: SessionStatus;
+    start_ts?: number;
+    items: Array<HistoryMessage>;
+};
 export type SpeakIfBusy = "interrupt" | "queue" | "drop";
 export type ActionInterruptionPolicy = "inherit" | "off";
 export type SpeakActionRequest = { text: string; if_busy?: SpeakIfBusy; interruption?: ActionInterruptionPolicy };

@@ -1526,6 +1526,7 @@ export const contract: Record<string, any> = {
             "SecretSetInUse",
             "SecretSetEmpty",
             "TaskNotRunning",
+            "HistoryDisabled",
             "RateLimitExceeded",
             "PreconditionFailed",
             "PreconditionRequired",
@@ -10087,6 +10088,102 @@ export const contract: Record<string, any> = {
             },
         },
         title: "SessionActionReceipt",
+    },
+    HistoryMessage: {
+        type: "object",
+        required: ["role", "content"],
+        properties: {
+            role: {
+                type: "string",
+                enum: ["user", "assistant"],
+                title: "Role",
+                description: "The speaker: `user` or `assistant`.",
+            },
+            content: {
+                type: "string",
+                title: "Content",
+                description:
+                    "User text or assistant speech recorded by the runtime. For interrupted playback, includes only the played portion when known. A text entry by itself cannot confirm the caller heard it.",
+            },
+            turn_id: {
+                type: "integer",
+                minimum: 1,
+                title: "Turn Id",
+                description: "The ID of the turn this utterance belongs to.",
+            },
+            speech_started_ms: {
+                type: "integer",
+                minimum: 0,
+                title: "Speech Started Ms",
+                description: "When speech or playback started, in Unix milliseconds.",
+            },
+            speech_ended_ms: {
+                type: "integer",
+                minimum: 0,
+                title: "Speech Ended Ms",
+                description: "When speech or playback ended, in Unix milliseconds.",
+            },
+            audio_processing_delay_ms: {
+                type: "integer",
+                minimum: 0,
+                title: "Audio Processing Delay Ms",
+                description:
+                    "Audio processing delay for measured user voice input, in milliseconds. Omitted when unavailable (0 is a valid measurement) and never present on assistant messages.",
+            },
+        },
+        allOf: [
+            {
+                if: {
+                    properties: {
+                        role: {
+                            const: "assistant",
+                        },
+                    },
+                },
+                then: {
+                    not: {
+                        required: ["audio_processing_delay_ms"],
+                    },
+                },
+            },
+        ],
+        title: "HistoryMessage",
+        description:
+            "A user or assistant message from the session conversation. Timing fields are included only when measured by the runtime.",
+    },
+    SessionHistory: {
+        type: "object",
+        required: ["agent_session_id", "status", "items"],
+        properties: {
+            agent_session_id: {
+                type: "string",
+                title: "Agent Session Id",
+                description: "The session ID from the request path.",
+            },
+            status: {
+                $ref: "#/components/schemas/SessionStatus",
+                description:
+                    "Current session status. Live runtime reads return `running`; future releases may also return retained history for terminal states (`stopped`, `failed`).",
+            },
+            start_ts: {
+                type: "integer",
+                minimum: 0,
+                title: "Start Ts",
+                description: "Session creation time in Unix seconds when available.",
+            },
+            items: {
+                type: "array",
+                items: {
+                    $ref: "#/components/schemas/HistoryMessage",
+                },
+                title: "Items",
+                description:
+                    "Conversation order, oldest available message first. Excludes tools, system instructions and private context. Always an array (empty before the first committed message).",
+            },
+        },
+        title: "SessionHistory",
+        description:
+            "The conversation history window for a session. Replace the previous view on each read. The engine can merge entries and omit older turns. Currently served live from the runtime while the session is running; future releases may also return retained history and additional fields for completed sessions.",
     },
     SpeakIfBusy: {
         type: "string",

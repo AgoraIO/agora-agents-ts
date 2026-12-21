@@ -407,4 +407,18 @@ export class SessionsResource extends SessionLifecycleResource {
             options,
         );
     }
+    history(
+        request: { appid?: string; agentSessionId: string },
+        options?: BaseRequestOptions,
+    ): HttpResponsePromise<T.SessionHistory> {
+        return this.transport.request<T.SessionHistory>(
+            "GET",
+            `/sessions/${segment(request.agentSessionId)}/history`,
+            request.appid,
+            undefined,
+            {},
+            {},
+            options,
+        );
+    }
 }

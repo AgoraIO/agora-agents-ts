@@ -57,7 +57,8 @@ All interaction methods require the session to be in the `running` state.
 | `say(text, options?)` | `Promise<void>` | Instruct the agent to speak `text`. Optional `priority` and `interruptable` fields. |
 | `interrupt()` | `Promise<void>` | Interrupt the agent's current speech. |
 | `update(config)` | `Promise<void>` | Update the agent configuration mid-session (LLM params, TTS, etc.). |
-| `getHistory()` | `Promise<ConversationHistory>` | Fetch conversation history for this session. |
+| `history(options?)` | `Promise<SessionHistory>` | Read the Platform conversation (`GET /sessions/{id}/history`). Replace the previous view on each read. |
+| `getHistory()` | `Promise<ConversationHistory>` | v2 only. Throws on Platform sessions; use `history()`. |
 | `getInfo()` | `Promise<SessionInfo>` | Fetch current agent metadata. |
 | `on(event, handler)` | `void` | Subscribe to a session event. |
 | `off(event, handler)` | `void` | Unsubscribe from a session event. |

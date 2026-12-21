@@ -31,6 +31,7 @@ for resource in ['agents','secrets','numbers','sessions']:
    detail='/' in tail
    name={'get':'get' if detail else 'list','post':'create','patch':'update','put':'replace','delete':'delete'}[verb]
    if '/keys/' in tail:name='setKey' if verb=='put' else 'deleteKey'
+   if tail.endswith('/history'):name='history'
    ps=[p for p in op.get('parameters',[]) if p['name']!='appid']
    if resource=='numbers' and verb=='post': ps=[p for p in ps if p.get('name')!='Idempotency-Key']
    csv=lambda p: resource=='sessions' and p['in']=='query' and p['name']=='status'

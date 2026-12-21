@@ -1,5 +1,6 @@
 /** Internal adapter for session identities, without mixing them with running-agent IDs. */
 import type { AgoraClient } from "../AgoraPoolClient.js";
+import type { BaseRequestOptions } from "../BaseClient.js";
 import { registerV3ErrorClass, V3Error, V3ValidationError } from "../v3/errors.js";
 import { validateSessionStart } from "../v3/session-lifecycle.js";
 import type { AgentCreateRequest, SessionStartOptions, TelephonyTransport } from "../v3/types.js";
@@ -12,6 +13,7 @@ import type {
     InjectOptions,
     SayOptions,
     SessionActionReceipt,
+    SessionHistory,
     SessionInfo,
     SessionOptions,
 } from "./types.js";
@@ -24,12 +26,13 @@ export interface SessionBackend {
     speak(id: string, text: string, options?: SayOptions): Promise<SessionActionReceipt>;
     inject(id: string, text: string, options?: InjectOptions): Promise<SessionActionReceipt>;
     interrupt(id: string): Promise<SessionActionReceipt>;
+    history(id: string, options?: BaseRequestOptions): Promise<SessionHistory>;
 }
 /** The operation is not available on a v3 Platform session. A {@link V3ValidationError}. */
 export class UnsupportedSessionOperationError extends V3ValidationError {
     constructor(operation: string, hint?: string) {
         super(
-            `${operation} is not supported by this session backend; start, stop, getInfo, update, say, inject and interrupt are available${hint ? `. ${hint}` : ""}`,
+            `${operation} is not supported by this session backend; start, stop, getInfo, update, say, inject, interrupt and history are available${hint ? `. ${hint}` : ""}`,
         );
         this.name = "UnsupportedSessionOperationError";
     }
@@ -287,6 +290,9 @@ export function sessionControls(client: AgoraClient): SessionBackend {
         },
         async interrupt(id) {
             return client.sessions.interrupt({ agentSessionId: id });
+        },
+        async history(id, options) {
+            return client.sessions.history({ agentSessionId: id }, options);
         },
     };
 }

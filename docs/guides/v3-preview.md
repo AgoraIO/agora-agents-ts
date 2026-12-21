@@ -107,7 +107,7 @@ This convenience applies to saved and ephemeral agents in AgentKit. When using t
 
 ## Data retention
 
-The platform keeps conversation data for **30 days by default**. Omit `dataPolicy` to keep that default. To migrate a v2 agent that used `parameters.opt_out` with a value of `true`, set retention to `none` on every RTC session or outbound call. This also disables variable extraction.
+The platform keeps conversation data for **30 days by default**. Omit `dataPolicy` to keep that default. To migrate a v2 agent that used `parameters.opt_out` with a value of `true`, set retention to `none` on every RTC session or outbound call. This also disables variable extraction, and `session.history()` returns `403 HistoryDisabled`.
 
 ```ts
 const session = agent.createSession({
@@ -244,6 +244,17 @@ if (session.status === "running") {
 
 Use `await session.getInfo()` to refresh status and `await session.stop()` to request a stop.
 
+## Read the conversation
+
+`await session.history()` reads the conversation of a running session (`GET /sessions/{agent_session_id}/history`). It returns user and assistant messages, oldest first, including the greeting, voice turns, `say()` lines and `inject()` messages. Replace your previous view on each read. The runtime can merge entries and omit older turns.
+
+```ts
+const { status, items } = await session.history();
+for (const message of items) console.log(`${message.role}: ${message.content}`);
+```
+
+`items` is empty before the first committed message. Timing fields such as `speech_started_ms` and `audio_processing_delay_ms` appear only when measured. A session started with `dataPolicy: { retention: "none" }` returns `403 HistoryDisabled`, and a session that is no longer running returns `409 TaskNotRunning`. Both throw `V3Error` with `reason`, `detail` and `requestId`. The low-level equivalent is `client.sessions.history({ agentSessionId })`.
+
 A retrieved handle controls only that run. It cannot start another session or reconstruct the original agent configuration. Stopped and failed sessions are read-only while the service retains them. If the service returns 404, the lookup propagates the API error.
 
 ## 1. Configure client
@@ -326,4 +337,4 @@ SAL/voiceprint is deferred. RTM/data-channel and metrics/error-message switches 
 
 The [OpenAPI handoff](../../openapi.yaml) and [JSON generation snapshot](../../src/v3/openapi.json) describe the same corrected contract, including cascaded pipelines and 24-hour idempotency. `python3 scripts/generate-v3-preview.py` regenerates wire types, resource methods, and mapping validators from that single JSON snapshot; run the repository formatter afterward. The handwritten session adapter preserves lifecycle normalization and survives regeneration. This remains a custom generator, not Fern; `.fernignore` protects the source and handoff. Schema inclusion does not claim that every rollout-dependent feature is live.
 
-See the [35-operation reference](../reference/v3.md). Tests are mocked and examples are compiled; no live endpoint verification is claimed.
+See the [36-operation reference](../reference/v3.md). Tests are mocked and examples are compiled; no live endpoint verification is claimed.

@@ -175,6 +175,7 @@ export type {
     GradiumTts,
     GradiumTtsParams,
     GreetingOptions,
+    HistoryMessage,
     InjectOptions,
     Labels,
     // Core configuration types
@@ -212,6 +213,7 @@ export type {
     // Say/Speak types
     SayOptions,
     SessionActionReceipt,
+    SessionHistory,
     SessionInfo,
     SessionListResponse,
     // Session types

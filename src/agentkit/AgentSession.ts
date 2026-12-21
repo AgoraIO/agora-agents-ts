@@ -6,6 +6,7 @@
  */
 
 import type { AgoraClient } from "../AgoraPoolClient.js";
+import type { BaseRequestOptions } from "../BaseClient.js";
 import { V3Error } from "../v3/errors.js";
 import { normalizeSessionStatus } from "../v3/session-lifecycle.js";
 import type { Agent } from "./Agent.js";
@@ -20,6 +21,7 @@ import type {
     InjectOptions,
     SayOptions,
     SessionActionReceipt,
+    SessionHistory,
     SessionInfo,
     ThinkOptions,
     ThinkResponse,
@@ -302,6 +304,24 @@ export class AgentSession {
     }
 
     /**
+     * Read the session's conversation history (`GET /sessions/{id}/history`).
+     *
+     * Returns user and assistant messages, oldest first, read live from the runtime while the
+     * session is running. Replace the previous view on each call rather than appending: the
+     * runtime can merge entries and omit older turns. `items` is empty before the first committed
+     * message. A session that has stopped returns `409 TaskNotRunning`, and a session started with
+     * `data_policy.retention: "none"` returns `403 HistoryDisabled`; both throw `V3Error`.
+     *
+     * @param options - Per-request options such as `timeoutInSeconds`, `maxRetries` or `abortSignal`
+     */
+    async history(options?: BaseRequestOptions): Promise<SessionHistory> {
+        if (!this._agentId) {
+            throw new Error("Cannot read history before the session has started");
+        }
+        return this._backend.history(this._agentId, options);
+    }
+
+    /**
      * The v2 think action has no Platform equivalent. Use {@link inject} to send a user message.
      */
     async think(text: string, options?: ThinkOptions): Promise<ThinkResponse> {
@@ -331,7 +351,7 @@ export class AgentSession {
      * @returns The conversation history
      */
     async getHistory(): Promise<ConversationHistory> {
-        throw new UnsupportedSessionOperationError("getHistory");
+        throw new UnsupportedSessionOperationError("getHistory", "Use history() to read the conversation");
     }
 
     /**
