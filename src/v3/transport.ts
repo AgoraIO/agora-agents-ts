@@ -82,6 +82,18 @@ export class V3Transport {
         private readonly extraHeaders: Record<string, string> | undefined,
         private readonly basicAuth: boolean,
     ) {}
+    /** Copy this transport with a wrapped `fetch`. */
+    withFetch(wrap: (send: typeof fetch) => typeof fetch): V3Transport {
+        const send = this.options.fetch ?? ((input, init) => fetch(input, init));
+        return new V3Transport(
+            { ...this.options, fetch: wrap(send) },
+            this.appId,
+            this.baseUrl,
+            this.authorization,
+            this.extraHeaders,
+            this.basicAuth,
+        );
+    }
     request<T>(
         method: string,
         path: string,

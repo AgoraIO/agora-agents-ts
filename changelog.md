@@ -88,6 +88,7 @@ Version 3 moves the SDK to the v3 Conversational AI API, with agents that you ca
 
 - The SDK checks a configuration against the API contract before sending it, and names the fields that are wrong.
 - `stop()` and `client.stopAgent()` succeed when the session has already ended or is already stopping.
+- **Debug output:** `debug: true` prints each API call a session makes, not only the start request. It masks all provider credentials, secrets and custom headers.
 
 ### Fixed
 

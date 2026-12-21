@@ -26,11 +26,16 @@ export class V3Client {
     readonly secrets: SecretsResource;
     readonly numbers: NumbersResource;
     readonly sessions: SessionsResource;
-    constructor(transport: V3Transport) {
+    constructor(private readonly transport: V3Transport) {
         this.campaigns = new CampaignsResource(transport);
         this.agents = new AgentsResource(transport);
         this.secrets = new SecretsResource(transport);
         this.numbers = new NumbersResource(transport);
         this.sessions = new SessionsResource(transport);
+    }
+
+    /** @internal Sessions resource that sends requests through a wrapped `fetch`. */
+    _sessionsWithFetch(wrap: (send: typeof fetch) => typeof fetch): SessionsResource {
+        return new SessionsResource(this.transport.withFetch(wrap));
     }
 }

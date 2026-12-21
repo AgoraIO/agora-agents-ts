@@ -6,6 +6,7 @@ import { validateSessionStart } from "../v3/session-lifecycle.js";
 import type { AgentCreateRequest, SessionStartOptions, TelephonyTransport } from "../v3/types.js";
 import type { Agent } from "./Agent.js";
 import { AgentSession } from "./AgentSession.js";
+import { debugFetch } from "./debug.js";
 import { ExpiresIn, generateConvoAIToken } from "./token.js";
 import type {
     AgentConfigUpdate,
@@ -162,6 +163,7 @@ export function createStoredSession(
                   uid: String(options.agentUid),
               }
             : undefined;
+    const sessions = options.debug ? client._sessionsWithFetch(debugFetch) : client.sessions;
     let successfullyStarted = false;
     const backend: SessionBackend = {
         async start() {
@@ -194,8 +196,8 @@ export function createStoredSession(
                     ? { authorization: `agora token="${payload.transport.token}"` }
                     : undefined;
             const { data: result } = await ("agent_id" in payload
-                ? client.sessions.start(payload, auth)
-                : client.sessions.startEphemeral(payload, auth)
+                ? sessions.start(payload, auth)
+                : sessions.startEphemeral(payload, auth)
             ).withRawResponse();
             successfullyStarted = true;
             return {
@@ -205,7 +207,7 @@ export function createStoredSession(
         },
         phone: telephony !== undefined,
         keyed: payload.idempotencyKey !== undefined,
-        ...sessionControls(client),
+        ...sessionControls(sessions),
     };
     return new AgentSession({
         client,
@@ -220,10 +222,10 @@ export function createStoredSession(
 }
 
 /** Existing sessions only need the project client and session ID. */
-export function sessionControls(client: AgoraClient): SessionBackend {
+export function sessionControls(sessions: AgoraClient["sessions"]): SessionBackend {
     return {
         async stop(id) {
-            return client.sessions.stop({ agentSessionId: id });
+            return sessions.stop({ agentSessionId: id });
         },
         async update(id, config) {
             const input = config as Record<string, any>;
@@ -288,26 +290,26 @@ export function sessionControls(client: AgoraClient): SessionBackend {
                     }
                 }
             if (Object.keys(overrides).length) patch.agent = { overrides };
-            await client.sessions.update({ agentSessionId: id, ...patch });
+            await sessions.update({ agentSessionId: id, ...patch });
         },
         async getInfo(id) {
-            return client.sessions.get({ agentSessionId: id });
+            return sessions.get({ agentSessionId: id });
         },
         async speak(id, text, options) {
-            return client.sessions.speak({ agentSessionId: id, text, ...actionOptions(options, "say") });
+            return sessions.speak({ agentSessionId: id, text, ...actionOptions(options, "say") });
         },
         async inject(id, text, options) {
-            return client.sessions.inject({
+            return sessions.inject({
                 agentSessionId: id,
                 messages: [{ role: "user", content: text }],
                 ...actionOptions(options, "inject"),
             });
         },
         async interrupt(id) {
-            return client.sessions.interrupt({ agentSessionId: id });
+            return sessions.interrupt({ agentSessionId: id });
         },
         async history(id, options) {
-            return client.sessions.history({ agentSessionId: id }, options);
+            return sessions.history({ agentSessionId: id }, options);
         },
     };
 }

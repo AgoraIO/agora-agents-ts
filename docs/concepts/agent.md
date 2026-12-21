@@ -90,7 +90,7 @@ Set `name` on `createSession()`, not on `Agent`.
 | `token` | `string` | No | Pre-built RTC token (omit to auto-generate) |
 | `expiresIn` | `number` | No | Token lifetime in seconds when auto-generating (default `86400`) |
 | `idleTimeout` | `number` | No | Seconds before auto-exit if no audio (0 = disabled) |
-| `debug` | `boolean` | No | Log API requests to console |
+| `debug` | `boolean` | No | Print each API call the session makes to the console, with credentials and the App ID redacted. For local development |
 | `warn` | `(message: string) => void` | No | Custom warning logger |
 
 ## Immutable reuse

@@ -175,7 +175,7 @@ export class AgentSession {
         const session = new AgentSession({
             client,
             appId: client.appId,
-            backend: sessionControls(client),
+            backend: sessionControls(client.sessions),
             name: sessionId,
             channel: "",
             agentUid: "",

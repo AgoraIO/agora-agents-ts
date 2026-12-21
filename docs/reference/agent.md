@@ -153,7 +153,7 @@ Set `name` on `createSession()`, not on `Agent`.
 | `idleTimeout` | `number` | No | Seconds before auto-exit if no audio (0 = disabled) |
 | `maxDuration` | `number` | No | Maximum session length in seconds |
 | `labels`, `values`, `encryption`, `audioScenario`, `gracefulStop`, `dataPolicy`, `idempotencyKey` | | No | See [session options](../guides/saved-agents.md#session-options-and-status) |
-| `debug` | `boolean` | No | Log the API endpoint, headers, and request body to the console. Credentials (vendor API keys, RTC token, App ID) are replaced with `[REDACTED]`. |
+| `debug` | `boolean` | No | Print the URL, headers and body of each API call the session makes to the console. Credentials (vendor API keys, RTC token, App ID) are replaced with `[REDACTED]`. |
 | `warn` | `(message: string) => void` | No | Custom warning logger; pass a no-op to silence warnings |
 
 When you omit credentials for supported Agora-managed global models, AgentKit sends the matching Agora-managed configuration automatically:
