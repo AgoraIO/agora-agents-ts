@@ -54,6 +54,8 @@ function setup(headers?: Record<string, string>, area: Area = Area.US) {
         customerSecret: "secret",
         fetch,
         headers,
+        // The CN region has no default host.
+        ...(area === Area.CN && { v3: { baseUrl: "https://cn.example" } }),
     } as ConstructorParameters<typeof AgoraClient>[0]);
     const feature = (index = 0) => new Headers(fetch.mock.calls[index]?.[1]?.headers).get("agora-feature");
     const pipeline = (index = 0) => JSON.parse(String(fetch.mock.calls[index]?.[1]?.body)).agent.pipeline;
