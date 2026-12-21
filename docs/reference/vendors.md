@@ -539,7 +539,7 @@ The SDK omits `params.alpha_selector` by default. Set `alphaSelector` only when 
 | `turnDetection` | object | Unsupported in v3; ignored with a warning. |
 | `inputAudioTranscription` | object | Legacy Realtime option; rejected for GPT Live v3. |
 
-Custom voice objects, `responses_params` and `context_management` have no typed options. Pass them in `params`; before rollout, use `params.session_params.context_management` for context management. Leaving context management unset preserves the provider default.
+Custom voice objects, `responses_params` and `context_management` have no typed options. Pass them in `params`. Context management is `params.session_params.context_management`. Leaving context management unset preserves the provider default.
 
 For complete examples and main-body settings, see [GPT Live v3](../guides/openai-gpt-live-v3.md).
 
