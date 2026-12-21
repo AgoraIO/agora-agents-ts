@@ -14,16 +14,18 @@ description: Install the Agora Conversational AI TypeScript SDK.
 ## Install
 
 ```sh
-npm install agora-agents
+npm install agora-agents@3
 ```
 
 ```sh
-pnpm add agora-agents
+pnpm add agora-agents@3
 ```
 
 ```sh
-yarn add agora-agents
+yarn add agora-agents@3
 ```
+
+Keep the `@3`. Installing without a version still gets v2 for now.
 
 ## Runtime compatibility
 

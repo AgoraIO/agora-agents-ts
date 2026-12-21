@@ -20,12 +20,12 @@ Upgrading from v2? Follow the [upgrade guide](docs/guides/v3-preview.md#upgrade-
 ## Installation
 
 ```sh
-npm install agora-agents
+npm install agora-agents@3
 ```
 
 ### Not ready to upgrade?
 
-You can keep using v2. Installing without a version gets v3, so set the version:
+You can keep using v2. Installing without a version still gets v2 for now, but that will change, so set the version:
 
 ```sh
 npm install agora-agents@2

@@ -9,7 +9,7 @@ Start with [Saving agents](./saved-agents.md) for the configuration, session and
 
 ## Upgrade from v2
 
-Install the new version with `npm install agora-agents`. The package name and import path stay the same. The [changelog](../../changelog.md) lists every breaking change.
+Install the new version with `npm install agora-agents@3`. The package name and import path stay the same. The [changelog](../../changelog.md) lists every breaking change.
 
 V3 supports global regions only. If you use `Area.CN` or the CN vendors, stay on v2.21.
 

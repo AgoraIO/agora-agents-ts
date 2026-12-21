@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 Version 3 moves the SDK to the v3 Conversational AI API, with agents that you can save, reuse and call by phone. Follow the [upgrade guide](docs/guides/v3-preview.md#upgrade-from-v2) to move from v2.21.
 
+3.0.0 is published under the npm `next` tag, and `latest` stays on 2.x for now. Install it with `agora-agents@3`.
+
 ### Breaking changes
 
 **Client and API**
