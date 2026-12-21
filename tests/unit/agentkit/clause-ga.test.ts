@@ -14,6 +14,7 @@ import {
     MiniMaxTTS,
     OpenAIGPTLive,
     OpenAIRealtime,
+    PreconditionFailedError,
     SarvamTTS,
     SavedAgent,
     secretRef,
@@ -553,5 +554,34 @@ describe("numbers and campaigns", () => {
             schedule: { timezone: "America/New_York", days: [{ weekday: "mon" }] },
             transport: { call_policy: { max_call_duration_ms: 600000 } },
         });
+    });
+
+    it("unassignNumber rechecks inbound ownership and never sends a second PATCH after reassignment", async () => {
+        const { client, fetch } = setup([
+            reply({ agent_id: "agent-a", agent_name: "A" }),
+            reply({ number_id: "n1", number: "+12025550123", create_ts: 1, inbound: { agent_id: "agent-a" } }, 200, {
+                ETag: '"e1"',
+            }),
+            reply({ reason: "PreconditionFailed", detail: "stale" }, 412),
+            reply({ number_id: "n1", number: "+12025550123", create_ts: 1, inbound: { agent_id: "agent-b" } }, 200, {
+                ETag: '"e2"',
+            }),
+        ]);
+        const saved = await SavedAgent.get(client, "agent-a");
+        await expect(saved.unassignNumber("n1")).rejects.toBeInstanceOf(PreconditionFailedError);
+        const methods = fetch.mock.calls.map(([, init]) => (init?.method ?? "GET").toUpperCase());
+        expect(methods).toEqual(["GET", "GET", "PATCH", "GET"]);
+
+        // Initial GET already shows another owner -> 0 PATCHes.
+        const initial = setup([
+            reply({ agent_id: "agent-a", agent_name: "A" }),
+            reply({ number_id: "n1", number: "+12025550123", create_ts: 1, inbound: { agent_id: "agent-b" } }, 200, {
+                ETag: '"e2"',
+            }),
+        ]);
+        const saved2 = await SavedAgent.get(initial.client, "agent-a");
+        await expect(saved2.unassignNumber("n1")).rejects.toBeInstanceOf(PreconditionFailedError);
+        const initialMethods = initial.fetch.mock.calls.map(([, init]) => (init?.method ?? "GET").toUpperCase());
+        expect(initialMethods).toEqual(["GET", "GET"]);
     });
 });

@@ -735,6 +735,23 @@ export class SavedAgent {
         if (!id) throw new V3ValidationError("Number assignment requires a number_id");
         for (let attempt = 0; ; attempt++) {
             const current = await this.client.numbers.get({ id }).withRawResponse();
+            if (agent === null) {
+                const currentInbound = current.data.inbound as
+                    | { agent_id?: string | null; agent?: string | null }
+                    | null
+                    | undefined;
+                const assigned = currentInbound?.agent_id ?? currentInbound?.agent ?? null;
+                if (assigned !== null && assigned !== this.id) {
+                    throw new PreconditionFailedError(
+                        {
+                            reason: "PreconditionFailed",
+                            detail: `Number ${id} is assigned to agent ${assigned}, not ${this.id}`,
+                        },
+                        current.rawResponse,
+                        () => this.client.numbers.get({ id }),
+                    );
+                }
+            }
             try {
                 return await this.client.numbers.update({
                     id,
