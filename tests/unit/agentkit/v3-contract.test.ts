@@ -4,6 +4,7 @@ import {
     Agent,
     AgentSession,
     AgoraClient,
+    AliyunLLM,
     Area,
     AresSTT,
     AzureOpenAIRealtime,
@@ -13,8 +14,10 @@ import {
     IdempotencyKeyConflictError,
     MiniMaxDuplexTTS,
     MiniMaxTTS,
+    OpenAI,
     OpenAIGPTLive,
     OpenAIRealtime,
+    OpenAITTS,
     PreconditionFailedError,
     SarvamTTS,
     SavedAgent,
@@ -31,9 +34,9 @@ const reply = (body: unknown, status = 200, headers: Record<string, string> = {}
         status,
         headers: { "Content-Type": "application/json", ETag: '"1"', "Agora-Request-Id": "req-1", ...headers },
     });
-function setup(replies: Response[] = []) {
+function setup(replies: Response[] = [], area: Area = Area.US) {
     const fetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => replies.shift() ?? reply({}));
-    const client = new AgoraClient({ area: Area.US, appId: "app", customerId: "id", customerSecret: "secret", fetch });
+    const client = new AgoraClient({ area, appId: "app", customerId: "id", customerSecret: "secret", fetch });
     return { client, fetch };
 }
 const call = (fetch: ReturnType<typeof vi.fn>, i = 0) => ({
@@ -222,6 +225,61 @@ describe("write-only provider headers on update", () => {
 });
 
 describe("provider credentials", () => {
+    it.each([
+        ["an LLM", (agent: Agent) => agent.withTts(new OpenAITTS({ voice: "alloy" })), "llm. Add withLlm()."],
+        ["a TTS", (agent: Agent) => agent.withLlm(new OpenAI({ model: "gpt-4o-mini" })), "tts. Add withTts()."],
+        ["both", (agent: Agent) => agent.withStt(new AresSTT()), "llm, tts. Add withLlm() and withTts()."],
+    ])("names a missing stage before any request: %s", async (_name, build, message) => {
+        const { client, fetch } = setup();
+        const agent = build(new Agent({ client }));
+        const options = { channel: "room", agentUid: "1", remoteUids: ["2"] };
+        for (const attempt of [async () => agent.save(), async () => agent.createSession(options)]) {
+            const error = await attempt().catch((e: unknown) => e);
+            expect(error).toBeInstanceOf(V3ValidationError);
+            expect((error as Error).message).toBe(
+                `A cascaded agent needs an LLM and a TTS vendor. Missing: ${message}`,
+            );
+        }
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("keeps the saved LLM when an update only changes the TTS", async () => {
+        const saved = {
+            agent_id: "a",
+            agent_name: "A",
+            create_ts: 1,
+            pipeline: {
+                mode: "cascaded",
+                llm: { vendor: "openai", credential: { mode: "managed" } },
+                tts: { vendor: "rime", credential: { mode: "byok" } },
+            },
+        };
+        const { client, fetch } = setup([reply(saved), reply(saved)]);
+        await new Agent({ client }).withTts(new OpenAITTS({ voice: "alloy" })).save({ agentId: "a" });
+        const { pipeline } = body(fetch, 1);
+        expect(pipeline.tts.vendor).toBe("openai");
+        expect(pipeline).not.toHaveProperty("llm");
+    });
+
+    it("starts sessions with mainland China TTS vendors", async () => {
+        for (const [tts, fields] of [
+            [
+                new TencentTTS({ appId: "app", secretId: "id", secretKey: "secret", voiceType: 1 }),
+                { secret_id: "id", secret_key: "secret" },
+            ],
+            [new MiniMaxDuplexTTS({ key: "secret", model: "m", voiceSetting: { voice_id: "v" } }), { key: "secret" }],
+        ] as const) {
+            const { client, fetch } = setup([reply(session(), 201)], Area.CN);
+            await new Agent({ client })
+                .withLlm(new AliyunLLM({ apiKey: "k", model: "qwen-plus", url: "https://llm.example/v1" }))
+                .withTts(tts as never)
+                .createSession({ channel: "room", agentUid: "1", remoteUids: ["2"] })
+                .start();
+            expect(body(fetch).agent.pipeline.tts.credential).toEqual({ mode: "byok", fields });
+            expect(new Headers(fetch.mock.calls[0]![1]?.headers).has("agora-feature")).toBe(false);
+        }
+    });
+
     it.each([
         [
             new TencentTTS({ appId: "app", secretId: "id", secretKey: "secret", voiceType: 1 }),

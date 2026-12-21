@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import * as tokenHelpers from "../../../src/agentkit/token.js";
 import { Agent, AgoraClient, Area, SavedAgent, SensetimeAvatar, secretRef } from "../../../src/index.js";
+import { cascadedAgent } from "./cascaded.js";
 
 const reply = (body: unknown, status = 200, etag = '"1"') =>
     new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ETag: etag } });
@@ -209,7 +210,7 @@ describe("preview review regressions", () => {
 
     it("routes secret references in public avatar configs through ephemeral startup", async () => {
         const fetch = vi.fn(async () => reply({ agent_session_id: "avatar-session", status: "RUNNING", create_ts: 1 }));
-        const config = new Agent({ client: clientFor(fetch) }).withAvatar(
+        const config = cascadedAgent({ client: clientFor(fetch) }).withAvatar(
             new SensetimeAvatar({ agoraUid: "3", appId: "provider", appKey: secretRef("avatars", "key") }),
         );
         await config.createSession(options).start();

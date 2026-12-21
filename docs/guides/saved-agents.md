@@ -10,12 +10,12 @@ description: Configure once, start a conversation or save the configuration, the
 AgentKit supports cascaded and realtime pipelines. Saving, ephemeral sessions, and project provisioning are part of SDK `3.0.0`. Configure a client with app credentials, `authToken`, or `customerId`/`customerSecret` for Basic authentication; [public transport setup](./v3-preview.md#1-configure-client) needs no internal gateway headers.
 
 ```ts
-import { Agent, AgoraClient, Area, OpenAI, SavedAgent, secretRef } from 'agora-agents';
+import { Agent, AgoraClient, Area, OpenAI, OpenAITTS, SavedAgent, secretRef } from 'agora-agents';
 const client = new AgoraClient({ area: Area.US, appId: process.env.AGORA_APP_ID!, appCertificate: process.env.AGORA_APP_CERTIFICATE! });
 await client.secrets.create({ name: 'support', secrets: { openai: process.env.OPENAI_API_KEY! } });
 const config = new Agent({ client }).withInstructions('Help callers briefly.').withLlm(new OpenAI({
   apiKey: secretRef('support', 'openai'), url: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini',
-}));
+})).withTts(new OpenAITTS({ voice: 'alloy' }));
 const session = config.createSession({ channel: 'room', agentUid: '1002', remoteUids: ['1001'] });
 await session.start();
 await session.stop();
@@ -40,7 +40,7 @@ console.log(await loaded.listNumbers());
 await loaded.unassignNumber(number.number_id);
 ```
 
-Use an authorized number/trunk and a complete supported pipeline. Assignment does not implicitly register numbers. `listNumbers()` scans project pages and filters locally. `update(config,{name?})` preserves identity/name, requires the same client instance, and returns a new snapshot. It does not mutate the builder. `SavedAgent.get` reloads a handle; `delete()` removes its configuration. Read [update limits](./v3-preview.md#4-update-and-handle-conflicts) before changing hidden write-only fields.
+Use an authorized number/trunk and a complete supported pipeline. Assignment does not implicitly register numbers. `listNumbers()` scans project pages and filters locally. `update(config,{name?})` preserves identity/name, requires the same client instance, and returns a new snapshot. If the configuration leaves out the LLM or TTS, the saved one stays. It does not mutate the builder. `SavedAgent.get` reloads a handle; `delete()` removes its configuration. Read [update limits](./v3-preview.md#4-update-and-handle-conflicts) before changing hidden write-only fields.
 
 ## Secrets and runtime values
 

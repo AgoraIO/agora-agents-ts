@@ -286,11 +286,12 @@ const config = new Agent({ client }).withInstructions('Help {{customer}} resolve
   apiKey: secretRef('support', 'openai'),
   model: 'gpt-4o-mini',
   url: 'https://api.openai.com/v1/chat/completions',
-})).withVariable('customer', { type: 'str', required: true });
+})).withTts(new OpenAITTS({ voice: 'alloy' }))
+  .withVariable('customer', { type: 'str', required: true });
 const saved = await config.save({ name: 'Support' });
 ```
 
-This saves an LLM configuration; configure the complete supported pipeline before answering calls. Managed modules omit both top-level and nested provider URLs. The server chooses managed endpoints; BYOK endpoints are preserved. This does not promise availability of every model.
+A cascaded agent needs both an LLM and a TTS vendor. Managed modules omit both top-level and nested provider URLs. The server chooses managed endpoints; BYOK endpoints are preserved. This does not promise availability of every model.
 
 Saved BYOK credentials require explicit secret references; ephemeral input accepts inline credentials. The SDK does not create secret sets automatically. Secret set names and newly written keys use 1–64 ASCII letters, digits, or underscores. Secret values are write-only. `secretRef(set,key)` creates a validated reference string without a request. Direct conversion to the old inline wire format still rejects references, while `createSession()` uses ephemeral startup. Variables are definitions; runtime values belong to session `values`. `extract:true` requires a description. `dataPolicy.retention:'none'` disables post-call extraction.
 

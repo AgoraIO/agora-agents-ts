@@ -12,6 +12,7 @@ import {
     secretRef,
     V3Error,
 } from "../../../src/index.js";
+import { cascadedAgent } from "./cascaded.js";
 
 const reply = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
@@ -111,7 +112,7 @@ describe("engineering public contract", () => {
     });
     it("omits managed endpoints while preserving BYOK URLs", async () => {
         const { client, fetch } = setup([reply(stored), reply(stored)]);
-        await new Agent({ client })
+        await cascadedAgent({ client })
             .withLlm({
                 toConfig: () => ({
                     vendor: "openai",
@@ -122,7 +123,7 @@ describe("engineering public contract", () => {
             .save();
         expect(body(fetch).pipeline.llm).not.toHaveProperty("url");
         expect(body(fetch).pipeline.llm.params ?? {}).not.toHaveProperty("url");
-        await new Agent({ client })
+        await cascadedAgent({ client })
             .withLlm(
                 new OpenAI({ apiKey: secretRef("prod", "key"), model: "gpt-4o-mini", url: "https://byok.example" }),
             )
@@ -140,7 +141,7 @@ describe("engineering public contract", () => {
                 spatiusAvatarId: "avatar",
             }),
         ];
-        for (const avatar of avatars) await new Agent({ client, avatar: avatar.toConfig() }).save();
+        for (const avatar of avatars) await cascadedAgent({ client, avatar: avatar.toConfig() }).save();
         expect(body(fetch).pipeline.avatar.credential).toEqual({
             mode: "byok",
             fields: { app_key: "$secrets.avatars.sense" },
@@ -155,7 +156,7 @@ describe("engineering public contract", () => {
             reply({ agent_session_id: "session", start_ts: 123, status: "RUNNING" }),
             reply({}),
         ]);
-        const session = new Agent({ client })
+        const session = cascadedAgent({ client })
             .withLlm(
                 new OpenAI({
                     apiKey: secretRef("set", "key"),
