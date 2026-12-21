@@ -98,7 +98,15 @@ Use `withMllm` with a single realtime vendor. AgentKit sets `pipeline.mode` to `
 
 [Early access providers](./preview-endpoint.md), such as Gemini 4 Live, Rime Prism and Soniox Omnio, work in ephemeral RTC sessions with no extra configuration. For an assigned gateway, set `v3.baseUrl` on a separate client or set `AGORA_AGENTS_V3_BASE_URL` for the process. The client option takes precedence. Use an origin without a path. The SDK selects the API path for the origin. Selecting a model never changes the gateway.
 
-Define function tools and MCP servers directly on the model. Remove the old advanced-feature and tool switches. A session update can replace `agent.overrides.pipeline.mllm.messages` or `params`. Send the complete replacement for each field. To change model, credentials, endpoint, Vertex project or location, or translation settings, start a new session.
+Define function tools and MCP servers directly on the model. Remove the old advanced-feature and tool switches.
+
+V3 checks function tools more strictly than v2, and rejects the agent or session if one doesn't pass:
+
+- **Name:** letters and digits only, starting with a letter, up to 64 characters. Rename a tool such as `get_weather` to `getWeather`, and update any prompt that mentions the old name. A name can't start with `mcp`.
+- **Description:** required.
+- **Server URL:** must start with `https://`.
+
+A session update can replace `agent.overrides.pipeline.mllm.messages` or `params`. Send the complete replacement for each field. To change model, credentials, endpoint, Vertex project or location, or translation settings, start a new session.
 
 V3 has no preset or AI Studio pipeline IDs, and no replacement for `getTurns()`. Set the vendors on the agent, and read the conversation with `history()`.
 

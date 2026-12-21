@@ -22,7 +22,7 @@ Every example assumes an `AgoraClient` is created first and passed to `new Agent
 
 ## Tool configuration
 
-Pass inline function tools and MCP servers to the LLM or realtime vendor. AgentKit sends them with the model. The platform enables client signaling automatically. V3 has no SAL setting, so `withSal()` throws when the session is created.
+Pass inline function tools and MCP servers to the LLM or realtime vendor. AgentKit sends them with the model. Function tool names can contain only letters and digits, such as `getWeather`, and each tool needs a description. See the [upgrade guide](./v3-preview.md) for all the rules. The platform enables client signaling automatically. V3 has no SAL setting, so `withSal()` throws when the session is created.
 
 ## Silence handling
 

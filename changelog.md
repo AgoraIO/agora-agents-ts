@@ -35,6 +35,7 @@ Version 3 moves the SDK to the v3 Conversational AI API, with agents that you ca
 - `fillerWords` uses `enabled`, `trigger.responseWaitMs` and `content.phrases` or `content.instructions`. Generated filler words use the agent's own LLM instead of `llm_provider`.
 - LLM `templateVariables` → `agent.withVariable()` for the definition and `values` on the session.
 - `withAdvancedFeatures()` and `withTools()` are removed. Set `tools` or `mcpServers` on the model vendor. RTM is always on, so `data_channel` is gone too.
+- Function tool names now allow only letters and digits (`get_weather` → `getWeather`), and each function tool needs a description and an `https://` URL.
 - `withParameters()` is removed. `enable_metrics`, `enable_error_message` and `speak` have no replacement.
 - `parameters.mllm_direct_audio`, which streams the caller's audio straight to the speech-to-speech model, has no v3 setting yet. Stay on v2.21 if you need it.
 - `pipelineId`, `preset`, `withSal()` and `skipPatterns` throw when you create a session. V3 has no equivalent.
