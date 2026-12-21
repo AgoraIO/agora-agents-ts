@@ -4,12 +4,15 @@ import {
     Agent,
     AgoraClient,
     Area,
+    IdempotencyKeyConflictError,
     OpenAI,
     SavedAgent,
     SensetimeAvatar,
     SpatiusAvatar,
     secretRef,
+    V3Error,
 } from "../../../src/index.js";
+import { cascadedAgent } from "./cascaded.js";
 
 const reply = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
@@ -74,28 +77,42 @@ describe("engineering public contract", () => {
         const fetch = vi.fn(async () => reply({}));
         const client = new AgoraClient({ area: Area.US, appId: "a".repeat(32), appCertificate: "b".repeat(32), fetch });
         await client.agents.get({ id: "a" });
-        expect(req(fetch).url).toBe(
-            `https://preview.ai.agora.io/conversational-ai/v1/projects/${"a".repeat(32)}/agents/a`,
-        );
+        expect(req(fetch).url).toBe(`https://agents.api.agora.io/v1/projects/${"a".repeat(32)}/agents/a`);
         expect(new Headers(req(fetch).init.headers).get("authorization")).toMatch(/^agora token=.+/);
     });
-    it.each(["secrets", "numbers"] as const)("rejects obsolete %s create idempotency arguments", async (resource) => {
+    it("rejects obsolete numbers create idempotency arguments", async () => {
         const { client, fetch } = setup();
-        const data =
-            resource === "secrets"
-                ? { name: "a", secrets: { k: "v" } }
-                : { number: "+123", sip_trunk: { hostname: "sip.example" } };
-        await expect((client[resource].create as any)({ ...data, idempotencyKey: "old" })).rejects.toThrow(
+        const data = { number: "+123", sip_trunk: { hostname: "sip.example" } };
+        await expect((client.numbers.create as any)({ ...data, idempotencyKey: "old" })).rejects.toThrow(
             "idempotencyKey",
         );
-        await expect((client[resource].create as any)(data, { headers: { "Idempotency-Key": "old" } })).rejects.toThrow(
+        await expect((client.numbers.create as any)(data, { headers: { "Idempotency-Key": "old" } })).rejects.toThrow(
             "Idempotency-Key",
         );
         expect(fetch).not.toHaveBeenCalled();
     });
+    it("sends an optional Idempotency-Key header on secret set creation and surfaces key conflicts", async () => {
+        const { client, fetch } = setup([
+            reply({ name: "a", keys: ["k"], create_ts: 1, update_ts: 1 }, 201),
+            reply({ detail: "duplicate", reason: "IdempotencyKeyConflict" }, 409),
+        ]);
+        await client.secrets.create({ name: "a", secrets: { k: "v" }, idempotencyKey: "secret-key-1" });
+        expect(new Headers(req(fetch).init.headers).get("Idempotency-Key")).toBe("secret-key-1");
+        expect(body(fetch)).toEqual({ name: "a", secrets: { k: "v" } });
+        const error = await client.secrets
+            .create({ name: "a", secrets: { k: "v" }, idempotencyKey: "secret-key-1" })
+            .catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(IdempotencyKeyConflictError);
+        expect(error).toBeInstanceOf(V3Error);
+        expect(error).toMatchObject({ statusCode: 409, reason: "IdempotencyKeyConflict", detail: "duplicate" });
+        await expect(
+            client.secrets.create({ name: "a", secrets: { k: "v" }, idempotencyKey: "has space" }),
+        ).rejects.toThrow("ASCII");
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
     it("omits managed endpoints while preserving BYOK URLs", async () => {
         const { client, fetch } = setup([reply(stored), reply(stored)]);
-        await new Agent({ client })
+        await cascadedAgent({ client })
             .withLlm({
                 toConfig: () => ({
                     vendor: "openai",
@@ -106,7 +123,7 @@ describe("engineering public contract", () => {
             .save();
         expect(body(fetch).pipeline.llm).not.toHaveProperty("url");
         expect(body(fetch).pipeline.llm.params ?? {}).not.toHaveProperty("url");
-        await new Agent({ client })
+        await cascadedAgent({ client })
             .withLlm(
                 new OpenAI({ apiKey: secretRef("prod", "key"), model: "gpt-4o-mini", url: "https://byok.example" }),
             )
@@ -124,7 +141,7 @@ describe("engineering public contract", () => {
                 spatiusAvatarId: "avatar",
             }),
         ];
-        for (const avatar of avatars) await new Agent({ client, avatar: avatar.toConfig() }).save();
+        for (const avatar of avatars) await cascadedAgent({ client, avatar: avatar.toConfig() }).save();
         expect(body(fetch).pipeline.avatar.credential).toEqual({
             mode: "byok",
             fields: { app_key: "$secrets.avatars.sense" },
@@ -139,7 +156,7 @@ describe("engineering public contract", () => {
             reply({ agent_session_id: "session", start_ts: 123, status: "RUNNING" }),
             reply({}),
         ]);
-        const session = new Agent({ client })
+        const session = cascadedAgent({ client })
             .withLlm(
                 new OpenAI({
                     apiKey: secretRef("set", "key"),
@@ -203,14 +220,18 @@ describe("engineering public contract", () => {
         const result = await client.sessions
             .start({ agent_id: "saved", transport: { type: "rtc", channel: "r", uid: "1", subscribe_uids: ["2"] } })
             .withRawResponse();
-        expect(result.data).toEqual({ agent_session_id: "s", create_ts: 42, status: "RUNNING" });
+        expect(result.data).toEqual({
+            agent_session_id: "s",
+            create_ts: 42,
+            status: "running",
+            stop_ts: null,
+            failure: null,
+        });
         expect(result.rawResponse.status).toBe(201);
         expect(result.rawResponse.headers.get("Idempotent-Replayed")).toBe("true");
     });
     it.each([
-        [404, "TaskNotFound", "error"],
-        [409, "TaskConflict", "stopping"],
-        [409, "TaskNotRunning", "stopped"],
+        [404, "NotFound", "error"],
         [409, "Other", "error"],
     ] as const)("propagates stop errors %s even from STARTING", async (status, reason, expected) => {
         const { client } = setup([reply(stored), reply(start), reply({ reason }, status)]);
@@ -262,7 +283,7 @@ describe("engineering public contract", () => {
             const fetch = vi.fn(async () => reply({}));
             const client = new AgoraClient({ area: Area.US, appId: "app", authToken: "token", fetch, ...extra });
             await client.agents.get({ id: "a" });
-            expect(req(fetch).url).toBe("https://preview.ai.agora.io/conversational-ai/v1/projects/app/agents/a");
+            expect(req(fetch).url).toBe("https://agents.api.agora.io/v1/projects/app/agents/a");
         } finally {
             vi.unstubAllEnvs();
         }
@@ -286,6 +307,21 @@ describe("engineering public contract", () => {
         } finally {
             vi.unstubAllEnvs();
         }
+    });
+    it.each([
+        ["https://preview.ai.agora.io", "https://preview.ai.agora.io/conversational-ai/v1/projects/app/agents/a"],
+        ["https://agents.api.agora.io", "https://agents.api.agora.io/v1/projects/app/agents/a"],
+    ])("maps the explicit origin %s to its API path", async (baseUrl, expected) => {
+        const fetch = vi.fn(async () => reply({}));
+        const client = new AgoraClient({ area: Area.US, appId: "app", authToken: "token", fetch, v3: { baseUrl } });
+        await client.agents.get({ id: "a" });
+        expect(req(fetch).url).toBe(expected);
+    });
+    it.each([undefined, Area.US, Area.EU, Area.AP])("uses the production endpoint for area %s", async (area) => {
+        const fetch = vi.fn(async () => reply({}));
+        const client = new AgoraClient({ area, appId: "app", authToken: "token", fetch });
+        await client.agents.get({ id: "a" });
+        expect(req(fetch).url).toBe("https://agents.api.agora.io/v1/projects/app/agents/a");
     });
     it("lets a nonblank environment origin apply when the option is blank", async () => {
         vi.stubEnv("AGORA_AGENTS_V3_BASE_URL", "https://env.example");
@@ -331,8 +367,8 @@ describe("engineering public contract", () => {
         { remoteUids: [] },
         { remoteUids: ["2", "3"] },
         { maxDuration: 0 },
-        { maxDuration: 3601 },
-        { idleTimeout: 3601 },
+        { maxDuration: 259201 },
+        { idleTimeout: 259201 },
         { gracefulStop: { timeout_ms: 120001 } },
         { clientReference: "old" },
     ])("rejects unsupported/invalid session options", (extra) => {

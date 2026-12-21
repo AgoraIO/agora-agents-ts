@@ -3,6 +3,7 @@ import { Area } from "../core/domain/index.js";
 import type { WithRawResponse } from "../core/fetcher/RawResponse.js";
 import { contract } from "../v3/contract.js";
 import { PreconditionFailedError, registerV3ErrorClass, V3Error, V3ValidationError } from "../v3/errors.js";
+import { previewProviders } from "../v3/preview-features.js";
 import type * as V3 from "../v3/types.js";
 import type { Agent, AgentOptions } from "./Agent.js";
 import type { AgentSession } from "./AgentSession.js";
@@ -118,6 +119,8 @@ export function toV3Module(
             "vendor",
             "url",
             "model",
+            "headers",
+            "max_history",
             "turn_detection",
             "input_modalities",
             "output_modalities",
@@ -167,17 +170,19 @@ export function toV3Module(
                     ? { adc_credentials_string: ["adc_credentials_string", "api_key"] }
                     : c.vendor === "google" && kind === "tts"
                       ? { credentials: ["credentials", "adc_credentials_string", "api_key"] }
-                      : c.vendor === "sarvam" && kind === "tts"
-                        ? { api_subscription_key: ["api_subscription_key", "api_key"] }
-                        : (kind === "asr" && ["microsoft", "speechmatics"].includes(c.vendor)) ||
-                            (kind === "tts" &&
-                                ["elevenlabs", "microsoft", "minimax", "minimax_duplex"].includes(c.vendor))
-                          ? { key: ["key", "api_key"] }
-                          : kind === "avatar" && c.vendor === "sensetime"
-                            ? { app_key: ["app_key", "api_key"] }
-                            : kind === "avatar" && c.vendor === "spatius"
-                              ? { spatius_api_key: ["spatius_api_key", "api_key"] }
-                              : { api_key: ["api_key", "key"] };
+                      : c.vendor === "tencent" && kind === "tts"
+                        ? { secret_id: ["secret_id"], secret_key: ["secret_key"] }
+                        : c.vendor === "sarvam" && kind === "tts"
+                          ? { api_subscription_key: ["api_subscription_key", "api_key"] }
+                          : (kind === "asr" && ["microsoft", "speechmatics"].includes(c.vendor)) ||
+                              (kind === "tts" &&
+                                  ["elevenlabs", "microsoft", "minimax", "minimax_duplex"].includes(c.vendor))
+                            ? { key: ["key", "api_key"] }
+                            : kind === "avatar" && c.vendor === "sensetime"
+                              ? { app_key: ["app_key", "api_key"] }
+                              : kind === "avatar" && c.vendor === "spatius"
+                                ? { spatius_api_key: ["spatius_api_key", "api_key"] }
+                                : { api_key: ["api_key", "key"] };
     if (kind === "mllm" && c.vendor === "vertexai" && params.adc_credentials_string !== undefined) {
         fields.adc_credentials_string = params.adc_credentials_string;
         delete params.adc_credentials_string;
@@ -197,6 +202,7 @@ export function toV3Module(
         "aws_access_key_id",
         "aws_secret_access_key",
         "access_key",
+        "secret_id",
         "secret_key",
         "access_key_id",
         "secret_access_key",
@@ -250,9 +256,11 @@ export function toV3Module(
         errors.push(`${path}.skip_patterns`);
     }
     if (kind === "mllm") {
-        const turn = result.turn_detection;
-        if (turn?.mode) result.turn_detection = { ...turn[turn.mode + "_config"], type: turn.mode };
-        if (Object.keys(fields).length !== 1) errors.push("pipeline.mllm.credential");
+        // Realtime turn detection belongs to the pipeline; buildV3Agent moves it there.
+        if (result.turn_detection !== undefined) result.turn_detection = realtimeTurns(result.turn_detection, errors);
+        const fieldCount = Object.keys(fields).length;
+        const knownGaMllm = ["openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai"].includes(c.vendor);
+        if (knownGaMllm ? fieldCount !== 1 : fieldCount === 0) errors.push("pipeline.mllm.credential");
         if (["gemini", "vertexai"].includes(c.vendor) || !result.url) delete result.url;
         if (c.vendor === "azure" && !result.url) errors.push("pipeline.mllm.url");
     }
@@ -298,6 +306,25 @@ function turns(c: Map, errors: string[]): Map {
     }
     const wait = c.endOfSpeech?.maxWaitMs;
     if (wait !== undefined && wait !== -1 && wait < 500) errors.push("turnDetection.end_of_speech.max_wait_ms");
+    return result;
+}
+const SENSITIVITY: Record<string, string> = {
+    START_SENSITIVITY_HIGH: "high",
+    START_SENSITIVITY_LOW: "low",
+    END_SENSITIVITY_HIGH: "high",
+    END_SENSITIVITY_LOW: "low",
+};
+/** Map a v2 `{mode, <mode>_config}` MLLM turn detection, or a v3 `{type}` value, to `RealtimeTurnDetection`. */
+function realtimeTurns(value: unknown, errors: string[]): Map | undefined {
+    if (!object(value)) {
+        errors.push("pipeline.turn_detection");
+        return undefined;
+    }
+    const turn = value as Map;
+    if (!turn.mode && !turn.type) errors.push("pipeline.turn_detection.type");
+    const result: Map = turn.mode ? { ...turn[`${turn.mode}_config`], type: turn.mode } : { ...turn };
+    for (const key of ["start_of_speech_sensitivity", "end_of_speech_sensitivity"])
+        if (typeof result[key] === "string") result[key] = SENSITIVITY[result[key]] ?? result[key].toLowerCase();
     return result;
 }
 function validateContract(value: any, schema: any, path: string): string[] {
@@ -370,10 +397,23 @@ function validateContract(value: any, schema: any, path: string): string[] {
     }
     if (schema.type === "object" || schema.properties) {
         if (!object(value)) return [path];
+        const entries = Object.entries(value);
+        if (
+            (schema.minProperties !== undefined && entries.length < schema.minProperties) ||
+            (schema.maxProperties !== undefined && entries.length > schema.maxProperties)
+        )
+            return [path];
         const errors = (schema.required ?? [])
             .filter((k: string) => value[k] === undefined)
             .map((k: string) => `${path}.${k}`);
-        for (const [key, v] of Object.entries(value)) {
+        for (const [key, needed] of Object.entries<string[]>(schema.dependentRequired ?? {}))
+            if (key in value) errors.push(...needed.filter((k) => !(k in value)).map((k) => `${path}.${k}`));
+        for (const [key, v] of entries) {
+            if (
+                schema.propertyNames &&
+                validateContract(key, { type: "string", ...schema.propertyNames }, `${path}.${key}`).length
+            )
+                errors.push(`${path}.${key}`);
             const child =
                 schema.properties?.[key] ??
                 Object.entries(schema.patternProperties ?? {}).find(([pattern]) => new RegExp(pattern).test(key))?.[1];
@@ -386,19 +426,31 @@ function validateContract(value: any, schema: any, path: string): string[] {
     }
     return [];
 }
+/** An update may contain only the changed stages, so stand in for the ones that stay as saved. */
+function withSavedStages<T extends { pipeline?: unknown }>(agent: T): T {
+    if ((agent.pipeline as Map | undefined)?.mode !== "cascaded") return agent;
+    const saved = { vendor: "openai", credential: { mode: "managed" } };
+    return { ...agent, pipeline: { llm: saved, tts: saved, ...(agent.pipeline as Map) } };
+}
+/** Build the request body. Set `update` when it becomes a merge patch for a saved agent. */
 export function buildV3Agent(
     config: Config,
     variables: Record<string, VariableDefinition>,
     name: string,
+    update = false,
 ): V3.AgentCreateRequest {
     const errors: string[] = [];
     for (const key of ["sal", "pipelineId"] as const) if (config[key] !== undefined) errors.push(key);
     if ("parameters" in config) errors.push("parameters");
     const pipeline: Map = { mode: config.mllm ? "realtime" : "cascaded" };
     if (config.mllm) {
-        if (config.stt || config.llm || config.tts || config.turnDetection || config.silence)
-            throw new UnsupportedFieldError(["realtime cannot include cascaded stages, turn detection or silence"]);
-        pipeline.mllm = toV3Module(config.mllm, "mllm", errors);
+        if (config.stt || config.llm || config.tts || config.turnDetection)
+            throw new UnsupportedFieldError([
+                "realtime cannot include cascaded stages or cascaded turn detection; configure turn detection on the MLLM vendor",
+            ]);
+        const { turn_detection: turnDetection, ...mllm } = toV3Module(config.mllm, "mllm", errors);
+        pipeline.mllm = mllm;
+        if (turnDetection !== undefined) pipeline.turn_detection = turnDetection;
     }
     for (const [key, kind] of [
         ["stt", "asr"],
@@ -470,7 +522,18 @@ export function buildV3Agent(
     }
     if (Object.keys(pipeline).length === 1) delete body.pipeline;
     const { agent_name: _agentName, ...inline } = body;
-    errors.push(...validateContract(inline, { $ref: "#/components/schemas/PublicAgentInput" }, "agent"));
+    const missing = ["llm", "tts"].filter((stage) => body.pipeline?.mode === "cascaded" && !(stage in pipeline));
+    if (missing.length && !update && !errors.length)
+        throw new V3ValidationError(
+            `A cascaded agent needs an LLM and a TTS vendor. Missing: ${missing.join(", ")}. Add ${missing.map((stage) => (stage === "llm" ? "withLlm()" : "withTts()")).join(" and ")}.`,
+        );
+    errors.push(
+        ...validateContract(
+            update ? withSavedStages(inline) : inline,
+            { $ref: "#/components/schemas/PublicAgentInput" },
+            "agent",
+        ),
+    );
     if (errors.length) throw new UnsupportedFieldError([...new Set(errors)]);
     return body as V3.AgentCreateRequest;
 }
@@ -486,6 +549,7 @@ function credentialFieldNames(kind: string, vendor?: string): string[] {
     if (kind === "mllm" && vendor === "vertexai") return ["api_key", "adc_credentials_string"];
     if (kind === "asr" && vendor === "google") return ["adc_credentials_string"];
     if (kind === "tts" && vendor === "google") return ["credentials"];
+    if (kind === "tts" && vendor === "tencent") return ["secret_id", "secret_key"];
     if (kind === "tts" && vendor === "sarvam") return ["api_subscription_key"];
     if (
         (kind === "asr" && ["microsoft", "speechmatics"].includes(vendor ?? "")) ||
@@ -504,33 +568,53 @@ export function savePatch(previous: V3.AgentResponse, desired: V3.AgentCreateReq
         for (const [key, value] of Object.entries(old)) {
             // Resolved credentials contain read-only metadata; never echo or diff it.
             if (key === "credential" && module) continue;
-            if (
-                path === "pipeline" &&
-                (next.mode === "realtime"
-                    ? ["asr", "llm", "tts", "turn_detection", "silence_config"].includes(key)
-                    : key === "mllm")
-            )
-                continue;
-            if (!(key in next)) result[key] = null;
-            else if (object(value) && object(next[key]))
+            // ResolvedTts.model is a read-only response field; TtsPatch rejects top-level model.
+            if (path === "pipeline.tts" && key === "model") continue;
+            // The pipeline is optional but non-nullable: omitting it keeps the saved pipeline.
+            if (path === "" && key === "pipeline" && !(key in next)) continue;
+            if (path === "pipeline") {
+                // A cascaded pipeline always has these stages, so leaving one out keeps the saved one.
+                if (["llm", "tts"].includes(key) && !(key in next)) continue;
+                if (next.mode === "realtime" ? ["asr", "llm", "tts"].includes(key) : key === "mllm") continue;
+                // A mode switch changes the shape of turn and silence settings, and each realtime
+                // turn-detection type has its own fields, which the server clears when the type
+                // changes. Send only the new settings in those cases.
+                const switched = old.mode !== undefined && next.mode !== undefined && old.mode !== next.mode;
+                const retyped =
+                    next.mode === "realtime" && object(value) && object(next[key]) && value.type !== next[key].type;
+                if ((key === "turn_detection" && (switched || retyped)) || (key === "silence_config" && switched)) {
+                    if (!(key in next)) result[key] = null;
+                    continue;
+                }
+            }
+            // A field that is already null needs no clearing.
+            if (!(key in next)) {
+                if (value !== null) result[key] = null;
+            } else if (object(value) && object(next[key]))
                 result[key] = merge(value, next[key], path ? `${path}.${key}` : key);
         }
-        if (module && object(next.credential))
-            result.credential = {
-                ...next.credential,
-                ...(next.credential.mode === "managed"
-                    ? { fields: null }
-                    : {
-                          fields: {
-                              ...Object.fromEntries(
-                                  credentialFieldNames(path.split(".")[1]!, old.vendor)
-                                      .filter((key) => !(key in next.credential.fields))
-                                      .map((key) => [key, null]),
-                              ),
-                              ...next.credential.fields,
-                          },
-                      }),
-            };
+        // Provider headers are write-only, so the saved agent never shows them. Clear any that the new
+        // configuration doesn't set, so they can't reach a different provider.
+        if (/^pipeline\.(llm|tts|mllm)$/.test(path) && !("headers" in next)) result.headers = null;
+        if (module && object(next.credential)) {
+            if (next.credential.mode === "managed") {
+                // Managed credentials have no fields. The v3 API rejects "fields": null on
+                // PATCH /agents/{id}; {"mode":"managed"} replaces a previous BYOK credential whole.
+                const { fields: _fields, ...managed } = next.credential;
+                result.credential = managed;
+            } else
+                result.credential = {
+                    ...next.credential,
+                    fields: {
+                        ...Object.fromEntries(
+                            credentialFieldNames(path.split(".")[1]!, old.vendor)
+                                .filter((key) => !(key in next.credential.fields))
+                                .map((key) => [key, null]),
+                        ),
+                        ...next.credential.fields,
+                    },
+                };
+        }
         return result;
     };
     return merge(Object.fromEntries(Object.entries(previous).filter(([key]) => mutable.includes(key))), desired);
@@ -552,7 +636,16 @@ export async function saveAgent(
     body: V3.AgentCreateRequest,
     options: SaveOptions,
 ): Promise<SavedAgent> {
-    const invalid = validateContract(body, contract.AgentRequest_AgentCreateInput, "agent");
+    const [preview] = previewProviders(body.pipeline);
+    if (preview)
+        throw new V3ValidationError(
+            `${preview.name} is currently available for ephemeral sessions only. Use agent.createSession() to start a session without saving the agent.`,
+        );
+    const invalid = validateContract(
+        options.agentId === undefined ? body : withSavedStages(body),
+        contract.AgentRequest_AgentCreateInput,
+        "agent",
+    );
     if (invalid.length) throw new UnsupportedFieldError(invalid);
     for (const [kind, module] of Object.entries(body.pipeline ?? {})) {
         if (object(module) && "credential" in module && module.credential?.mode === "byok") {
@@ -576,9 +669,12 @@ export async function saveAgent(
     return new SavedAgent(client, response.data, etag(response));
 }
 export interface AssignNumberOptions {
+    /** Maximum call length in seconds, converted to `max_call_duration_ms`. Use either this or `maxCallDurationMs`. */
     maxCallDurationSeconds?: number;
+    /** Maximum call length in milliseconds (1000–259200000). */
+    maxCallDurationMs?: number;
     maxSilenceDurationMs?: number;
-    /** Full inbound policy, including end_call. Named duration options take precedence. */
+    /** Full inbound policy, including end_call and transfer rules. Named duration options take precedence. */
     callPolicy?: V3.InboundCallPolicy;
 }
 type DeepReadonly<T> = { readonly [K in keyof T]: DeepReadonly<T[K]> };
@@ -642,7 +738,7 @@ export class SavedAgent {
     async listNumbers(): Promise<V3.NumberResponse[]> {
         const assigned: V3.NumberResponse[] = [];
         for await (const number of this.client.numbers.listAll({ limit: 100 })) {
-            if (number.inbound?.agent === this.id) assigned.push(number);
+            if (number.inbound?.agent_id === this.id) assigned.push(number);
         }
         return assigned;
     }
@@ -657,9 +753,17 @@ export class SavedAgent {
         agent: string | null,
         options: AssignNumberOptions = {},
     ): Promise<V3.NumberResponse> {
+        if (options.maxCallDurationSeconds !== undefined && options.maxCallDurationMs !== undefined)
+            throw new V3ValidationError("Use maxCallDurationSeconds or maxCallDurationMs, not both");
+        const seconds = options.maxCallDurationSeconds;
+        if (seconds !== undefined && (!Number.isFinite(seconds) || seconds <= 0))
+            throw new V3ValidationError("maxCallDurationSeconds must be a positive number");
         const policy = clean({
             ...options.callPolicy,
-            max_call_duration_seconds: options.maxCallDurationSeconds ?? options.callPolicy?.max_call_duration_seconds,
+            max_call_duration_ms:
+                options.maxCallDurationMs ??
+                (seconds === undefined ? undefined : Math.round(seconds * 1000)) ??
+                options.callPolicy?.max_call_duration_ms,
             max_silence_duration_ms: options.maxSilenceDurationMs ?? options.callPolicy?.max_silence_duration_ms,
         });
         let id: string | undefined;
@@ -678,12 +782,29 @@ export class SavedAgent {
         if (!id) throw new V3ValidationError("Number assignment requires a number_id");
         for (let attempt = 0; ; attempt++) {
             const current = await this.client.numbers.get({ id }).withRawResponse();
+            if (agent === null) {
+                const currentInbound = current.data.inbound as
+                    | { agent_id?: string | null; agent?: string | null }
+                    | null
+                    | undefined;
+                const assigned = currentInbound?.agent_id ?? currentInbound?.agent ?? null;
+                if (assigned !== null && assigned !== this.id) {
+                    throw new PreconditionFailedError(
+                        {
+                            reason: "PreconditionFailed",
+                            detail: `Number ${id} is assigned to agent ${assigned}, not ${this.id}`,
+                        },
+                        current.rawResponse,
+                        () => this.client.numbers.get({ id }),
+                    );
+                }
+            }
             try {
                 return await this.client.numbers.update({
                     id,
                     ifMatch: etag(current),
                     inbound: {
-                        agent,
+                        agent_id: agent,
                         ...(agent !== null ? { call_policy: policy } : {}),
                     },
                 });

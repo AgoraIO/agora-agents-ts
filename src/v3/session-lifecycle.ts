@@ -1,11 +1,13 @@
-/** Public contract corrections from engineering's v3-open-questions-reply.md (2026-10-27).
- * Generated schema remains intact; this adapter corrects statuses, timestamps and headers.
+/** Session lifecycle and action adapter for the v3 API contract.
+ * Generated schema remains intact; this adapter validates requests, normalizes rollout start
+ * responses (uppercase statuses, `created_at`) to the v3 `Session` and exposes the
+ * `:stop`, `:speak`, `:inject` and `:interrupt` actions.
  */
 import type { BaseRequestOptions } from "../BaseClient.js";
 import type { HttpResponsePromise } from "../core/fetcher/HttpResponsePromise.js";
 import { HttpResponsePromise as ResponsePromise } from "../core/fetcher/HttpResponsePromise.js";
 import type { RawResponse } from "../core/fetcher/RawResponse.js";
-import { V3Error, V3ValidationError } from "./errors.js";
+import { V3ConnectionError, V3Error, V3ValidationError } from "./errors.js";
 import type * as Schema from "./session-schema.js";
 import { omit, segment, type V3Transport, validateIdempotencyKey } from "./transport.js";
 
@@ -26,30 +28,118 @@ export type EphemeralSessionStartRequest = Omit<
     transport: SessionTransport;
     idempotencyKey?: string;
 };
-export interface SessionStartResponse {
-    agent_session_id: string;
-    status: "STARTING" | "RUNNING";
-    create_ts: number;
+/** Body of `POST /sessions/{agent_session_id}:speak`. */
+export type SessionSpeakRequest = Schema.SpeakActionRequest;
+/** Body of `POST /sessions/{agent_session_id}:inject`. */
+export type SessionInjectRequest = Schema.InjectActionRequest;
+
+const SESSION_STATUSES: readonly Schema.SessionStatus[] = [
+    "idle",
+    "starting",
+    "running",
+    "stopping",
+    "stopped",
+    "failed",
+];
+const BUSY = ["interrupt", "queue", "drop"];
+const INTERRUPTION = ["inherit", "off"];
+const MAX_UID = 2147483647;
+
+function utf8Length(value: string): number {
+    return new TextEncoder().encode(value).length;
 }
-export function normalizeSessionStart(value: unknown, rawResponse: RawResponse): SessionStartResponse {
+function plainObject(value: unknown): value is Record<string, unknown> {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function onlyKeys(value: Record<string, unknown>, allowed: string[], label: string): void {
+    for (const key of Object.keys(value))
+        if (!allowed.includes(key)) throw new V3ValidationError(`${label} does not accept ${key}`);
+}
+
+/** Lowercase a session status, accepting the rollout's uppercase spelling. */
+export function normalizeSessionStatus(value: unknown): Schema.SessionStatus | undefined {
+    const status = typeof value === "string" ? value.toLowerCase() : undefined;
+    return SESSION_STATUSES.includes(status as Schema.SessionStatus) ? (status as Schema.SessionStatus) : undefined;
+}
+
+/** The session no longer exists or has ended. A 404 for the route itself says nothing about the session. */
+export function isSessionEnded(error: unknown): boolean {
+    if (!(error instanceof V3Error)) return false;
+    if (error.statusCode === 404) return error.reason === undefined || error.reason === "TaskNotFound";
+    return error.statusCode === 409 && error.reason === "TaskNotRunning";
+}
+
+/** A stop request found the session already stopping. */
+export function isSessionStopping(error: unknown): boolean {
+    return error instanceof V3Error && error.statusCode === 409 && error.reason === "TaskConflict";
+}
+
+/** The start request failed without telling us whether the service created a session. */
+export function isAmbiguousStart(error: unknown): boolean {
+    if (error instanceof V3ConnectionError) return true;
+    return error instanceof V3Error && (error.statusCode === 504 || error.statusCode < 300);
+}
+
+export function normalizeSessionStart(value: unknown, rawResponse: RawResponse): Schema.SessionStartResponse {
     const data = value as Record<string, unknown>;
-    const status = typeof data?.status === "string" ? data.status.toUpperCase() : "";
-    const timestamp = data?.create_ts ?? data?.created_at;
-    if (
-        !data ||
-        typeof data.agent_session_id !== "string" ||
-        !data.agent_session_id.trim() ||
-        !["STARTING", "RUNNING"].includes(status) ||
-        typeof timestamp !== "number" ||
-        !Number.isInteger(timestamp) ||
-        timestamp < 0
-    )
-        throw new V3Error(rawResponse.status, value, rawResponse, { message: "Invalid session start response" });
+    // The session exists once the response names it. Rejecting any other field would lose the only
+    // handle to it, so unknown statuses and unexpected timestamps pass through unchanged.
+    if (!data || typeof data.agent_session_id !== "string" || !data.agent_session_id.trim())
+        throw new V3Error(rawResponse.status, value, rawResponse, {
+            message: "Session start response is missing agent_session_id",
+        });
+    const { created_at: _createdAt, ...rest } = data;
     return {
+        ...rest,
         agent_session_id: data.agent_session_id,
-        status: status as SessionStartResponse["status"],
-        create_ts: timestamp,
-    };
+        status: normalizeSessionStatus(data.status) ?? data.status,
+        create_ts: data.create_ts ?? data.created_at,
+        stop_ts: (data.stop_ts as number | null | undefined) ?? null,
+        failure: (data.failure as Schema.Failure | null | undefined) ?? null,
+    } as Schema.SessionStartResponse;
+}
+
+export function validateSpeak(request: SessionSpeakRequest): void {
+    if (!plainObject(request)) throw new V3ValidationError("speak requires a request object");
+    onlyKeys(request, ["text", "if_busy", "interruption"], "speak");
+    if (typeof request.text !== "string" || !/\S/.test(request.text))
+        throw new V3ValidationError("speak text must not be blank");
+    if (utf8Length(request.text) > 512) throw new V3ValidationError("speak text must be at most 512 UTF-8 bytes");
+    if (request.if_busy !== undefined && !BUSY.includes(request.if_busy))
+        throw new V3ValidationError("speak if_busy must be interrupt, queue or drop");
+    if (request.interruption !== undefined && !INTERRUPTION.includes(request.interruption))
+        throw new V3ValidationError("interruption must be inherit or off");
+}
+
+export function validateInject(request: SessionInjectRequest): void {
+    if (!plainObject(request)) throw new V3ValidationError("inject requires a request object");
+    onlyKeys(request, ["messages", "if_busy", "interruption"], "inject");
+    const messages = request.messages as unknown;
+    if (!Array.isArray(messages) || messages.length !== 1)
+        throw new V3ValidationError("inject requires exactly one user message");
+    const [message] = messages as unknown[];
+    if (!plainObject(message)) throw new V3ValidationError("inject requires exactly one user message");
+    onlyKeys(message, ["role", "content"], "inject message");
+    if (message.role !== "user") throw new V3ValidationError("inject message role must be user");
+    if (typeof message.content !== "string" || !/\S/.test(message.content))
+        throw new V3ValidationError("inject message content must not be blank");
+    const busy = request.if_busy as unknown;
+    if (busy !== undefined) {
+        if (typeof busy === "string") {
+            if (!BUSY.includes(busy)) throw new V3ValidationError("inject if_busy must be interrupt, queue or drop");
+        } else if (plainObject(busy)) {
+            onlyKeys(busy, ["listening", "thinking", "speaking"], "inject if_busy");
+            for (const [state, allowed] of [
+                ["listening", [...BUSY, "merge"]],
+                ["thinking", BUSY],
+                ["speaking", BUSY],
+            ] as const)
+                if (busy[state] !== undefined && !allowed.includes(busy[state] as string))
+                    throw new V3ValidationError(`inject if_busy.${state} must be one of ${allowed.join(", ")}`);
+        } else throw new V3ValidationError("inject if_busy must be a policy string or per-state object");
+    }
+    if (request.interruption !== undefined && !INTERRUPTION.includes(request.interruption))
+        throw new V3ValidationError("interruption must be inherit or off");
 }
 function range(value: number | undefined, min: number, max: number, field: string): void {
     if (value !== undefined && (!Number.isInteger(value) || value < min || value > max))
@@ -63,11 +153,11 @@ export function validateSessionStart(request: SessionStartRequest | EphemeralSes
     if (request.idempotencyKey !== undefined) validateIdempotencyKey(request.idempotencyKey);
     const transport = request.transport;
     if (transport.type === "rtc") {
-        if (!transport.channel || [...transport.channel].length > 256)
-            throw new V3ValidationError("channel must contain 1–256 characters");
+        if (typeof transport.channel !== "string" || !transport.channel || utf8Length(transport.channel) > 64)
+            throw new V3ValidationError("channel must contain 1–64 UTF-8 bytes");
         const validUid = (value: unknown, min: number) =>
             typeof value === "number"
-                ? Number.isInteger(value) && value >= min && value <= 4294967295
+                ? Number.isInteger(value) && value >= min && value <= MAX_UID
                 : typeof value === "string" && !!value.trim() && [...value].length <= 255;
         if (transport.uid !== undefined && !validUid(transport.uid, 0)) throw new V3ValidationError("Invalid RTC uid");
         if (
@@ -140,7 +230,7 @@ export class SessionLifecycleResource {
         path: string,
         request: { appid?: string } & (SessionStartRequest | EphemeralSessionStartRequest),
         options?: BaseRequestOptions,
-    ): HttpResponsePromise<SessionStartResponse> {
+    ): HttpResponsePromise<Schema.SessionStartResponse> {
         validateSessionStart(request);
         const raw = this.transport.request<unknown>(
             "POST",
@@ -158,17 +248,19 @@ export class SessionLifecycleResource {
             })),
         );
     }
+    /** Start a saved agent. Returns the created `Session` (HTTP 201). */
     start(
         request: { appid?: string } & SessionStartRequest,
         options?: BaseRequestOptions,
-    ): HttpResponsePromise<SessionStartResponse> {
+    ): HttpResponsePromise<Schema.SessionStartResponse> {
         segment(request.agent_id);
         return this.startRequest("/sessions", request, options);
     }
+    /** Start an inline agent configuration. Returns the created `Session` (HTTP 201). */
     startEphemeral(
         request: { appid?: string } & EphemeralSessionStartRequest,
         options?: BaseRequestOptions,
-    ): HttpResponsePromise<SessionStartResponse> {
+    ): HttpResponsePromise<Schema.SessionStartResponse> {
         return this.startRequest("/sessions/ephemeral", request, options);
     }
     update(
@@ -185,15 +277,49 @@ export class SessionLifecycleResource {
             options,
         );
     }
+    /** Request an asynchronous stop with no body. The returned session can still be `stopping`. */
     stop(
         request: { appid?: string; agentSessionId: string },
         options?: BaseRequestOptions,
     ): HttpResponsePromise<Schema.SessionStopResponse> {
-        return this.transport.request(
+        return this.action("stop", request, undefined, options);
+    }
+    /** Speak literal text through the agent's voice without calling the LLM (cascaded pipelines). */
+    speak(
+        request: { appid?: string; agentSessionId: string } & SessionSpeakRequest,
+        options?: BaseRequestOptions,
+    ): HttpResponsePromise<Schema.SessionActionReceipt> {
+        segment(request.agentSessionId);
+        validateSpeak(omit(request, ["appid", "agentSessionId"]) as SessionSpeakRequest);
+        return this.action("speak", request, omit(request, ["appid", "agentSessionId"]), options);
+    }
+    /** Submit one user message to the running conversation and speak the model's reply. */
+    inject(
+        request: { appid?: string; agentSessionId: string } & SessionInjectRequest,
+        options?: BaseRequestOptions,
+    ): HttpResponsePromise<Schema.SessionActionReceipt> {
+        segment(request.agentSessionId);
+        validateInject(omit(request, ["appid", "agentSessionId"]) as SessionInjectRequest);
+        return this.action("inject", request, omit(request, ["appid", "agentSessionId"]), options);
+    }
+    /** Stop current speech or response generation without ending the session. Sends no body. */
+    interrupt(
+        request: { appid?: string; agentSessionId: string },
+        options?: BaseRequestOptions,
+    ): HttpResponsePromise<Schema.SessionActionReceipt> {
+        return this.action("interrupt", request, undefined, options);
+    }
+    private action<T>(
+        name: "stop" | "speak" | "inject" | "interrupt",
+        request: { appid?: string; agentSessionId: string },
+        body: unknown,
+        options?: BaseRequestOptions,
+    ): HttpResponsePromise<T> {
+        return this.transport.request<T>(
             "POST",
-            `/sessions/${segment(request.agentSessionId)}:stop`,
+            `/sessions/${segment(request.agentSessionId)}:${name}`,
             request.appid,
-            undefined,
+            body,
             {},
             {},
             options,
@@ -204,7 +330,7 @@ export class SessionLifecycleResource {
 export function validateLifecycle(lifecycle?: Schema.Lifecycle | null): void {
     if ((lifecycle?.idle_timeout_ms ?? 0) > (lifecycle?.max_duration_ms ?? 300000))
         throw new V3ValidationError("idle_timeout_ms exceeds max_duration_ms");
-    range(lifecycle?.idle_timeout_ms, 0, 3600000, "idle_timeout_ms");
-    range(lifecycle?.max_duration_ms, 1000, 3600000, "max_duration_ms");
+    range(lifecycle?.idle_timeout_ms, 0, 259200000, "idle_timeout_ms");
+    range(lifecycle?.max_duration_ms, 1000, 259200000, "max_duration_ms");
     range(lifecycle?.graceful_stop?.timeout_ms, 0, 120000, "graceful_stop.timeout_ms");
 }

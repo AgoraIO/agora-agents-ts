@@ -21,6 +21,13 @@
 
 // Re-export the underlying client type for advanced usage
 export type { AgentsClient } from "../api/resources/agents/client/Client.js";
+// Early access providers.
+export type { PreviewFeature } from "../v3/preview-features.js";
+export {
+    PREVIEW_FEATURE_HEADER,
+    PreviewFeatures,
+    requiredPreviewFeatures,
+} from "../v3/preview-features.js";
 export type { AgentMessage, AgentOptions } from "./Agent.js";
 // Core classes
 export { Agent } from "./Agent.js";
@@ -28,8 +35,10 @@ export type {
     AgentSessionEvent,
     AgentSessionEventHandler,
     AgentSessionOptions,
+    AgentSessionStatus,
+    KnownAgentSessionStatus,
 } from "./AgentSession.js";
-export { AgentSession } from "./AgentSession.js";
+export { AgentSession, isKnownAgentSessionStatus } from "./AgentSession.js";
 // Vendor-specific avatar types with strict constraints
 export type {
     AkoolAvatarConfig,
@@ -92,16 +101,6 @@ export type {
     TtsPreset,
 } from "./presets.js";
 export { AgentPresets, normalizePresetInput } from "./presets.js";
-// Preview endpoint routing and feature-gating compatibility surface.
-export type { PreviewFeature, PreviewRoute } from "./preview/client.js";
-export {
-    createPreviewRoute,
-    PREVIEW_API_BASE_URL,
-    PREVIEW_FEATURE_HEADER,
-    PreviewFeatures,
-    previewRequestHeaders,
-    requiredPreviewFeatures,
-} from "./preview/client.js";
 export type {
     AvatarVendor,
     CNAvatarVendor,
@@ -175,6 +174,8 @@ export type {
     GradiumTts,
     GradiumTtsParams,
     GreetingOptions,
+    HistoryMessage,
+    InjectOptions,
     Labels,
     // Core configuration types
     LlmConfig,
@@ -210,6 +211,8 @@ export type {
     SarvamTtsParams,
     // Say/Speak types
     SayOptions,
+    SessionActionReceipt,
+    SessionHistory,
     SessionInfo,
     SessionListResponse,
     // Session types
@@ -374,7 +377,11 @@ export {
 export type {
     AzureOpenAIRealtimeOptions,
     AzureOpenAIRealtimeParams,
+    FishAudioRealtimeOptions,
+    GeminiLiveDuplexModel,
+    GeminiLiveDuplexOptions,
     GeminiLiveModel,
+    GeminiLiveModelSpec,
     GeminiLiveOptions,
     GeminiLiveVoice,
     GeminiPreviewVoice,
@@ -382,21 +389,37 @@ export type {
     OpenAIGPTLiveOptions,
     OpenAIRealtimeOptions,
     QwenOmniOptions,
+    RimePrismOptions,
+    SonioxOmnioModel,
+    SonioxOmnioOptions,
     VertexAIOptions,
     XaiGrokOptions,
 } from "./vendors/mllm.js";
 // MLLM vendor classes
 export {
     AzureOpenAIRealtime,
+    FISH_AUDIO_REALTIME_URL,
+    FishAudioRealtime,
+    FishAudioRealtimeModels,
+    GEMINI_LIVE_DUPLEX_URL,
+    GEMINI_LIVE_MODEL_TABLE,
     GEMINI_MLLM_DEFAULT_MODEL,
     GEMINI_MLLM_URL,
+    GEMINI_PREVIEW_MLLM_MODELS,
     GEMINI_PREVIEW_MLLM_URL,
     GeminiLive,
+    GeminiLiveDuplex,
+    GeminiLiveDuplexModels,
     GeminiLiveModels,
     GeminiThinkingLevels,
     OpenAIGPTLive,
     OpenAIRealtime,
     QwenOmni,
+    RIME_PRISM_URL,
+    RimePrism,
+    SONIOX_OMNIO_URL,
+    SonioxOmnio,
+    SonioxOmnioModels,
     VertexAI,
     XaiGrok,
 } from "./vendors/mllm.js";

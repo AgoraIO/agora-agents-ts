@@ -110,7 +110,7 @@ const stt = new DeepgramSTT({
 });
 ```
 
-> **Gemini 3.8 models** — `GeminiLive` uses the configured regional production endpoint for both 3.8 model IDs and does not add a preview feature header.
+> **Gemini 3.8 models** — `GeminiLive` uses the production endpoint for both 3.8 model IDs and does not add a preview feature header.
 
 ## MLLM vendors
 
@@ -147,6 +147,8 @@ See [MLLM Flow Guide](../guides/mllm-flow.md) for full examples.
 
 ## CN vendors (Chinese mainland)
 
+> The v3 API isn't available in mainland China yet. Use SDK v2.21 for the CN region.
+
 CN vendor classes use the same builder methods (`.withLlm()`, `.withStt()`, `.withTts()`, `.withMllm()`, `.withAvatar()`). `client.area` does not restrict which explicit vendor classes you can pass, and it also affects the default ASR vendor when `.withStt()` is omitted:
 
 - `Area.CN` defaults to `FengmingSTT`
@@ -160,7 +162,7 @@ CN vendor classes use the same builder methods (`.withLlm()`, `.withStt()`, `.wi
 | TTS | `GenericTTS` (shared with Global), `MiniMaxCNTTS`, `MicrosoftCNTTS`, `TencentTTS`, `CosyVoiceTTS`, `BytedanceDuplexTTS`, `StepFunTTS` |
 | Avatar | `SensetimeAvatar`, `SpatiusAvatar` |
 
-See [Regional Routing](../guides/regional-routing.md) and [Vendor Reference](../reference/vendors.md) for constructor options.
+See [Area and Endpoint](../guides/regional-routing.md) and [Vendor Reference](../reference/vendors.md) for constructor options.
 
 ## Avatar vendors
 
@@ -181,7 +183,7 @@ Avatars provide a visual representation for the agent. Several avatar vendors re
 | `SensetimeAvatar`  | SenseTime (CN)                              | Provider-defined         |
 | `SpatiusAvatar`    | Spatius (CN)                                | Provider-defined         |
 
-CN MLLM, LLM, STT, TTS, and avatar vendors (`QwenOmni`, `AliyunLLM`, `FengmingSTT`, `MiniMaxCNTTS`, `SensetimeAvatar`, `SpatiusAvatar`, …) are listed in [Vendor Reference](../reference/vendors.md) and [Regional Routing](../guides/regional-routing.md).
+CN MLLM, LLM, STT, TTS, and avatar vendors (`QwenOmni`, `AliyunLLM`, `FengmingSTT`, `MiniMaxCNTTS`, `SensetimeAvatar`, `SpatiusAvatar`, …) are listed in [Vendor Reference](../reference/vendors.md) and [Area and Endpoint](../guides/regional-routing.md).
 
 See [Avatar Integration](../guides/avatars.md) for full examples and the sample-rate constraint details.
 

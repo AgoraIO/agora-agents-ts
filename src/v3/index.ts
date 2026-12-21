@@ -8,6 +8,7 @@ import type { V3Transport } from "./transport.js";
 export type { AnyV3Error, V3ApiErrorOptions, V3ErrorCategory, V3ErrorOptions } from "./errors.js";
 export {
     AgoraV3Error,
+    IdempotencyKeyConflictError,
     PreconditionFailedError,
     V3ConfigurationError,
     V3ConnectionError,
@@ -17,6 +18,7 @@ export {
 } from "./errors.js";
 export * from "./resources.js";
 export * from "./transport.js";
+export type { HistoryMessage, SessionHistory } from "./types.js";
 export * as V3 from "./types.js";
 export class V3Client {
     readonly campaigns: CampaignsResource;

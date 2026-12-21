@@ -12,7 +12,7 @@ export type AgentResponse = {
     messages?: Array<Message> | null;
     greeting?: TextGreeting | null;
     variables?: { [key: string]: VariableDefinition } | null;
-    pipeline?: ResolvedCascadedPipeline | null;
+    pipeline?: (ResolvedCascadedPipeline | ResolvedRealtimePipeline) | null;
     filler_words?: FillerWords | null;
 };
 export type AsrInput = {
@@ -32,16 +32,20 @@ export type AvatarInput = {
 export type AvatarVendor = "akool" | "liveavatar" | "anam" | "sensetime" | "spatius" | "generic";
 export type CallPolicy = {
     max_ring_duration_ms?: number | null;
-    max_call_duration_seconds?: number | null;
+    max_call_duration_ms?: number | null;
     max_silence_duration_ms?: number | null;
     end_call?: SessionEndCallPolicy | null;
+    transfer_enabled?: boolean;
+    transfer?: Array<TransferRule> | null;
 };
 export type CallingDay = { weekday: "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun"; ranges: Array<TimeRange> };
 export type CampaignCallPolicy = {
     max_ring_duration_ms?: number | null;
-    max_call_duration_seconds?: number | null;
+    max_call_duration_ms?: number | null;
     max_silence_duration_ms?: number | null;
     end_call?: CampaignEndCallPolicy | null;
+    transfer_enabled?: boolean;
+    transfer?: Array<TransferRule> | null;
 };
 export type CampaignCounts = {
     contacts?: number;
@@ -87,7 +91,7 @@ export type CampaignResponse = {
     complete_ts?: number | null;
     failure?: CampaignFailure | null;
 };
-export type CampaignTransferPolicy = { phone_number: string; description: string };
+export type CampaignTransferPolicy = TransferRule;
 export type CampaignTransport = {
     type: "telephony";
     from: string | Array<string>;
@@ -105,8 +109,8 @@ export type CascadedPipelineInput = {
     avatar?: AvatarInput | null;
     turn_detection?: TurnDetection | null;
     asr?: AsrInput | null;
-    tts?: TtsInput | null;
-    llm?: LlmInput | null;
+    tts: TtsInput;
+    llm: LlmInput;
     silence_config?: SilenceConfig | null;
 };
 export type ContactInput = { phone: string; values?: { [key: string]: string | number | number | boolean } };
@@ -120,6 +124,7 @@ export type ErrorReason =
     | "UnknownSecretReference"
     | "NotImplemented"
     | "InvalidPermission"
+    | "HistoryDisabled"
     | "ServiceNotEnabled"
     | "AccountSuspended"
     | "TaskNotFound"
@@ -168,12 +173,14 @@ export type GeneratedFillerContent = { mode: "generated"; instructions: string; 
 export type GracefulStop = { enabled?: boolean; timeout_ms?: number };
 export type ImmediateSchedule = { mode: "immediate"; timezone?: string; days?: Array<CallingDay> };
 export type InboundCallPolicy = {
-    max_call_duration_seconds?: number | null;
+    max_call_duration_ms?: number | null;
     max_silence_duration_ms?: number | null;
     end_call?: InboundEndCallPolicy | null;
+    transfer_enabled?: boolean;
+    transfer?: Array<TransferRule> | null;
 };
-export type InboundInput = { agent: string | null; call_policy?: InboundCallPolicy | null };
-export type InboundOutput = { agent: string | null; call_policy?: InboundCallPolicy | null };
+export type InboundInput = { agent_id: string | null; call_policy?: InboundCallPolicy | null };
+export type InboundOutput = { agent_id: string | null; call_policy?: InboundCallPolicy | null };
 export type JSONObject = { [key: string]: JsonValue };
 export type JsonValue = unknown;
 export type KeywordInterruption = { mode: "keywords"; keywords: Array<string> };
@@ -188,8 +195,8 @@ export type LlmInput = {
     style?: string | null;
     model?: string | null;
     headers?: { [key: string]: string } | null;
-    input_modalities?: Array<string> | null;
-    output_modalities?: Array<string> | null;
+    input_modalities?: Array<"text" | "image" | "audio"> | null;
+    output_modalities?: Array<"text" | "audio"> | null;
     max_history?: number | null;
     failure_message?: string | null;
 };
@@ -234,7 +241,7 @@ export type PublicAgentInput = {
     messages?: Array<Message> | null;
     greeting?: TextGreeting | null;
     variables?: { [key: string]: VariableDefinition } | null;
-    pipeline?: CascadedPipelineInput | RealtimePipeline | null;
+    pipeline?: CascadedPipelineInput | RealtimePipeline;
     filler_words?: FillerWords | null;
 };
 export type PublicByokCredential = { mode: "byok"; fields?: { [key: string]: string } };
@@ -261,14 +268,13 @@ export type ResolvedAvatar = {
     params?: { [key: string]: JsonValue } | null;
 };
 export type ResolvedCascadedPipeline = {
-    mode: "cascaded" | "realtime";
+    mode: "cascaded";
     avatar?: ResolvedAvatar | null;
     turn_detection?: TurnDetection | null;
     asr?: ResolvedAsr | null;
     tts?: ResolvedTts | null;
     llm?: ResolvedLlm | null;
     silence_config?: SilenceConfig | null;
-    mllm?: Mllm;
 };
 export type ResolvedCredential = { mode: "managed" | "byok" };
 export type ResolvedLlm = {
@@ -359,39 +365,59 @@ export type SessionModulePatch = { params?: { [key: string]: JsonValue } };
 export type SessionPatch = { transport?: SessionTransportPatch; agent?: SessionAgentPatch };
 export type SessionPipelinePatch = {
     llm?: SessionModulePatch;
-    mllm?: { params?: MllmParams; messages?: Array<Message> };
+    mllm?: { params?: SessionMllmParams; messages?: Array<Message> };
 };
 export type SessionResponse = {
-    agent_session_id?: string;
+    agent_session_id: string;
     agent_name?: string;
-    start_ts?: number;
-    status?: "IDLE" | "STARTING" | "RUNNING" | "STOPPING" | "STOPPED" | "FAILED";
-    stop_ts?: number | null;
-    message?: string | null;
+    agent_id?: string | null;
+    status: SessionStatus;
+    create_ts: number;
+    start_ts?: number | null;
+    stop_ts: number | null;
+    labels?: { [key: string]: string } | null;
+    failure: Failure | null;
     analysis?: SessionAnalysis | null;
 };
-export type SessionStartResponse = { agent_session_id: string; create_ts: number; status: "STARTING" | "RUNNING" };
+export type SessionStartResponse = {
+    agent_session_id: string;
+    agent_name?: string;
+    agent_id?: string | null;
+    status: SessionStatus;
+    create_ts: number;
+    start_ts?: number | null;
+    stop_ts: number | null;
+    labels?: { [key: string]: string } | null;
+    failure: Failure | null;
+};
 export type SessionStopResponse = {
     agent_session_id: string;
     agent_name?: string;
     agent_id?: string | null;
-    status: "idle" | "starting" | "running" | "stopping" | "stopped" | "failed";
+    status: SessionStatus;
     create_ts: number;
     start_ts?: number | null;
     stop_ts: number | null;
-    labels?: { [key: string]: string };
-    failure: CampaignFailure | null;
+    labels?: { [key: string]: string } | null;
+    failure: Failure | null;
 };
 export type SessionSummary = {
-    agent_session_id?: string;
-    start_ts?: number;
-    status?: "IDLE" | "STARTING" | "RUNNING" | "STOPPING" | "STOPPED" | "FAILED";
+    agent_session_id: string;
+    status: SessionStatus;
+    create_ts: number;
+    start_ts?: number | null;
 };
 export type SessionTransportPatch = { token: string };
 export type SessionUpdateResponse = {
     agent_session_id: string;
+    agent_name?: string;
+    agent_id?: string | null;
+    status: SessionStatus;
     create_ts: number;
-    status: "IDLE" | "STARTING" | "RUNNING" | "STOPPING" | "STOPPED" | "FAILED";
+    start_ts?: number | null;
+    stop_ts: number | null;
+    labels?: { [key: string]: string } | null;
+    failure: Failure | null;
 };
 export type SilenceConfig = { enabled: boolean; timeout_ms: number; action: "speak" | "think"; content: string };
 export type SipAuth = { username: string; password: string };
@@ -433,7 +459,7 @@ export type ToolServer = {
     body?: JSONObject | null;
     timeout_ms?: number | null;
 };
-export type TransferPolicy = { phone_number: string; description: string };
+export type TransferPolicy = TransferRule;
 export type TtsInput = {
     skip_patterns?: Array<SkipPattern> | null;
     credential?: (ManagedCredential | PublicByokCredential) | null;
@@ -469,7 +495,7 @@ export type AgentRequest_AgentCreateInput = {
     messages?: Array<AgentRequest_Message> | null;
     greeting?: AgentRequest_TextGreeting | null;
     variables?: { [key: string]: AgentRequest_VariableDefinition } | null;
-    pipeline?: AgentRequest_CascadedPipelineInput | AgentRequest_RealtimePipeline | null;
+    pipeline?: AgentRequest_CascadedPipelineInput | AgentRequest_RealtimePipeline;
     filler_words?: AgentRequest_FillerWords | null;
 };
 export type AgentRequest_AgentPatch = {
@@ -478,7 +504,7 @@ export type AgentRequest_AgentPatch = {
     messages?: Array<AgentRequest_Message> | null;
     greeting?: AgentRequest_GreetingPatch | null;
     variables?: { [key: string]: AgentRequest_VariableDefinitionPatch | null } | null;
-    pipeline?: AgentRequest_CascadedPipelinePatch | null;
+    pipeline?: AgentRequest_CascadedPipelinePatch;
     filler_words?: AgentRequest_FillerWordsPatch | null;
 };
 export type AgentRequest_AsrInput = {
@@ -515,19 +541,19 @@ export type AgentRequest_CascadedPipelineInput = {
     avatar?: AgentRequest_AvatarInput | null;
     turn_detection?: AgentRequest_TurnDetection | null;
     asr?: AgentRequest_AsrInput | null;
-    tts?: AgentRequest_TtsInput | null;
-    llm?: AgentRequest_LlmInput | null;
+    tts: AgentRequest_TtsInput;
+    llm: AgentRequest_LlmInput;
     silence_config?: AgentRequest_SilenceConfig | null;
 };
 export type AgentRequest_CascadedPipelinePatch = {
     mode?: "cascaded" | "realtime";
     avatar?: AgentRequest_AvatarPatch | null;
-    turn_detection?: AgentRequest_CascadedTurnDetectionPatch | null;
+    turn_detection?: AgentRequest_CascadedTurnDetectionPatch | RealtimeTurnDetection | null;
     asr?: AgentRequest_AsrPatch | null;
     tts?: AgentRequest_TtsPatch | null;
     llm?: AgentRequest_LlmPatch | null;
     silence_config?: AgentRequest_SilenceConfigPatch | null;
-    mllm?: { [key: string]: unknown };
+    mllm?: { [key: string]: unknown } | null;
 };
 export type AgentRequest_CascadedTurnDetectionPatch = {
     speech_threshold?: number | number | null;
@@ -592,8 +618,8 @@ export type AgentRequest_LlmInput = {
     style?: string | null;
     model?: string | null;
     headers?: { [key: string]: string } | null;
-    input_modalities?: Array<string> | null;
-    output_modalities?: Array<string> | null;
+    input_modalities?: Array<"text" | "image" | "audio"> | null;
+    output_modalities?: Array<"text" | "audio"> | null;
     max_history?: number | null;
     failure_message?: string | null;
 };
@@ -752,21 +778,22 @@ export type RealtimeServerVad = {
     prefix_padding_ms?: number;
     silence_duration_ms?: number;
     idle_timeout_ms?: number;
-    start_of_speech_sensitivity?: "START_SENSITIVITY_HIGH" | "START_SENSITIVITY_LOW";
-    end_of_speech_sensitivity?: "END_SENSITIVITY_HIGH" | "END_SENSITIVITY_LOW";
+    start_of_speech_sensitivity?: "high" | "low";
+    end_of_speech_sensitivity?: "high" | "low";
 };
 export type RealtimeSemanticVad = { type: "semantic_vad"; eagerness?: "auto" | "low" | "medium" | "high" };
 export type RealtimeAgoraVad = {
     type: "agora_vad";
     threshold?: number;
     interrupt_duration_ms?: number;
+    speaking_interrupt_duration_ms?: number;
     prefix_padding_ms?: number;
     silence_duration_ms?: number;
 };
 export type MllmParams = {
     voice?: string;
     language?: string;
-    input_audio_transcription?: { model?: string; language?: string; prompt?: string };
+    input_audio_transcription?: MllmInputAudioTranscription;
     transcribe_user?: boolean;
     transcribe_agent?: boolean;
     transcription_mode?: string;
@@ -783,42 +810,143 @@ export type MllmParams = {
     location?: string;
     translate_to?: string;
     echo_target_language?: boolean;
+    http_options?: MllmHttpOptions;
     [key: string]: unknown;
 };
 export type Mllm = {
-    vendor: "openai" | "azure" | "gemini" | "vertexai" | "openai_gpt_live" | "xai";
+    vendor: string;
     model?: string;
     credential: PublicByokCredential;
     url?: string;
+    headers?: { [key: string]: string } | null;
+    max_history?: number | null;
     params?: MllmParams;
-    turn_detection?: RealtimeTurnDetection;
     input_modalities?: Array<"text" | "audio">;
     output_modalities?: Array<"text" | "audio">;
     tools?: Array<FunctionTool>;
     mcp_servers?: Array<McpServer>;
 };
-export type RealtimePipeline = { mode: "realtime"; mllm: Mllm; avatar?: AvatarInput | null };
+export type RealtimePipeline = {
+    mode: "realtime";
+    mllm: Mllm;
+    turn_detection?: RealtimeTurnDetection | null;
+    silence_config?: SilenceConfig | null;
+    avatar?: AvatarInput | null;
+};
 export type AgentRequest_Mllm = {
-    vendor: "openai" | "azure" | "gemini" | "vertexai" | "openai_gpt_live" | "xai";
+    vendor: string;
     model?: string;
     credential: AgentRequest_PublicByokCredential;
     url?: string;
+    headers?: { [key: string]: string } | null;
+    max_history?: number | null;
     params?: MllmParams;
-    turn_detection?: RealtimeTurnDetection;
     input_modalities?: Array<"text" | "audio">;
     output_modalities?: Array<"text" | "audio">;
-    tools?: Array<FunctionTool>;
-    mcp_servers?: Array<McpServer>;
+    tools?: Array<AgentRequest_FunctionTool>;
+    mcp_servers?: Array<AgentRequest_McpServer>;
 };
 export type AgentRequest_RealtimePipeline = {
     mode: "realtime";
     mllm: AgentRequest_Mllm;
+    turn_detection?: RealtimeTurnDetection | null;
+    silence_config?: AgentRequest_SilenceConfig | null;
     avatar?: AgentRequest_AvatarInput | null;
+};
+export type SessionStatus = "idle" | "starting" | "running" | "stopping" | "stopped" | "failed";
+export type Failure = { code: string; provider?: string | null; message: string; ts: number };
+export type Session = {
+    agent_session_id: string;
+    agent_name?: string;
+    agent_id?: string | null;
+    status: SessionStatus;
+    create_ts: number;
+    start_ts?: number | null;
+    stop_ts: number | null;
+    labels?: { [key: string]: string } | null;
+    failure: Failure | null;
+};
+export type SessionActionReceipt = { agent_session_id: string; channel: string; start_ts: number };
+export type HistoryMessage = {
+    role: "user" | "assistant";
+    content: string;
+    turn_id?: number;
+    speech_started_ms?: number;
+    speech_ended_ms?: number;
+    audio_processing_delay_ms?: number;
+};
+export type SessionHistory = {
+    agent_session_id: string;
+    status: SessionStatus;
+    start_ts?: number;
+    items: Array<HistoryMessage>;
+};
+export type SpeakIfBusy = "interrupt" | "queue" | "drop";
+export type ActionInterruptionPolicy = "inherit" | "off";
+export type SpeakActionRequest = { text: string; if_busy?: SpeakIfBusy; interruption?: ActionInterruptionPolicy };
+export type InjectMessage = { role: "user"; content: string };
+export type InjectBusyPolicy = {
+    listening?: "interrupt" | "queue" | "drop" | "merge";
+    thinking?: "interrupt" | "queue" | "drop";
+    speaking?: "interrupt" | "queue" | "drop";
+};
+export type InjectIfBusy = "interrupt" | "queue" | "drop" | InjectBusyPolicy;
+export type InjectActionRequest = {
+    messages: Array<InjectMessage>;
+    if_busy?: InjectIfBusy;
+    interruption?: ActionInterruptionPolicy;
+};
+export type MllmHttpOptions = { api_version: "v1beta" };
+export type MllmInputAudioTranscription = { model?: string; language?: string; prompt?: string };
+export type SessionMllmParams = {
+    voice?: string;
+    language?: string;
+    input_audio_transcription?: MllmInputAudioTranscription;
+    transcribe_user?: boolean;
+    transcribe_agent?: boolean;
+    transcription_mode?: string;
+    thinking_level?: string;
+    media_resolution?: string;
+    affective_dialog?: boolean;
+    proactive_audio?: boolean;
+    temperature?: number;
+    speed?: number;
+    max_tokens?: number;
+    max_output_tokens?: number | "inf";
+    sample_rate?: number;
+};
+export type ResolvedMllm = {
+    vendor: string;
+    model?: string;
+    credential: ResolvedCredential;
+    url?: string;
+    max_history?: number | null;
+    params?: MllmParams;
+    input_modalities?: Array<"text" | "audio">;
+    output_modalities?: Array<"text" | "audio">;
+    tools?: Array<FunctionTool>;
+    mcp_servers?: Array<McpServer>;
+};
+export type ResolvedRealtimePipeline = {
+    mode: "realtime";
+    mllm: ResolvedMllm;
+    turn_detection?: RealtimeTurnDetection | null;
+    silence_config?: SilenceConfig | null;
+    avatar?: ResolvedAvatar | null;
+};
+export type TransferRule = {
+    to: string;
+    condition: string;
+    mode?: "refer" | "invite";
+    max_ring_duration_ms?: number;
+    headers?: { [key: string]: string };
 };
 
 export type {
     EphemeralSessionStartRequest,
     SessionGeofence,
+    SessionInjectRequest,
+    SessionSpeakRequest,
     SessionStartOptions,
     SessionStartRequest,
     SessionTransport,

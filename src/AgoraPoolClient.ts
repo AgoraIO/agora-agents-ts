@@ -9,9 +9,24 @@ import { BasicAuth } from "./core/auth/BasicAuth.js";
 import { validateBasicCredentials, validatePublicAuthorization } from "./core/auth/publicAuthorization.js";
 import { Area, CNAPIPath, GlobalAPIPath, Pool } from "./core/domain/index.js";
 import { isInternalHeader } from "./core/publicHeaders.js";
-import { V3Error } from "./v3/errors.js";
+import { isSessionEnded, isSessionStopping } from "./v3/session-lifecycle.js";
 
 const API_BASE_URL_ENV = "AGORA_AGENTS_API_BASE_URL";
+
+/** The v3 API host for each region. A region without a host needs an explicit base URL. */
+const PLATFORM_ORIGINS: Record<"global" | "cn", string | undefined> = {
+    global: "https://agents.api.agora.io",
+    cn: undefined,
+};
+
+function platformOrigin(area: AgoraArea): string {
+    const origin = PLATFORM_ORIGINS[area === Area.CN ? "cn" : "global"];
+    if (origin === undefined)
+        throw new V3ConfigurationError(
+            "The v3 API isn't available in mainland China yet. Use SDK v2.21 for the CN region, or set a v3 base URL.",
+        );
+    return origin;
+}
 
 function getConfiguredApiBaseUrl(): string | undefined {
     const baseUrl = process.env[API_BASE_URL_ENV]?.trim();
@@ -72,8 +87,11 @@ export declare namespace AgoraClient {
 
     interface BaseOptions<TArea extends AgoraArea = AgoraArea>
         extends Omit<BaseClientOptions, "baseUrl" | "environment" | "username" | "password" | "authorization"> {
-        /** The area to use for regional URL selection */
-        area: TArea;
+        /**
+         * Selects the API region and the default ASR vendor. Defaults to `Area.US`. `US`, `EU` and `AP` use
+         * the global API. The v3 API isn't available in `CN` yet, so requests fail unless you set `v3.baseUrl`.
+         */
+        area?: TArea;
         /** Optional public origin override; baseUrl is a host, without the API prefix. */
         v3?: V3Options;
         /** Agora App ID — used as the `appid` path parameter and for RTC token generation */
@@ -152,7 +170,8 @@ export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends V3Client {
     public readonly area: TArea;
 
     constructor(options: AgoraClient.Options<TArea>) {
-        const pool = createClientPool(options.area);
+        const area: AgoraArea = options.area ?? Area.US;
+        const pool = createClientPool(area);
 
         for (const key of Object.keys(options)) {
             if (key === "customerId" || key === "customerSecret") continue;
@@ -233,7 +252,7 @@ export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends V3Client {
             new V3Transport(
                 transportOptions,
                 appId,
-                () => v3Base ?? "https://preview.ai.agora.io",
+                () => v3Base ?? platformOrigin(area),
                 () => authorization().replace(/^agora token=(.+)$/, 'agora token="$1"'),
                 options.v3?.headers,
                 authMode === "basic",
@@ -243,35 +262,35 @@ export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends V3Client {
         this.appId = appId;
         this.appCertificate = appCertificate;
         this.authMode = authMode;
-        this.area = options.area as TArea;
+        this.area = area as TArea;
     }
 
     /**
-     * Get the underlying domain pool for advanced usage.
-     * You can use this to manually cycle regions or select the best domain.
+     * Get the legacy domain pool.
+     * It does not change the endpoint used by Platform requests.
      */
     public get pool(): Pool {
         return this._pool;
     }
 
     /**
-     * Cycle to the next region prefix in the pool.
-     * Call this when a request fails to try a different region.
+     * Cycle the legacy domain pool to its next region prefix.
+     * This does not change the endpoint used by Platform requests.
      */
     public nextRegion(): void {
         this._pool.nextRegion();
     }
 
     /**
-     * Select the best domain using DNS resolution.
-     * This is automatically called periodically, but you can call it manually.
+     * Select the best legacy pool domain using DNS resolution.
+     * This does not change the endpoint used by Platform requests.
      */
     public async selectBestDomain(signal?: AbortSignal): Promise<void> {
         await this._pool.selectBestDomain(signal);
     }
 
     /**
-     * Get the current URL being used for requests.
+     * Get the legacy domain pool URL. Platform requests do not use it.
      */
     public getCurrentURL(): string {
         return this._pool.getCurrentURL();
@@ -284,8 +303,8 @@ export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends V3Client {
      * button) without holding an `AgentSession` reference. Create a client with the
      * same credentials used to start the agent and call this method.
      *
-     * If the agent has already stopped (e.g., timed out or crashed), this method
-     * returns successfully rather than throwing.
+     * If the agent has already stopped (e.g., timed out or crashed) or is already
+     * stopping, this method returns successfully rather than throwing.
      *
      * @param agentId - The agent instance ID returned by `AgentSession.start()`
      *
@@ -298,9 +317,7 @@ export class AgoraClient<TArea extends AgoraArea = AgoraArea> extends V3Client {
         try {
             await this.sessions.stop({ agentSessionId: agentId });
         } catch (error) {
-            if (error instanceof V3Error && error.statusCode === 404) {
-                return; // Agent already stopped — treat as success
-            }
+            if (isSessionEnded(error) || isSessionStopping(error)) return;
             throw error;
         }
     }

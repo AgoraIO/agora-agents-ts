@@ -10,4 +10,4 @@ December 17, 2026 release worktree. The docs checker, Biome error check and Type
 | Where do model options go? | [Provider integration](L2/provider-integration.md) distinguishes cascaded and realtime options. |
 | How should a v2 sample change? | [Migration](L2/v2-v3-migration.md) covers the request, IDs and update rules. |
 
-The compatibility audit matched 32 of 35 routes. Speak, inject and interrupt are missing. Start response codes, session ordering and secret creation headers also differ. The engineering contract and public snapshots still require reconciliation. Follow [setup](L1/01_setup.md) to reproduce the SDK checks.
+The compatibility audit matched 32 of 35 routes. Speak, inject and interrupt are missing. Start response codes, session ordering and secret creation headers also differ. The v3 API contract and public snapshots still require reconciliation. Follow [setup](L1/01_setup.md) to reproduce the SDK checks.

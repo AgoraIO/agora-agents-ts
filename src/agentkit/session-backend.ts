@@ -1,25 +1,56 @@
 /** Internal adapter for session identities, without mixing them with running-agent IDs. */
 import type { AgoraClient } from "../AgoraPoolClient.js";
+import type { BaseRequestOptions } from "../BaseClient.js";
 import { registerV3ErrorClass, V3Error, V3ValidationError } from "../v3/errors.js";
 import { validateSessionStart } from "../v3/session-lifecycle.js";
 import type { AgentCreateRequest, SessionStartOptions, TelephonyTransport } from "../v3/types.js";
 import type { Agent } from "./Agent.js";
 import { AgentSession } from "./AgentSession.js";
 import { ExpiresIn, generateConvoAIToken } from "./token.js";
-import type { AgentConfigUpdate, CallOptions, SessionInfo, SessionOptions } from "./types.js";
+import type {
+    AgentConfigUpdate,
+    CallOptions,
+    InjectOptions,
+    SayOptions,
+    SessionActionReceipt,
+    SessionHistory,
+    SessionInfo,
+    SessionOptions,
+} from "./types.js";
 
 export interface SessionBackend {
-    start?(): Promise<{ id: string; status: "starting" | "running" }>;
-    stop(id: string): Promise<void>;
+    /** `status` is the server's lowercase status, or its raw value when this SDK doesn't know it. */
+    start?(): Promise<{ id: string; status: string }>;
+    /** Set for phone sessions, where a repeated start dials again. */
+    phone?: boolean;
+    /** Set when starts carry an idempotency key. */
+    keyed?: boolean;
+    stop(id: string): Promise<{ status?: string } | undefined>;
     update(id: string, config: AgentConfigUpdate): Promise<void>;
     getInfo(id: string): Promise<SessionInfo>;
+    speak(id: string, text: string, options?: SayOptions): Promise<SessionActionReceipt>;
+    inject(id: string, text: string, options?: InjectOptions): Promise<SessionActionReceipt>;
+    interrupt(id: string): Promise<SessionActionReceipt>;
+    history(id: string, options?: BaseRequestOptions): Promise<SessionHistory>;
 }
 /** The operation is not available on a v3 Platform session. A {@link V3ValidationError}. */
 export class UnsupportedSessionOperationError extends V3ValidationError {
-    constructor(operation: string) {
-        super(`${operation} is not supported by this session backend; start, stop, getInfo and update are available`);
+    constructor(operation: string, hint?: string) {
+        super(
+            `${operation} is not supported by this session backend; start, stop, getInfo, update, say, inject, interrupt and history are available${hint ? `. ${hint}` : ""}`,
+        );
         this.name = "UnsupportedSessionOperationError";
     }
+}
+function actionOptions(options: object | undefined, label: string): Record<string, unknown> {
+    if (options === undefined) return {};
+    if (!options || typeof options !== "object" || Array.isArray(options))
+        throw new V3ValidationError(`${label} options must be an object`);
+    for (const key of Object.keys(options))
+        if (!["ifBusy", "interruption"].includes(key))
+            throw new V3ValidationError(`${label} does not support ${key}; use ifBusy or interruption`);
+    const { ifBusy, interruption } = options as SayOptions | InjectOptions;
+    return JSON.parse(JSON.stringify({ if_busy: ifBusy, interruption }));
 }
 registerV3ErrorClass(UnsupportedSessionOperationError, "UnsupportedSessionOperationError");
 /** Validate mixed transports before replacing internal RTC placeholders. */
@@ -41,6 +72,20 @@ export function callSessionOptions(options: CallOptions): SessionOptions {
     return { ...options, channel: "", remoteUids: [] };
 }
 
+/** Reject session options that v3 removed. */
+export function rejectRemovedOptions(options: SessionOptions): void {
+    for (const key of ["clientReference", "client_reference", "enableStringUid", "preset", "pipelineId"] as const) {
+        if (key in options && (options as unknown as Record<string, unknown>)[key] !== undefined)
+            throw new V3ValidationError(`${key} is not supported by this session backend`);
+    }
+}
+
+/** Send numeric UIDs as decimal strings without leading zeros, and other IDs unchanged. */
+function canonicalUid(uid: string | number): string {
+    const text = String(uid);
+    return /^\d+$/.test(text) ? text.replace(/^0+(?=\d)/, "") : text;
+}
+
 export function createStoredSession(
     client: AgoraClient,
     options: SessionOptions,
@@ -48,10 +93,7 @@ export function createStoredSession(
     config?: Agent,
     telephony?: TelephonyTransport,
 ): AgentSession {
-    for (const key of ["clientReference", "client_reference", "enableStringUid", "preset", "pipelineId"] as const) {
-        if (key in options && (options as unknown as Record<string, unknown>)[key] !== undefined)
-            throw new V3ValidationError(`${key} is not supported by this session backend`);
-    }
+    rejectRemovedOptions(options);
     const lifecycle: NonNullable<SessionStartOptions["lifecycle"]> = {};
     for (const [key, wire] of [
         ["idleTimeout", "idle_timeout_ms"],
@@ -88,6 +130,12 @@ export function createStoredSession(
         }),
     );
     validateSessionStart(payload);
+    if (!telephony) {
+        // Decimal strings keep numeric RTC UIDs numeric on the server. Other strings select account mode.
+        const { transport } = payload;
+        if (transport.uid !== undefined) transport.uid = canonicalUid(transport.uid);
+        transport.subscribe_uids = transport.subscribe_uids.map(canonicalUid);
+    }
     if (
         options.expiresIn !== undefined &&
         (!Number.isInteger(options.expiresIn) || !Number.isFinite(options.expiresIn))
@@ -117,13 +165,9 @@ export function createStoredSession(
     let successfullyStarted = false;
     const backend: SessionBackend = {
         async start() {
-            if (payload.idempotencyKey && successfullyStarted)
-                throw new V3ValidationError(
-                    "This idempotency key already started a session; create a new handle with a new key for another session",
-                );
-            if (successfullyStarted && !payload.idempotencyKey) {
+            if (successfullyStarted) {
                 // A new unkeyed session needs a fresh token. Failed starts retain
-                // their request snapshot, and keyed starts cannot be reused.
+                // their request snapshot. AgentSession never repeats a completed keyed start.
                 if (signing) delete payload.transport.token;
                 successfullyStarted = false;
             }
@@ -149,18 +193,18 @@ export function createStoredSession(
                 signing && client.authMode === "app-credentials" && payload.transport.token
                     ? { authorization: `agora token="${payload.transport.token}"` }
                     : undefined;
-            const { data: result, rawResponse } = await ("agent_id" in payload
+            const { data: result } = await ("agent_id" in payload
                 ? client.sessions.start(payload, auth)
                 : client.sessions.startEphemeral(payload, auth)
             ).withRawResponse();
-            if (typeof result.agent_session_id !== "string" || !result.agent_session_id.trim()) {
-                throw new V3Error(rawResponse.status, result, rawResponse, {
-                    message: "Session start response is missing agent_session_id",
-                });
-            }
             successfullyStarted = true;
-            return { id: result.agent_session_id, status: result.status === "STARTING" ? "starting" : "running" };
+            return {
+                id: result.agent_session_id,
+                status: typeof result.status === "string" && result.status.trim() ? result.status : "running",
+            };
         },
+        phone: telephony !== undefined,
+        keyed: payload.idempotencyKey !== undefined,
         ...sessionControls(client),
     };
     return new AgentSession({
@@ -179,7 +223,7 @@ export function createStoredSession(
 export function sessionControls(client: AgoraClient): SessionBackend {
     return {
         async stop(id) {
-            await client.sessions.stop({ agentSessionId: id });
+            return client.sessions.stop({ agentSessionId: id });
         },
         async update(id, config) {
             const input = config as Record<string, any>;
@@ -247,8 +291,23 @@ export function sessionControls(client: AgoraClient): SessionBackend {
             await client.sessions.update({ agentSessionId: id, ...patch });
         },
         async getInfo(id) {
-            const info = await client.sessions.get({ agentSessionId: id });
-            return { ...info, message: info.message ?? undefined, stop_ts: info.stop_ts ?? undefined };
+            return client.sessions.get({ agentSessionId: id });
+        },
+        async speak(id, text, options) {
+            return client.sessions.speak({ agentSessionId: id, text, ...actionOptions(options, "say") });
+        },
+        async inject(id, text, options) {
+            return client.sessions.inject({
+                agentSessionId: id,
+                messages: [{ role: "user", content: text }],
+                ...actionOptions(options, "inject"),
+            });
+        },
+        async interrupt(id) {
+            return client.sessions.interrupt({ agentSessionId: id });
+        },
+        async history(id, options) {
+            return client.sessions.history({ agentSessionId: id }, options);
         },
     };
 }

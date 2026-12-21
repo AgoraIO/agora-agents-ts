@@ -162,7 +162,21 @@ export const contract: Record<string, any> = {
             pipeline: {
                 anyOf: [
                     {
-                        $ref: "#/components/schemas/ResolvedCascadedPipeline",
+                        oneOf: [
+                            {
+                                $ref: "#/components/schemas/ResolvedCascadedPipeline",
+                            },
+                            {
+                                $ref: "#/components/schemas/ResolvedRealtimePipeline",
+                            },
+                        ],
+                        discriminator: {
+                            propertyName: "mode",
+                            mapping: {
+                                cascaded: "#/components/schemas/ResolvedCascadedPipeline",
+                                realtime: "#/components/schemas/ResolvedRealtimePipeline",
+                            },
+                        },
                     },
                     {
                         type: "null",
@@ -347,29 +361,6 @@ export const contract: Record<string, any> = {
                                 {
                                     not: {
                                         required: ["vendor"],
-                                    },
-                                },
-                                {
-                                    properties: {
-                                        vendor: {
-                                            not: {
-                                                enum: [
-                                                    "amazon",
-                                                    "ares",
-                                                    "assemblyai",
-                                                    "deepgram",
-                                                    "gemini",
-                                                    "google",
-                                                    "microsoft",
-                                                    "openai",
-                                                    "rtzr",
-                                                    "sarvam",
-                                                    "smallestai",
-                                                    "speechmatics",
-                                                    "xai",
-                                                ],
-                                            },
-                                        },
                                     },
                                 },
                             ],
@@ -674,12 +665,15 @@ export const contract: Record<string, any> = {
         enum: ["akool", "liveavatar", "anam", "sensetime", "spatius", "generic"],
     },
     CallPolicy: {
+        type: "object",
+        additionalProperties: false,
         properties: {
             max_ring_duration_ms: {
                 anyOf: [
                     {
                         type: "integer",
-                        minimum: 1.0,
+                        minimum: 3000,
+                        maximum: 120000,
                     },
                     {
                         type: "null",
@@ -687,23 +681,25 @@ export const contract: Record<string, any> = {
                 ],
                 title: "Max Ring Duration Ms",
             },
-            max_call_duration_seconds: {
+            max_call_duration_ms: {
                 anyOf: [
                     {
                         type: "integer",
-                        minimum: 1.0,
+                        minimum: 1000,
+                        maximum: 259200000,
                     },
                     {
                         type: "null",
                     },
                 ],
-                title: "Max Call Duration Seconds",
+                title: "Max Call Duration Ms",
             },
             max_silence_duration_ms: {
                 anyOf: [
                     {
                         type: "integer",
-                        minimum: 1.0,
+                        minimum: 5000,
+                        maximum: 259200000,
                     },
                     {
                         type: "null",
@@ -721,9 +717,27 @@ export const contract: Record<string, any> = {
                     },
                 ],
             },
+            transfer_enabled: {
+                type: "boolean",
+                default: false,
+                title: "Transfer Enabled",
+            },
+            transfer: {
+                anyOf: [
+                    {
+                        type: "array",
+                        maxItems: 32,
+                        items: {
+                            $ref: "#/components/schemas/TransferRule",
+                        },
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Transfer",
+            },
         },
-        additionalProperties: false,
-        type: "object",
         title: "CallPolicy",
     },
     CallingDay: {
@@ -749,13 +763,15 @@ export const contract: Record<string, any> = {
         title: "CallingDay",
     },
     CampaignCallPolicy: {
+        type: "object",
+        additionalProperties: false,
         properties: {
             max_ring_duration_ms: {
                 anyOf: [
                     {
                         type: "integer",
-                        maximum: 259200000.0,
-                        minimum: 1.0,
+                        minimum: 3000,
+                        maximum: 120000,
                     },
                     {
                         type: "null",
@@ -763,25 +779,25 @@ export const contract: Record<string, any> = {
                 ],
                 title: "Max Ring Duration Ms",
             },
-            max_call_duration_seconds: {
+            max_call_duration_ms: {
                 anyOf: [
                     {
                         type: "integer",
-                        maximum: 259200.0,
-                        minimum: 1.0,
+                        minimum: 1000,
+                        maximum: 259200000,
                     },
                     {
                         type: "null",
                     },
                 ],
-                title: "Max Call Duration Seconds",
+                title: "Max Call Duration Ms",
             },
             max_silence_duration_ms: {
                 anyOf: [
                     {
                         type: "integer",
-                        maximum: 259200000.0,
-                        minimum: 30000.0,
+                        minimum: 5000,
+                        maximum: 259200000,
                     },
                     {
                         type: "null",
@@ -799,9 +815,27 @@ export const contract: Record<string, any> = {
                     },
                 ],
             },
+            transfer_enabled: {
+                type: "boolean",
+                default: false,
+                title: "Transfer Enabled",
+            },
+            transfer: {
+                anyOf: [
+                    {
+                        type: "array",
+                        maxItems: 32,
+                        items: {
+                            $ref: "#/components/schemas/TransferRule",
+                        },
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Transfer",
+            },
         },
-        additionalProperties: false,
-        type: "object",
         title: "CampaignCallPolicy",
     },
     CampaignCounts: {
@@ -975,17 +1009,17 @@ export const contract: Record<string, any> = {
         properties: {
             idle_timeout_ms: {
                 type: "integer",
-                maximum: 3600000,
+                maximum: 259200000,
                 minimum: 0.0,
                 title: "Idle Timeout Ms",
                 default: 30000,
             },
             max_duration_ms: {
                 type: "integer",
-                maximum: 3600000,
+                maximum: 259200000,
                 minimum: 1000.0,
                 title: "Max Duration Ms",
-                default: 259200000,
+                default: 300000,
             },
             graceful_stop: {
                 $ref: "#/components/schemas/GracefulStop",
@@ -1194,23 +1228,7 @@ export const contract: Record<string, any> = {
         title: "CampaignResponse",
     },
     CampaignTransferPolicy: {
-        properties: {
-            phone_number: {
-                type: "string",
-                pattern: "^\\+[1-9][0-9]{1,14}$",
-                title: "Phone Number",
-            },
-            description: {
-                type: "string",
-                maxLength: 1000,
-                minLength: 1,
-                title: "Description",
-            },
-        },
-        additionalProperties: false,
-        type: "object",
-        required: ["phone_number", "description"],
-        title: "CampaignTransferPolicy",
+        $ref: "#/components/schemas/TransferRule",
     },
     CampaignTransport: {
         properties: {
@@ -1231,6 +1249,9 @@ export const contract: Record<string, any> = {
                             format: "uuid",
                         },
                         type: "array",
+                        minItems: 1,
+                        maxItems: 100,
+                        uniqueItems: true,
                     },
                 ],
                 title: "From",
@@ -1349,24 +1370,10 @@ export const contract: Record<string, any> = {
                 ],
             },
             tts: {
-                anyOf: [
-                    {
-                        $ref: "#/components/schemas/TtsInput",
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
+                $ref: "#/components/schemas/TtsInput",
             },
             llm: {
-                anyOf: [
-                    {
-                        $ref: "#/components/schemas/LlmInput",
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
+                $ref: "#/components/schemas/LlmInput",
             },
             silence_config: {
                 anyOf: [
@@ -1381,15 +1388,18 @@ export const contract: Record<string, any> = {
         },
         additionalProperties: false,
         type: "object",
-        required: ["mode"],
+        required: ["mode", "llm", "tts"],
         title: "CascadedPipelineInput",
     },
     ContactInput: {
         properties: {
             phone: {
                 type: "string",
-                pattern: "^\\+[1-9][0-9]{1,14}$",
+                minLength: 1,
+                maxLength: 30,
+                pattern: "^(?:\\+[0-9]+|[A-Za-z0-9][A-Za-z0-9_.-]*)$",
                 title: "Phone",
+                description: "Phone number (E.164) or SIP username/extension, 1 to 30 characters.",
             },
             values: {
                 patternProperties: {
@@ -1462,6 +1472,7 @@ export const contract: Record<string, any> = {
             "UnknownSecretReference",
             "NotImplemented",
             "InvalidPermission",
+            "HistoryDisabled",
             "ServiceNotEnabled",
             "AccountSuspended",
             "TaskNotFound",
@@ -1593,6 +1604,8 @@ export const contract: Record<string, any> = {
                 type: "string",
                 pattern: "^(?![mM][cC][pP])[A-Za-z][A-Za-z0-9]{0,63}$",
                 title: "Name",
+                minLength: 1,
+                maxLength: 64,
             },
             description: {
                 type: "string",
@@ -1693,26 +1706,33 @@ export const contract: Record<string, any> = {
         type: "object",
         required: ["mode"],
         title: "ImmediateSchedule",
+        dependentRequired: {
+            days: ["timezone"],
+        },
     },
     InboundCallPolicy: {
+        type: "object",
+        additionalProperties: false,
         properties: {
-            max_call_duration_seconds: {
+            max_call_duration_ms: {
                 anyOf: [
                     {
                         type: "integer",
-                        minimum: 1.0,
+                        minimum: 1000,
+                        maximum: 259200000,
                     },
                     {
                         type: "null",
                     },
                 ],
-                title: "Max Call Duration Seconds",
+                title: "Max Call Duration Ms",
             },
             max_silence_duration_ms: {
                 anyOf: [
                     {
                         type: "integer",
-                        minimum: 1.0,
+                        minimum: 5000,
+                        maximum: 259200000,
                     },
                     {
                         type: "null",
@@ -1729,17 +1749,36 @@ export const contract: Record<string, any> = {
                         type: "null",
                     },
                 ],
-                description:
-                    "Inbound agent end-call controls. Requires an agent; omitted flags default to false. An empty/all-false object disables the owned policy.",
+            },
+            transfer_enabled: {
+                type: "boolean",
+                default: false,
+                title: "Transfer Enabled",
+            },
+            transfer: {
+                anyOf: [
+                    {
+                        type: "array",
+                        maxItems: 32,
+                        items: {
+                            $ref: "#/components/schemas/TransferRule",
+                        },
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Transfer",
             },
         },
-        additionalProperties: false,
-        type: "object",
         title: "InboundCallPolicy",
     },
     InboundInput: {
+        type: "object",
+        additionalProperties: false,
+        required: ["agent_id"],
         properties: {
-            agent: {
+            agent_id: {
                 anyOf: [
                     {
                         type: "string",
@@ -1749,7 +1788,7 @@ export const contract: Record<string, any> = {
                         type: "null",
                     },
                 ],
-                title: "Agent",
+                title: "Agent Id",
             },
             call_policy: {
                 anyOf: [
@@ -1762,14 +1801,14 @@ export const contract: Record<string, any> = {
                 ],
             },
         },
-        additionalProperties: false,
-        type: "object",
-        required: ["agent"],
         title: "InboundInput",
     },
     InboundOutput: {
+        type: "object",
+        additionalProperties: false,
+        required: ["agent_id"],
         properties: {
-            agent: {
+            agent_id: {
                 anyOf: [
                     {
                         type: "string",
@@ -1779,7 +1818,7 @@ export const contract: Record<string, any> = {
                         type: "null",
                     },
                 ],
-                title: "Agent",
+                title: "Agent Id",
             },
             call_policy: {
                 anyOf: [
@@ -1792,9 +1831,6 @@ export const contract: Record<string, any> = {
                 ],
             },
         },
-        additionalProperties: false,
-        type: "object",
-        required: ["agent"],
         title: "InboundOutput",
     },
     JSONObject: {
@@ -1814,10 +1850,12 @@ export const contract: Record<string, any> = {
             keywords: {
                 items: {
                     type: "string",
+                    minLength: 1,
                 },
                 type: "array",
                 title: "Keywords",
                 maxItems: 128,
+                minItems: 1,
             },
         },
         additionalProperties: false,
@@ -1829,17 +1867,17 @@ export const contract: Record<string, any> = {
         properties: {
             idle_timeout_ms: {
                 type: "integer",
-                maximum: 3600000.0,
+                maximum: 259200000,
                 minimum: 0.0,
                 title: "Idle Timeout Ms",
                 default: 30000,
             },
             max_duration_ms: {
                 type: "integer",
-                maximum: 3600000.0,
+                maximum: 259200000,
                 minimum: 1000.0,
                 title: "Max Duration Ms",
-                default: 3600000,
+                default: 300000,
             },
             graceful_stop: {
                 anyOf: [
@@ -1965,6 +2003,7 @@ export const contract: Record<string, any> = {
                                             enum: [
                                                 "azure",
                                                 "anthropic",
+                                                "custom",
                                                 "dify",
                                                 "gemini",
                                                 "vertexai",
@@ -1979,25 +2018,6 @@ export const contract: Record<string, any> = {
                                 {
                                     not: {
                                         required: ["vendor"],
-                                    },
-                                },
-                                {
-                                    properties: {
-                                        vendor: {
-                                            not: {
-                                                enum: [
-                                                    "amazon",
-                                                    "azure",
-                                                    "anthropic",
-                                                    "dify",
-                                                    "gemini",
-                                                    "vertexai",
-                                                    "groq",
-                                                    "openai",
-                                                    "xai",
-                                                ],
-                                            },
-                                        },
                                     },
                                 },
                             ],
@@ -2161,6 +2181,7 @@ export const contract: Record<string, any> = {
                             type: "string",
                         },
                         type: "object",
+                        maxProperties: 32,
                     },
                     {
                         type: "null",
@@ -2173,8 +2194,11 @@ export const contract: Record<string, any> = {
                     {
                         items: {
                             type: "string",
+                            enum: ["text", "image", "audio"],
                         },
                         type: "array",
+                        minItems: 1,
+                        maxItems: 3,
                     },
                     {
                         type: "null",
@@ -2187,8 +2211,11 @@ export const contract: Record<string, any> = {
                     {
                         items: {
                             type: "string",
+                            enum: ["text", "audio"],
                         },
                         type: "array",
+                        minItems: 1,
+                        maxItems: 2,
                     },
                     {
                         type: "null",
@@ -2257,6 +2284,8 @@ export const contract: Record<string, any> = {
                 type: "string",
                 pattern: "^[A-Za-z0-9]{1,48}$",
                 title: "Name",
+                minLength: 1,
+                maxLength: 48,
             },
             endpoint: {
                 type: "string",
@@ -2299,6 +2328,7 @@ export const contract: Record<string, any> = {
                             minLength: 1,
                         },
                         type: "array",
+                        uniqueItems: true,
                     },
                     {
                         type: "null",
@@ -2654,6 +2684,9 @@ export const contract: Record<string, any> = {
                             },
                         },
                         type: "object",
+                        propertyNames: {
+                            pattern: "^[a-z][a-z0-9_]{0,63}$",
+                        },
                     },
                     {
                         type: "null",
@@ -2662,17 +2695,23 @@ export const contract: Record<string, any> = {
                 title: "Variables",
             },
             pipeline: {
-                anyOf: [
+                oneOf: [
                     {
                         $ref: "#/components/schemas/CascadedPipelineInput",
                     },
                     {
                         $ref: "#/components/schemas/RealtimePipeline",
                     },
-                    {
-                        type: "null",
-                    },
                 ],
+                discriminator: {
+                    propertyName: "mode",
+                    mapping: {
+                        cascaded: "#/components/schemas/CascadedPipelineInput",
+                        realtime: "#/components/schemas/RealtimePipeline",
+                    },
+                },
+                description:
+                    "Active pipeline configuration. Omit for the managed default pipeline. Null and empty objects are not allowed.",
             },
             filler_words: {
                 anyOf: [
@@ -2740,6 +2779,9 @@ export const contract: Record<string, any> = {
                             },
                         },
                         type: "object",
+                        propertyNames: {
+                            pattern: "^[a-z][a-z0-9_]{0,63}$",
+                        },
                     },
                     {
                         type: "null",
@@ -2934,10 +2976,14 @@ export const contract: Record<string, any> = {
         title: "ResolvedAvatar",
     },
     ResolvedCascadedPipeline: {
+        type: "object",
+        additionalProperties: false,
+        required: ["mode"],
         properties: {
             mode: {
                 type: "string",
-                enum: ["cascaded", "realtime"],
+                const: "cascaded",
+                title: "Mode",
             },
             avatar: {
                 anyOf: [
@@ -2999,13 +3045,7 @@ export const contract: Record<string, any> = {
                     },
                 ],
             },
-            mllm: {
-                $ref: "#/components/schemas/Mllm",
-            },
         },
-        additionalProperties: false,
-        type: "object",
-        required: ["mode"],
         title: "ResolvedCascadedPipeline",
     },
     ResolvedCredential: {
@@ -3304,7 +3344,7 @@ export const contract: Record<string, any> = {
             },
             channel: {
                 type: "string",
-                maxLength: 256,
+                maxLength: 64,
                 minLength: 1,
                 title: "Channel",
             },
@@ -3333,12 +3373,12 @@ export const contract: Record<string, any> = {
                         type: "integer",
                         title: "Integer",
                         minimum: 0,
-                        maximum: 4294967295,
+                        maximum: 2147483647,
                     },
                 ],
                 default: "0",
                 description:
-                    'The user ID the agent uses in the channel. Pass a string of up to 255 characters, such as `"1002"` or `"agent-bot"`, or an integer from 0 to 4294967295, such as `1002`. Omit it, or pass `0`, to let Agora assign a user ID that differs from `subscribe_uids`.',
+                    "The user ID the agent uses in the channel. Pass a string of up to 255 characters or an integer from 0 to 2147483647. Omit or pass 0 to let Agora assign a UID.",
             },
             subscribe_uids: {
                 type: "array",
@@ -3356,7 +3396,7 @@ export const contract: Record<string, any> = {
                             type: "integer",
                             title: "Integer",
                             minimum: 1,
-                            maximum: 4294967295,
+                            maximum: 2147483647,
                         },
                     ],
                 },
@@ -3438,6 +3478,7 @@ export const contract: Record<string, any> = {
                         type: "string",
                         format: "password",
                         writeOnly: true,
+                        minLength: 1,
                     },
                 },
                 propertyNames: {
@@ -3562,6 +3603,7 @@ export const contract: Record<string, any> = {
                         type: "string",
                         format: "password",
                         writeOnly: true,
+                        minLength: 1,
                     },
                 },
                 propertyNames: {
@@ -3632,6 +3674,7 @@ export const contract: Record<string, any> = {
                                 type: "string",
                                 format: "password",
                                 writeOnly: true,
+                                minLength: 1,
                             },
                             {
                                 type: "null",
@@ -3833,6 +3876,9 @@ export const contract: Record<string, any> = {
                             },
                         },
                         type: "object",
+                        propertyNames: {
+                            pattern: "^[a-z][a-z0-9_]{0,63}$",
+                        },
                     },
                     {
                         type: "null",
@@ -3985,7 +4031,7 @@ export const contract: Record<string, any> = {
                 additionalProperties: false,
                 properties: {
                     params: {
-                        $ref: "#/components/schemas/MllmParams",
+                        $ref: "#/components/schemas/SessionMllmParams",
                     },
                     messages: {
                         type: "array",
@@ -4001,6 +4047,9 @@ export const contract: Record<string, any> = {
         title: "SessionPipelinePatch",
     },
     SessionResponse: {
+        type: "object",
+        additionalProperties: false,
+        required: ["agent_session_id", "status", "create_ts", "stop_ts", "failure"],
         properties: {
             agent_session_id: {
                 type: "string",
@@ -4010,90 +4059,7 @@ export const contract: Record<string, any> = {
             agent_name: {
                 type: "string",
                 title: "Agent Name",
-                description: "Name of the agent the session runs.",
-            },
-            start_ts: {
-                type: "integer",
-                minimum: 0.0,
-                title: "Start Ts",
-            },
-            status: {
-                type: "string",
-                enum: ["IDLE", "STARTING", "RUNNING", "STOPPING", "STOPPED", "FAILED"],
-                title: "Status",
-            },
-            stop_ts: {
-                anyOf: [
-                    {
-                        type: "integer",
-                        minimum: 0.0,
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
-                title: "Stop Ts",
-            },
-            message: {
-                anyOf: [
-                    {
-                        type: "string",
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
-                title: "Message",
-            },
-            analysis: {
-                anyOf: [
-                    {
-                        $ref: "#/components/schemas/SessionAnalysis",
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
-                description: "Optional extraction analysis. May be absent while analysis support is rolling out.",
-            },
-        },
-        additionalProperties: false,
-        type: "object",
-        title: "SessionResponse",
-    },
-    SessionStartResponse: {
-        properties: {
-            agent_session_id: {
-                type: "string",
-                pattern: "^[a-z0-9]{32}$",
-                title: "Agent Session Id",
-            },
-            create_ts: {
-                type: "integer",
-                minimum: 0,
-                title: "Create Ts",
-                description: "Unix timestamp in seconds when the session was created.",
-            },
-            status: {
-                type: "string",
-                enum: ["STARTING", "RUNNING"],
-                title: "Status",
-            },
-        },
-        additionalProperties: false,
-        type: "object",
-        required: ["agent_session_id", "create_ts", "status"],
-        title: "SessionStartResponse",
-    },
-    SessionStopResponse: {
-        properties: {
-            agent_session_id: {
-                type: "string",
-                pattern: "^[a-z0-9]{32}$",
-                title: "Agent Session Id",
-            },
-            agent_name: {
-                type: "string",
+                description: "Name of the saved agent, or empty string for an ephemeral session.",
             },
             agent_id: {
                 anyOf: [
@@ -4105,79 +4071,305 @@ export const contract: Record<string, any> = {
                         type: "null",
                     },
                 ],
+                title: "Agent Id",
+                description: "UUID of the saved agent, or null for an ephemeral session.",
             },
             status: {
-                type: "string",
-                enum: ["idle", "starting", "running", "stopping", "stopped", "failed"],
+                $ref: "#/components/schemas/SessionStatus",
             },
             create_ts: {
                 type: "integer",
+                minimum: 0,
+                title: "Create Ts",
+                description: "Unix timestamp in seconds when the session was created.",
             },
             start_ts: {
                 anyOf: [
                     {
                         type: "integer",
-                        minimum: 0.0,
+                        minimum: 0,
                     },
                     {
                         type: "null",
                     },
                 ],
                 title: "Start Ts",
+                description:
+                    "Unix timestamp in seconds when active; null until active and null in PATCH, :stop, and telephony creation responses.",
             },
             stop_ts: {
                 anyOf: [
                     {
                         type: "integer",
-                        minimum: 0.0,
+                        minimum: 0,
                     },
                     {
                         type: "null",
                     },
                 ],
                 title: "Stop Ts",
+                description: "Unix timestamp in seconds when the session ended, or null while active.",
             },
             labels: {
-                type: "object",
-                additionalProperties: {
-                    type: "string",
-                },
-            },
-            failure: {
                 anyOf: [
                     {
-                        $ref: "#/components/schemas/CampaignFailure",
+                        type: "object",
+                        additionalProperties: {
+                            type: "string",
+                        },
                     },
                     {
                         type: "null",
                     },
                 ],
+                title: "Labels",
+                description: "Custom key-value labels echoed on session creation and omitted on GET, PATCH, and :stop.",
+            },
+            failure: {
+                anyOf: [
+                    {
+                        $ref: "#/components/schemas/Failure",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Failure",
+                description: "Structured failure details when status is failed; otherwise null.",
+            },
+            analysis: {
+                anyOf: [
+                    {
+                        $ref: "#/components/schemas/SessionAnalysis",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                description: "Optional extraction analysis (compatibility field).",
             },
         },
-        required: ["agent_session_id", "status", "create_ts", "stop_ts", "failure"],
-        type: "object",
-        title: "SessionStopResponse",
+        title: "SessionResponse",
     },
-    SessionSummary: {
+    SessionStartResponse: {
+        type: "object",
+        additionalProperties: false,
+        required: ["agent_session_id", "status", "create_ts", "stop_ts", "failure"],
         properties: {
             agent_session_id: {
                 type: "string",
                 pattern: "^[a-z0-9]{32}$",
                 title: "Agent Session Id",
             },
-            start_ts: {
-                type: "integer",
-                minimum: 0.0,
-                title: "Start Ts",
+            agent_name: {
+                type: "string",
+                title: "Agent Name",
+                description: "Name of the saved agent, or empty string for an ephemeral session.",
+            },
+            agent_id: {
+                anyOf: [
+                    {
+                        type: "string",
+                        format: "uuid",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Agent Id",
+                description: "UUID of the saved agent, or null for an ephemeral session.",
             },
             status: {
-                type: "string",
-                enum: ["IDLE", "STARTING", "RUNNING", "STOPPING", "STOPPED", "FAILED"],
-                title: "Status",
+                $ref: "#/components/schemas/SessionStatus",
+            },
+            create_ts: {
+                type: "integer",
+                minimum: 0,
+                title: "Create Ts",
+                description: "Unix timestamp in seconds when the session was created.",
+            },
+            start_ts: {
+                anyOf: [
+                    {
+                        type: "integer",
+                        minimum: 0,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Start Ts",
+                description:
+                    "Unix timestamp in seconds when active; null until active and null in PATCH, :stop, and telephony creation responses.",
+            },
+            stop_ts: {
+                anyOf: [
+                    {
+                        type: "integer",
+                        minimum: 0,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Stop Ts",
+                description: "Unix timestamp in seconds when the session ended, or null while active.",
+            },
+            labels: {
+                anyOf: [
+                    {
+                        type: "object",
+                        additionalProperties: {
+                            type: "string",
+                        },
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Labels",
+                description: "Custom key-value labels echoed on session creation and omitted on GET, PATCH, and :stop.",
+            },
+            failure: {
+                anyOf: [
+                    {
+                        $ref: "#/components/schemas/Failure",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Failure",
+                description: "Structured failure details when status is failed; otherwise null.",
             },
         },
-        additionalProperties: false,
+        title: "SessionStartResponse",
+    },
+    SessionStopResponse: {
         type: "object",
+        additionalProperties: false,
+        required: ["agent_session_id", "status", "create_ts", "stop_ts", "failure"],
+        properties: {
+            agent_session_id: {
+                type: "string",
+                pattern: "^[a-z0-9]{32}$",
+                title: "Agent Session Id",
+            },
+            agent_name: {
+                type: "string",
+                title: "Agent Name",
+                description: "Name of the saved agent, or empty string for an ephemeral session.",
+            },
+            agent_id: {
+                anyOf: [
+                    {
+                        type: "string",
+                        format: "uuid",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Agent Id",
+                description: "UUID of the saved agent, or null for an ephemeral session.",
+            },
+            status: {
+                $ref: "#/components/schemas/SessionStatus",
+            },
+            create_ts: {
+                type: "integer",
+                minimum: 0,
+                title: "Create Ts",
+                description: "Unix timestamp in seconds when the session was created.",
+            },
+            start_ts: {
+                anyOf: [
+                    {
+                        type: "integer",
+                        minimum: 0,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Start Ts",
+                description:
+                    "Unix timestamp in seconds when active; null until active and null in PATCH, :stop, and telephony creation responses.",
+            },
+            stop_ts: {
+                anyOf: [
+                    {
+                        type: "integer",
+                        minimum: 0,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Stop Ts",
+                description: "Unix timestamp in seconds when the session ended, or null while active.",
+            },
+            labels: {
+                anyOf: [
+                    {
+                        type: "object",
+                        additionalProperties: {
+                            type: "string",
+                        },
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Labels",
+                description: "Custom key-value labels echoed on session creation and omitted on GET, PATCH, and :stop.",
+            },
+            failure: {
+                anyOf: [
+                    {
+                        $ref: "#/components/schemas/Failure",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Failure",
+                description: "Structured failure details when status is failed; otherwise null.",
+            },
+        },
+        title: "SessionStopResponse",
+    },
+    SessionSummary: {
+        type: "object",
+        additionalProperties: false,
+        required: ["agent_session_id", "status", "create_ts"],
+        properties: {
+            agent_session_id: {
+                type: "string",
+                pattern: "^[a-z0-9]{32}$",
+                title: "Agent Session Id",
+            },
+            status: {
+                $ref: "#/components/schemas/SessionStatus",
+            },
+            create_ts: {
+                type: "integer",
+                minimum: 0,
+                title: "Create Ts",
+            },
+            start_ts: {
+                anyOf: [
+                    {
+                        type: "integer",
+                        minimum: 0,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Start Ts",
+            },
+        },
         title: "SessionSummary",
     },
     SessionTransportPatch: {
@@ -4196,26 +4388,97 @@ export const contract: Record<string, any> = {
         title: "SessionTransportPatch",
     },
     SessionUpdateResponse: {
+        type: "object",
+        additionalProperties: false,
+        required: ["agent_session_id", "status", "create_ts", "stop_ts", "failure"],
         properties: {
             agent_session_id: {
                 type: "string",
                 pattern: "^[a-z0-9]{32}$",
                 title: "Agent Session Id",
             },
-            create_ts: {
-                type: "integer",
-                minimum: 0.0,
-                title: "Create Ts",
+            agent_name: {
+                type: "string",
+                title: "Agent Name",
+                description: "Name of the saved agent, or empty string for an ephemeral session.",
+            },
+            agent_id: {
+                anyOf: [
+                    {
+                        type: "string",
+                        format: "uuid",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Agent Id",
+                description: "UUID of the saved agent, or null for an ephemeral session.",
             },
             status: {
-                type: "string",
-                enum: ["IDLE", "STARTING", "RUNNING", "STOPPING", "STOPPED", "FAILED"],
-                title: "Status",
+                $ref: "#/components/schemas/SessionStatus",
+            },
+            create_ts: {
+                type: "integer",
+                minimum: 0,
+                title: "Create Ts",
+                description: "Unix timestamp in seconds when the session was created.",
+            },
+            start_ts: {
+                anyOf: [
+                    {
+                        type: "integer",
+                        minimum: 0,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Start Ts",
+                description:
+                    "Unix timestamp in seconds when active; null until active and null in PATCH, :stop, and telephony creation responses.",
+            },
+            stop_ts: {
+                anyOf: [
+                    {
+                        type: "integer",
+                        minimum: 0,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Stop Ts",
+                description: "Unix timestamp in seconds when the session ended, or null while active.",
+            },
+            labels: {
+                anyOf: [
+                    {
+                        type: "object",
+                        additionalProperties: {
+                            type: "string",
+                        },
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Labels",
+                description: "Custom key-value labels echoed on session creation and omitted on GET, PATCH, and :stop.",
+            },
+            failure: {
+                anyOf: [
+                    {
+                        $ref: "#/components/schemas/Failure",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Failure",
+                description: "Structured failure details when status is failed; otherwise null.",
             },
         },
-        additionalProperties: false,
-        type: "object",
-        required: ["agent_session_id", "create_ts", "status"],
         title: "SessionUpdateResponse",
     },
     SilenceConfig: {
@@ -4589,23 +4852,7 @@ export const contract: Record<string, any> = {
         title: "ToolServer",
     },
     TransferPolicy: {
-        properties: {
-            phone_number: {
-                type: "string",
-                pattern: "^\\+[1-9][0-9]{1,14}$",
-                title: "Phone Number",
-            },
-            description: {
-                type: "string",
-                maxLength: 1000,
-                minLength: 1,
-                title: "Description",
-            },
-        },
-        additionalProperties: false,
-        type: "object",
-        required: ["phone_number", "description"],
-        title: "TransferPolicy",
+        $ref: "#/components/schemas/TransferRule",
     },
     TtsInput: {
         allOf: [
@@ -4721,36 +4968,6 @@ export const contract: Record<string, any> = {
                                         required: ["vendor"],
                                     },
                                 },
-                                {
-                                    properties: {
-                                        vendor: {
-                                            not: {
-                                                enum: [
-                                                    "amazon",
-                                                    "cartesia",
-                                                    "deepgram",
-                                                    "elevenlabs",
-                                                    "fishaudio",
-                                                    "gemini",
-                                                    "generic_http",
-                                                    "google",
-                                                    "gradium",
-                                                    "humeai",
-                                                    "microsoft",
-                                                    "minimax",
-                                                    "mistral",
-                                                    "murf",
-                                                    "openai",
-                                                    "rime",
-                                                    "sarvam",
-                                                    "smallestai",
-                                                    "typecast",
-                                                    "xai",
-                                                ],
-                                            },
-                                        },
-                                    },
-                                },
                             ],
                         },
                         {
@@ -4800,7 +5017,7 @@ export const contract: Record<string, any> = {
                         {
                             properties: {
                                 vendor: {
-                                    enum: ["elevenlabs", "humeai", "microsoft", "minimax"],
+                                    enum: ["elevenlabs", "microsoft", "minimax"],
                                 },
                             },
                             required: ["vendor"],
@@ -4996,6 +5213,9 @@ export const contract: Record<string, any> = {
                 anyOf: [
                     {
                         type: "string",
+                        not: {
+                            const: "humeai",
+                        },
                     },
                     {
                         type: "null",
@@ -5032,6 +5252,7 @@ export const contract: Record<string, any> = {
                             type: "string",
                         },
                         type: "object",
+                        maxProperties: 32,
                     },
                     {
                         type: "null",
@@ -5276,6 +5497,7 @@ export const contract: Record<string, any> = {
                         type: "array",
                         maxItems: 100,
                         minItems: 1,
+                        uniqueItems: true,
                     },
                     {
                         type: "null",
@@ -5376,6 +5598,9 @@ export const contract: Record<string, any> = {
                             },
                         },
                         type: "object",
+                        propertyNames: {
+                            pattern: "^[a-z][a-z0-9_]{0,63}$",
+                        },
                     },
                     {
                         type: "null",
@@ -5385,20 +5610,23 @@ export const contract: Record<string, any> = {
                 title: "Variables",
             },
             pipeline: {
-                anyOf: [
+                oneOf: [
                     {
                         $ref: "#/components/schemas/AgentRequest_CascadedPipelineInput",
                     },
                     {
                         $ref: "#/components/schemas/AgentRequest_RealtimePipeline",
                     },
-                    {
-                        type: "null",
-                    },
                 ],
-                default: null,
+                discriminator: {
+                    propertyName: "mode",
+                    mapping: {
+                        cascaded: "#/components/schemas/AgentRequest_CascadedPipelineInput",
+                        realtime: "#/components/schemas/AgentRequest_RealtimePipeline",
+                    },
+                },
                 description:
-                    "Omission, null, or an empty object selects the managed ARES, OpenAI gpt-4.1-mini, and MiniMax speech-2.8-turbo default pipeline.",
+                    "Active pipeline configuration. Omit for the managed default pipeline (ARES ASR, OpenAI gpt-4.1-mini LLM, Cartesia sonic-3.6 TTS). Null and empty objects are not allowed.",
             },
             filler_words: {
                 anyOf: [
@@ -5423,6 +5651,8 @@ export const contract: Record<string, any> = {
                 anyOf: [
                     {
                         type: "string",
+                        minLength: 1,
+                        maxLength: 255,
                     },
                     {
                         type: "null",
@@ -5485,6 +5715,9 @@ export const contract: Record<string, any> = {
                             },
                         },
                         type: "object",
+                        propertyNames: {
+                            pattern: "^[a-z][a-z0-9_]{0,63}$",
+                        },
                     },
                     {
                         type: "null",
@@ -5494,15 +5727,8 @@ export const contract: Record<string, any> = {
                 title: "Variables",
             },
             pipeline: {
-                anyOf: [
-                    {
-                        $ref: "#/components/schemas/AgentRequest_CascadedPipelinePatch",
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
-                default: null,
+                $ref: "#/components/schemas/AgentRequest_CascadedPipelinePatch",
+                description: "Changes to the active pipeline. Omit pipeline to keep it unchanged; null is not allowed.",
             },
             filler_words: {
                 anyOf: [
@@ -5682,29 +5908,6 @@ export const contract: Record<string, any> = {
                                 {
                                     not: {
                                         required: ["vendor"],
-                                    },
-                                },
-                                {
-                                    properties: {
-                                        vendor: {
-                                            not: {
-                                                enum: [
-                                                    "amazon",
-                                                    "ares",
-                                                    "assemblyai",
-                                                    "deepgram",
-                                                    "gemini",
-                                                    "google",
-                                                    "microsoft",
-                                                    "openai",
-                                                    "rtzr",
-                                                    "sarvam",
-                                                    "smallestai",
-                                                    "speechmatics",
-                                                    "xai",
-                                                ],
-                                            },
-                                        },
                                     },
                                 },
                             ],
@@ -6215,26 +6418,10 @@ export const contract: Record<string, any> = {
                 default: null,
             },
             tts: {
-                anyOf: [
-                    {
-                        $ref: "#/components/schemas/AgentRequest_TtsInput",
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
-                default: null,
+                $ref: "#/components/schemas/AgentRequest_TtsInput",
             },
             llm: {
-                anyOf: [
-                    {
-                        $ref: "#/components/schemas/AgentRequest_LlmInput",
-                    },
-                    {
-                        type: "null",
-                    },
-                ],
-                default: null,
+                $ref: "#/components/schemas/AgentRequest_LlmInput",
             },
             silence_config: {
                 anyOf: [
@@ -6248,7 +6435,7 @@ export const contract: Record<string, any> = {
                 default: null,
             },
         },
-        required: ["mode"],
+        required: ["mode", "llm", "tts"],
         title: "CascadedPipelineInput",
         type: "object",
     },
@@ -6274,6 +6461,9 @@ export const contract: Record<string, any> = {
                 anyOf: [
                     {
                         $ref: "#/components/schemas/AgentRequest_CascadedTurnDetectionPatch",
+                    },
+                    {
+                        $ref: "#/components/schemas/RealtimeTurnDetection",
                     },
                     {
                         type: "null",
@@ -6326,8 +6516,16 @@ export const contract: Record<string, any> = {
                 default: null,
             },
             mllm: {
-                type: "object",
-                additionalProperties: true,
+                anyOf: [
+                    {
+                        type: "object",
+                        additionalProperties: true,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                default: null,
             },
         },
         title: "CascadedPipelinePatch",
@@ -6651,6 +6849,8 @@ export const contract: Record<string, any> = {
                 pattern: "^(?![mM][cC][pP])[A-Za-z][A-Za-z0-9]{0,63}$",
                 title: "Name",
                 type: "string",
+                minLength: 1,
+                maxLength: 64,
             },
             description: {
                 maxLength: 1024,
@@ -6831,10 +7031,12 @@ export const contract: Record<string, any> = {
             keywords: {
                 items: {
                     type: "string",
+                    minLength: 1,
                 },
                 title: "Keywords",
                 type: "array",
                 maxItems: 128,
+                minItems: 1,
             },
         },
         required: ["mode", "keywords"],
@@ -6951,6 +7153,7 @@ export const contract: Record<string, any> = {
                                             enum: [
                                                 "azure",
                                                 "anthropic",
+                                                "custom",
                                                 "dify",
                                                 "gemini",
                                                 "vertexai",
@@ -6965,25 +7168,6 @@ export const contract: Record<string, any> = {
                                 {
                                     not: {
                                         required: ["vendor"],
-                                    },
-                                },
-                                {
-                                    properties: {
-                                        vendor: {
-                                            not: {
-                                                enum: [
-                                                    "amazon",
-                                                    "azure",
-                                                    "anthropic",
-                                                    "dify",
-                                                    "gemini",
-                                                    "vertexai",
-                                                    "groq",
-                                                    "openai",
-                                                    "xai",
-                                                ],
-                                            },
-                                        },
                                     },
                                 },
                             ],
@@ -7155,6 +7339,7 @@ export const contract: Record<string, any> = {
                             type: "string",
                         },
                         type: "object",
+                        maxProperties: 32,
                     },
                     {
                         type: "null",
@@ -7168,8 +7353,11 @@ export const contract: Record<string, any> = {
                     {
                         items: {
                             type: "string",
+                            enum: ["text", "image", "audio"],
                         },
                         type: "array",
+                        minItems: 1,
+                        maxItems: 3,
                     },
                     {
                         type: "null",
@@ -7183,8 +7371,11 @@ export const contract: Record<string, any> = {
                     {
                         items: {
                             type: "string",
+                            enum: ["text", "audio"],
                         },
                         type: "array",
+                        minItems: 1,
+                        maxItems: 2,
                     },
                     {
                         type: "null",
@@ -7462,6 +7653,8 @@ export const contract: Record<string, any> = {
                 pattern: "^[A-Za-z0-9]{1,48}$",
                 title: "Name",
                 type: "string",
+                minLength: 1,
+                maxLength: 48,
             },
             endpoint: {
                 maxLength: 2048,
@@ -7505,6 +7698,7 @@ export const contract: Record<string, any> = {
                             type: "string",
                         },
                         type: "array",
+                        uniqueItems: true,
                     },
                     {
                         type: "null",
@@ -8111,36 +8305,6 @@ export const contract: Record<string, any> = {
                                         required: ["vendor"],
                                     },
                                 },
-                                {
-                                    properties: {
-                                        vendor: {
-                                            not: {
-                                                enum: [
-                                                    "amazon",
-                                                    "cartesia",
-                                                    "deepgram",
-                                                    "elevenlabs",
-                                                    "fishaudio",
-                                                    "gemini",
-                                                    "generic_http",
-                                                    "google",
-                                                    "gradium",
-                                                    "humeai",
-                                                    "microsoft",
-                                                    "minimax",
-                                                    "mistral",
-                                                    "murf",
-                                                    "openai",
-                                                    "rime",
-                                                    "sarvam",
-                                                    "smallestai",
-                                                    "typecast",
-                                                    "xai",
-                                                ],
-                                            },
-                                        },
-                                    },
-                                },
                             ],
                         },
                         {
@@ -8190,7 +8354,7 @@ export const contract: Record<string, any> = {
                         {
                             properties: {
                                 vendor: {
-                                    enum: ["elevenlabs", "humeai", "microsoft", "minimax"],
+                                    enum: ["elevenlabs", "microsoft", "minimax"],
                                 },
                             },
                             required: ["vendor"],
@@ -8388,13 +8552,16 @@ export const contract: Record<string, any> = {
                 anyOf: [
                     {
                         type: "string",
+                        not: {
+                            const: "humeai",
+                        },
                     },
                     {
                         type: "null",
                     },
                 ],
-                default: null,
                 title: "Vendor",
+                default: null,
             },
             params: {
                 anyOf: [
@@ -8427,6 +8594,7 @@ export const contract: Record<string, any> = {
                             type: "string",
                         },
                         type: "object",
+                        maxProperties: 32,
                     },
                     {
                         type: "null",
@@ -8892,6 +9060,7 @@ export const contract: Record<string, any> = {
                         maxItems: 100,
                         minItems: 1,
                         type: "array",
+                        uniqueItems: true,
                     },
                     {
                         type: "null",
@@ -8973,6 +9142,7 @@ export const contract: Record<string, any> = {
                         maxItems: 100,
                         minItems: 1,
                         type: "array",
+                        uniqueItems: true,
                     },
                     {
                         type: "null",
@@ -9152,82 +9322,117 @@ export const contract: Record<string, any> = {
                 $ref: "#/components/schemas/RealtimeAgoraVad",
             },
         ],
+        discriminator: {
+            propertyName: "type",
+            mapping: {
+                server_vad: "#/components/schemas/RealtimeServerVad",
+                semantic_vad: "#/components/schemas/RealtimeSemanticVad",
+                agora_vad: "#/components/schemas/RealtimeAgoraVad",
+            },
+        },
+        title: "RealtimeTurnDetection",
     },
     RealtimeServerVad: {
         type: "object",
+        additionalProperties: false,
         required: ["type"],
         properties: {
             type: {
                 type: "string",
                 const: "server_vad",
+                title: "Type",
             },
             threshold: {
                 type: "number",
                 minimum: 0,
                 maximum: 1,
+                title: "Threshold",
             },
             prefix_padding_ms: {
                 type: "integer",
                 minimum: 0,
+                title: "Prefix Padding Ms",
             },
             silence_duration_ms: {
                 type: "integer",
                 minimum: 0,
+                title: "Silence Duration Ms",
             },
             idle_timeout_ms: {
                 type: "integer",
                 minimum: 0,
+                title: "Idle Timeout Ms",
             },
             start_of_speech_sensitivity: {
                 type: "string",
-                enum: ["START_SENSITIVITY_HIGH", "START_SENSITIVITY_LOW"],
+                enum: ["high", "low"],
+                title: "Start Of Speech Sensitivity",
             },
             end_of_speech_sensitivity: {
                 type: "string",
-                enum: ["END_SENSITIVITY_HIGH", "END_SENSITIVITY_LOW"],
+                enum: ["high", "low"],
+                title: "End Of Speech Sensitivity",
             },
         },
+        title: "RealtimeServerVad",
     },
     RealtimeSemanticVad: {
         type: "object",
+        additionalProperties: false,
         required: ["type"],
         properties: {
             type: {
                 type: "string",
                 const: "semantic_vad",
+                title: "Type",
             },
             eagerness: {
                 type: "string",
                 enum: ["auto", "low", "medium", "high"],
+                title: "Eagerness",
             },
         },
+        title: "RealtimeSemanticVad",
     },
     RealtimeAgoraVad: {
         type: "object",
+        additionalProperties: false,
         required: ["type"],
         properties: {
             type: {
                 type: "string",
                 const: "agora_vad",
+                title: "Type",
             },
             threshold: {
                 type: "number",
-                minimum: 0,
-                maximum: 1,
+                exclusiveMinimum: 0,
+                exclusiveMaximum: 1,
+                title: "Threshold",
             },
             interrupt_duration_ms: {
                 type: "integer",
                 minimum: 0,
+                title: "Interrupt Duration Ms",
+            },
+            speaking_interrupt_duration_ms: {
+                type: "integer",
+                minimum: 0,
+                default: 160,
+                title: "Speaking Interrupt Duration Ms",
             },
             prefix_padding_ms: {
                 type: "integer",
                 minimum: 0,
+                title: "Prefix Padding Ms",
             },
             silence_duration_ms: {
                 type: "integer",
                 minimum: 0,
+                title: "Silence Duration Ms",
             },
         },
+        title: "RealtimeAgoraVad",
     },
     MllmParams: {
         type: "object",
@@ -9235,107 +9440,160 @@ export const contract: Record<string, any> = {
         properties: {
             voice: {
                 type: "string",
+                title: "Voice",
             },
             language: {
                 type: "string",
+                title: "Language",
             },
             input_audio_transcription: {
-                type: "object",
-                properties: {
-                    model: {
-                        type: "string",
-                    },
-                    language: {
-                        type: "string",
-                    },
-                    prompt: {
-                        type: "string",
-                    },
-                },
+                $ref: "#/components/schemas/MllmInputAudioTranscription",
             },
             transcribe_user: {
                 type: "boolean",
+                title: "Transcribe User",
             },
             transcribe_agent: {
                 type: "boolean",
+                title: "Transcribe Agent",
             },
             transcription_mode: {
                 type: "string",
+                title: "Transcription Mode",
             },
             thinking_level: {
                 type: "string",
+                title: "Thinking Level",
             },
             media_resolution: {
                 type: "string",
+                title: "Media Resolution",
             },
             affective_dialog: {
                 type: "boolean",
+                title: "Affective Dialog",
             },
             proactive_audio: {
                 type: "boolean",
+                title: "Proactive Audio",
             },
             temperature: {
                 type: "number",
+                minimum: -2147483648,
+                maximum: 2147483647,
+                title: "Temperature",
             },
             speed: {
                 type: "number",
+                minimum: -2147483648,
+                maximum: 2147483647,
+                title: "Speed",
             },
             max_tokens: {
                 type: "integer",
+                exclusiveMinimum: 0,
+                maximum: 2147483647,
+                title: "Max Tokens",
                 minimum: 1,
             },
             max_output_tokens: {
                 oneOf: [
                     {
                         type: "integer",
-                        minimum: 1,
+                        exclusiveMinimum: 0,
+                        maximum: 2147483647,
                     },
                     {
                         type: "string",
                         const: "inf",
                     },
                 ],
+                title: "Max Output Tokens",
+                minimum: 1,
             },
             sample_rate: {
                 type: "integer",
+                exclusiveMinimum: 0,
+                maximum: 2147483647,
+                title: "Sample Rate",
                 minimum: 1,
             },
             project_id: {
                 type: "string",
+                title: "Project Id",
             },
             location: {
                 type: "string",
+                title: "Location",
             },
             translate_to: {
                 type: "string",
+                title: "Translate To",
             },
             echo_target_language: {
                 type: "boolean",
+                title: "Echo Target Language",
+            },
+            http_options: {
+                $ref: "#/components/schemas/MllmHttpOptions",
             },
         },
+        title: "MllmParams",
     },
     Mllm: {
         type: "object",
+        additionalProperties: false,
         required: ["vendor", "credential"],
         properties: {
             vendor: {
                 type: "string",
-                enum: ["openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai"],
+                minLength: 1,
+                title: "Vendor",
             },
             model: {
                 type: "string",
+                title: "Model",
             },
             credential: {
                 $ref: "#/components/schemas/PublicByokCredential",
             },
             url: {
                 type: "string",
+                title: "Url",
+            },
+            headers: {
+                anyOf: [
+                    {
+                        type: "object",
+                        additionalProperties: {
+                            type: "string",
+                        },
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                writeOnly: true,
+                title: "Headers",
+                description:
+                    "Non-sensitive WebSocket metadata for OpenAI, GPT-Live, Azure, and xAI BYOK. Do not include credentials or secret references. Write-only; never returned.",
+            },
+            max_history: {
+                anyOf: [
+                    {
+                        type: "integer",
+                        minimum: 1,
+                        maximum: 1024,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Max History",
+                description: "Maximum number of conversation turns kept in context.",
             },
             params: {
                 $ref: "#/components/schemas/MllmParams",
-            },
-            turn_detection: {
-                $ref: "#/components/schemas/RealtimeTurnDetection",
             },
             input_modalities: {
                 type: "array",
@@ -9343,6 +9601,7 @@ export const contract: Record<string, any> = {
                     type: "string",
                     enum: ["text", "audio"],
                 },
+                title: "Input Modalities",
             },
             output_modalities: {
                 type: "array",
@@ -9350,6 +9609,7 @@ export const contract: Record<string, any> = {
                     type: "string",
                     enum: ["text", "audio"],
                 },
+                title: "Output Modalities",
             },
             tools: {
                 type: "array",
@@ -9357,25 +9617,50 @@ export const contract: Record<string, any> = {
                 items: {
                     $ref: "#/components/schemas/FunctionTool",
                 },
+                title: "Tools",
             },
             mcp_servers: {
                 type: "array",
                 items: {
                     $ref: "#/components/schemas/McpServer",
                 },
+                title: "Mcp Servers",
             },
         },
+        title: "Mllm",
     },
     RealtimePipeline: {
         type: "object",
+        additionalProperties: false,
         required: ["mode", "mllm"],
         properties: {
             mode: {
                 type: "string",
                 const: "realtime",
+                title: "Mode",
             },
             mllm: {
                 $ref: "#/components/schemas/Mllm",
+            },
+            turn_detection: {
+                anyOf: [
+                    {
+                        $ref: "#/components/schemas/RealtimeTurnDetection",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+            },
+            silence_config: {
+                anyOf: [
+                    {
+                        $ref: "#/components/schemas/SilenceConfig",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
             },
             avatar: {
                 anyOf: [
@@ -9388,30 +9673,62 @@ export const contract: Record<string, any> = {
                 ],
             },
         },
-        additionalProperties: false,
+        title: "RealtimePipeline",
     },
     AgentRequest_Mllm: {
         type: "object",
+        additionalProperties: false,
         required: ["vendor", "credential"],
         properties: {
             vendor: {
                 type: "string",
-                enum: ["openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai"],
+                minLength: 1,
+                title: "Vendor",
             },
             model: {
                 type: "string",
+                title: "Model",
             },
             credential: {
                 $ref: "#/components/schemas/AgentRequest_PublicByokCredential",
             },
             url: {
                 type: "string",
+                title: "Url",
+            },
+            headers: {
+                anyOf: [
+                    {
+                        type: "object",
+                        additionalProperties: {
+                            type: "string",
+                        },
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                writeOnly: true,
+                title: "Headers",
+                description:
+                    "Non-sensitive WebSocket metadata for OpenAI, GPT-Live, Azure, and xAI BYOK. Do not include credentials or secret references. Write-only; never returned.",
+            },
+            max_history: {
+                anyOf: [
+                    {
+                        type: "integer",
+                        minimum: 1,
+                        maximum: 1024,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Max History",
+                description: "Maximum number of conversation turns kept in context.",
             },
             params: {
                 $ref: "#/components/schemas/MllmParams",
-            },
-            turn_detection: {
-                $ref: "#/components/schemas/RealtimeTurnDetection",
             },
             input_modalities: {
                 type: "array",
@@ -9419,6 +9736,7 @@ export const contract: Record<string, any> = {
                     type: "string",
                     enum: ["text", "audio"],
                 },
+                title: "Input Modalities",
             },
             output_modalities: {
                 type: "array",
@@ -9426,32 +9744,60 @@ export const contract: Record<string, any> = {
                     type: "string",
                     enum: ["text", "audio"],
                 },
+                title: "Output Modalities",
             },
             tools: {
                 type: "array",
                 maxItems: 32,
                 items: {
-                    $ref: "#/components/schemas/FunctionTool",
+                    $ref: "#/components/schemas/AgentRequest_FunctionTool",
                 },
+                title: "Tools",
             },
             mcp_servers: {
                 type: "array",
                 items: {
-                    $ref: "#/components/schemas/McpServer",
+                    $ref: "#/components/schemas/AgentRequest_McpServer",
                 },
+                title: "Mcp Servers",
             },
         },
+        title: "Mllm",
     },
     AgentRequest_RealtimePipeline: {
         type: "object",
+        additionalProperties: false,
         required: ["mode", "mllm"],
         properties: {
             mode: {
                 type: "string",
                 const: "realtime",
+                title: "Mode",
             },
             mllm: {
                 $ref: "#/components/schemas/AgentRequest_Mllm",
+            },
+            turn_detection: {
+                anyOf: [
+                    {
+                        $ref: "#/components/schemas/RealtimeTurnDetection",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                default: null,
+            },
+            silence_config: {
+                anyOf: [
+                    {
+                        $ref: "#/components/schemas/AgentRequest_SilenceConfig",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                default: null,
             },
             avatar: {
                 anyOf: [
@@ -9465,6 +9811,667 @@ export const contract: Record<string, any> = {
                 default: null,
             },
         },
+        title: "RealtimePipeline",
+    },
+    SessionStatus: {
+        type: "string",
+        enum: ["idle", "starting", "running", "stopping", "stopped", "failed"],
+        title: "SessionStatus",
+        description: "Lifecycle status of a Platform session (lowercase).",
+    },
+    Failure: {
+        type: "object",
         additionalProperties: false,
+        required: ["code", "message", "ts"],
+        properties: {
+            code: {
+                type: "string",
+                title: "Code",
+                description: "Stable runtime error code (returns runtime_error in GA).",
+            },
+            provider: {
+                anyOf: [
+                    {
+                        type: "string",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Provider",
+                description: "Model provider that caused the failure, when reported by the runtime.",
+            },
+            message: {
+                type: "string",
+                title: "Message",
+                description: "Human-readable explanation.",
+            },
+            ts: {
+                type: "integer",
+                minimum: 0,
+                title: "Ts",
+                description: "Unix timestamp in seconds when the failure occurred.",
+            },
+        },
+        title: "Failure",
+    },
+    Session: {
+        type: "object",
+        additionalProperties: false,
+        required: ["agent_session_id", "status", "create_ts", "stop_ts", "failure"],
+        properties: {
+            agent_session_id: {
+                type: "string",
+                pattern: "^[a-z0-9]{32}$",
+                title: "Agent Session Id",
+            },
+            agent_name: {
+                type: "string",
+                title: "Agent Name",
+                description: "Name of the saved agent, or empty string for an ephemeral session.",
+            },
+            agent_id: {
+                anyOf: [
+                    {
+                        type: "string",
+                        format: "uuid",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Agent Id",
+                description: "UUID of the saved agent, or null for an ephemeral session.",
+            },
+            status: {
+                $ref: "#/components/schemas/SessionStatus",
+            },
+            create_ts: {
+                type: "integer",
+                minimum: 0,
+                title: "Create Ts",
+                description: "Unix timestamp in seconds when the session was created.",
+            },
+            start_ts: {
+                anyOf: [
+                    {
+                        type: "integer",
+                        minimum: 0,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Start Ts",
+                description:
+                    "Unix timestamp in seconds when active; null until active and null in PATCH, :stop, and telephony creation responses.",
+            },
+            stop_ts: {
+                anyOf: [
+                    {
+                        type: "integer",
+                        minimum: 0,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Stop Ts",
+                description: "Unix timestamp in seconds when the session ended, or null while active.",
+            },
+            labels: {
+                anyOf: [
+                    {
+                        type: "object",
+                        additionalProperties: {
+                            type: "string",
+                        },
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Labels",
+                description: "Custom key-value labels echoed on session creation and omitted on GET, PATCH, and :stop.",
+            },
+            failure: {
+                anyOf: [
+                    {
+                        $ref: "#/components/schemas/Failure",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Failure",
+                description: "Structured failure details when status is failed; otherwise null.",
+            },
+        },
+        title: "Session",
+    },
+    SessionActionReceipt: {
+        type: "object",
+        additionalProperties: false,
+        required: ["agent_session_id", "channel", "start_ts"],
+        properties: {
+            agent_session_id: {
+                type: "string",
+                title: "Agent Session Id",
+                description: "ID returned when the session started.",
+            },
+            channel: {
+                type: "string",
+                title: "Channel",
+                description:
+                    "RTC channel of the session (empty string if omitted by the runtime on :speak or :interrupt).",
+            },
+            start_ts: {
+                type: "integer",
+                minimum: 0,
+                title: "Start Ts",
+                description: "Session creation time in Unix seconds (0 if unavailable).",
+            },
+        },
+        title: "SessionActionReceipt",
+    },
+    HistoryMessage: {
+        type: "object",
+        required: ["role", "content"],
+        properties: {
+            role: {
+                type: "string",
+                enum: ["user", "assistant"],
+                title: "Role",
+                description: "The speaker: `user` or `assistant`.",
+            },
+            content: {
+                type: "string",
+                title: "Content",
+                description:
+                    "User text or assistant speech recorded by the runtime. For interrupted playback, includes only the played portion when known. A text entry by itself cannot confirm the caller heard it.",
+            },
+            turn_id: {
+                type: "integer",
+                minimum: 1,
+                title: "Turn Id",
+                description: "The ID of the turn this utterance belongs to.",
+            },
+            speech_started_ms: {
+                type: "integer",
+                minimum: 0,
+                title: "Speech Started Ms",
+                description: "When speech or playback started, in Unix milliseconds.",
+            },
+            speech_ended_ms: {
+                type: "integer",
+                minimum: 0,
+                title: "Speech Ended Ms",
+                description: "When speech or playback ended, in Unix milliseconds.",
+            },
+            audio_processing_delay_ms: {
+                type: "integer",
+                minimum: 0,
+                title: "Audio Processing Delay Ms",
+                description:
+                    "Audio processing delay for measured user voice input, in milliseconds. Omitted when unavailable (`0` is a valid measurement) and never present on `assistant` messages.",
+            },
+        },
+        allOf: [
+            {
+                if: {
+                    properties: {
+                        role: {
+                            const: "assistant",
+                        },
+                    },
+                },
+                then: {
+                    not: {
+                        required: ["audio_processing_delay_ms"],
+                    },
+                },
+            },
+        ],
+        title: "HistoryMessage",
+        description:
+            "A user or assistant message from the session conversation. Timing fields are included only when measured by the runtime. Unknown additive fields are allowed for forward compatibility.",
+    },
+    SessionHistory: {
+        type: "object",
+        required: ["agent_session_id", "status", "items"],
+        properties: {
+            agent_session_id: {
+                type: "string",
+                title: "Agent Session Id",
+                description: "The session ID from the request path.",
+            },
+            status: {
+                $ref: "#/components/schemas/SessionStatus",
+                description:
+                    "Current session status. Live runtime reads return `running`; future releases may also return retained history for terminal states (`stopped`, `failed`).",
+            },
+            start_ts: {
+                type: "integer",
+                minimum: 0,
+                title: "Start Ts",
+                description: "Session creation time in Unix seconds when available.",
+            },
+            items: {
+                type: "array",
+                items: {
+                    $ref: "#/components/schemas/HistoryMessage",
+                },
+                title: "Items",
+                description:
+                    "Conversation order, oldest available message first. Excludes tools, system instructions and private context. Always an array (empty before the first committed message).",
+            },
+        },
+        title: "SessionHistory",
+        description:
+            "The conversation history window for a session. Replace the previous view on each read. The engine can merge entries and omit older turns. Currently served live from the runtime while the session is running; future releases may also return retained history and additional fields for completed sessions. Unknown additive fields are allowed for forward compatibility.",
+    },
+    SpeakIfBusy: {
+        type: "string",
+        enum: ["interrupt", "queue", "drop"],
+        title: "SpeakIfBusy",
+        description: "How to handle :speak if the agent is already active.",
+    },
+    ActionInterruptionPolicy: {
+        type: "string",
+        enum: ["inherit", "off"],
+        title: "ActionInterruptionPolicy",
+        description: "Whether caller speech can interrupt this turn (inherit or off).",
+    },
+    SpeakActionRequest: {
+        type: "object",
+        additionalProperties: false,
+        required: ["text"],
+        properties: {
+            text: {
+                type: "string",
+                minLength: 1,
+                maxLength: 512,
+                pattern: "\\S",
+                "x-max-utf8-bytes": 512,
+                title: "Text",
+                description: "Text to speak, 1 to 512 UTF-8 bytes (must not be blank).",
+            },
+            if_busy: {
+                $ref: "#/components/schemas/SpeakIfBusy",
+                default: "interrupt",
+            },
+            interruption: {
+                $ref: "#/components/schemas/ActionInterruptionPolicy",
+                default: "inherit",
+            },
+        },
+        title: "SpeakActionRequest",
+    },
+    InjectMessage: {
+        type: "object",
+        additionalProperties: false,
+        required: ["role", "content"],
+        properties: {
+            role: {
+                type: "string",
+                enum: ["user"],
+                title: "Role",
+            },
+            content: {
+                type: "string",
+                minLength: 1,
+                pattern: "\\S",
+                title: "Content",
+                description: "Non-blank user message text.",
+            },
+        },
+        title: "InjectMessage",
+    },
+    InjectBusyPolicy: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+            listening: {
+                type: "string",
+                enum: ["interrupt", "queue", "drop", "merge"],
+                default: "interrupt",
+                title: "Listening",
+            },
+            thinking: {
+                type: "string",
+                enum: ["interrupt", "queue", "drop"],
+                default: "interrupt",
+                title: "Thinking",
+            },
+            speaking: {
+                type: "string",
+                enum: ["interrupt", "queue", "drop"],
+                default: "drop",
+                title: "Speaking",
+            },
+        },
+        title: "InjectBusyPolicy",
+    },
+    InjectIfBusy: {
+        oneOf: [
+            {
+                type: "string",
+                enum: ["interrupt", "queue", "drop"],
+            },
+            {
+                $ref: "#/components/schemas/InjectBusyPolicy",
+            },
+        ],
+        title: "InjectIfBusy",
+    },
+    InjectActionRequest: {
+        type: "object",
+        additionalProperties: false,
+        required: ["messages"],
+        properties: {
+            messages: {
+                type: "array",
+                minItems: 1,
+                maxItems: 1,
+                items: {
+                    $ref: "#/components/schemas/InjectMessage",
+                },
+                title: "Messages",
+            },
+            if_busy: {
+                $ref: "#/components/schemas/InjectIfBusy",
+                default: {
+                    listening: "interrupt",
+                    thinking: "interrupt",
+                    speaking: "drop",
+                },
+            },
+            interruption: {
+                $ref: "#/components/schemas/ActionInterruptionPolicy",
+                default: "inherit",
+            },
+        },
+        title: "InjectActionRequest",
+    },
+    MllmHttpOptions: {
+        type: "object",
+        additionalProperties: false,
+        required: ["api_version"],
+        properties: {
+            api_version: {
+                type: "string",
+                const: "v1beta",
+                title: "Api Version",
+            },
+        },
+        title: "MllmHttpOptions",
+        description: "Conversational Gemini Developer API only. The server sets v1beta automatically.",
+    },
+    MllmInputAudioTranscription: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+            model: {
+                type: "string",
+                title: "Model",
+            },
+            language: {
+                type: "string",
+                title: "Language",
+            },
+            prompt: {
+                type: "string",
+                title: "Prompt",
+            },
+        },
+        title: "MllmInputAudioTranscription",
+    },
+    SessionMllmParams: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+            voice: {
+                type: "string",
+                title: "Voice",
+            },
+            language: {
+                type: "string",
+                title: "Language",
+            },
+            input_audio_transcription: {
+                $ref: "#/components/schemas/MllmInputAudioTranscription",
+            },
+            transcribe_user: {
+                type: "boolean",
+                title: "Transcribe User",
+            },
+            transcribe_agent: {
+                type: "boolean",
+                title: "Transcribe Agent",
+            },
+            transcription_mode: {
+                type: "string",
+                title: "Transcription Mode",
+            },
+            thinking_level: {
+                type: "string",
+                title: "Thinking Level",
+            },
+            media_resolution: {
+                type: "string",
+                title: "Media Resolution",
+            },
+            affective_dialog: {
+                type: "boolean",
+                title: "Affective Dialog",
+            },
+            proactive_audio: {
+                type: "boolean",
+                title: "Proactive Audio",
+            },
+            temperature: {
+                type: "number",
+                minimum: -2147483648,
+                maximum: 2147483647,
+                title: "Temperature",
+            },
+            speed: {
+                type: "number",
+                minimum: -2147483648,
+                maximum: 2147483647,
+                title: "Speed",
+            },
+            max_tokens: {
+                type: "integer",
+                exclusiveMinimum: 0,
+                maximum: 2147483647,
+                title: "Max Tokens",
+            },
+            max_output_tokens: {
+                oneOf: [
+                    {
+                        type: "integer",
+                        exclusiveMinimum: 0,
+                        maximum: 2147483647,
+                    },
+                    {
+                        type: "string",
+                        const: "inf",
+                    },
+                ],
+                title: "Max Output Tokens",
+            },
+            sample_rate: {
+                type: "integer",
+                exclusiveMinimum: 0,
+                maximum: 2147483647,
+                title: "Sample Rate",
+            },
+        },
+        title: "SessionMllmParams",
+        description:
+            "Live-updatable provider settings for a running realtime model. Launch-only fields such as project_id, location, translate_to, echo_target_language, and http_options cannot be changed after a session starts.",
+    },
+    ResolvedMllm: {
+        type: "object",
+        additionalProperties: false,
+        required: ["vendor", "credential"],
+        properties: {
+            vendor: {
+                type: "string",
+                minLength: 1,
+                title: "Vendor",
+            },
+            model: {
+                type: "string",
+                title: "Model",
+            },
+            credential: {
+                $ref: "#/components/schemas/ResolvedCredential",
+            },
+            url: {
+                type: "string",
+                title: "Url",
+            },
+            max_history: {
+                anyOf: [
+                    {
+                        type: "integer",
+                        minimum: 1,
+                        maximum: 1024,
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+                title: "Max History",
+                description: "Maximum number of conversation turns kept in context.",
+            },
+            params: {
+                $ref: "#/components/schemas/MllmParams",
+            },
+            input_modalities: {
+                type: "array",
+                items: {
+                    type: "string",
+                    enum: ["text", "audio"],
+                },
+                title: "Input Modalities",
+            },
+            output_modalities: {
+                type: "array",
+                items: {
+                    type: "string",
+                    enum: ["text", "audio"],
+                },
+                title: "Output Modalities",
+            },
+            tools: {
+                type: "array",
+                maxItems: 32,
+                items: {
+                    $ref: "#/components/schemas/FunctionTool",
+                },
+                title: "Tools",
+            },
+            mcp_servers: {
+                type: "array",
+                items: {
+                    $ref: "#/components/schemas/McpServer",
+                },
+                title: "Mcp Servers",
+            },
+        },
+        title: "ResolvedMllm",
+    },
+    ResolvedRealtimePipeline: {
+        type: "object",
+        additionalProperties: false,
+        required: ["mode", "mllm"],
+        properties: {
+            mode: {
+                type: "string",
+                const: "realtime",
+                title: "Mode",
+            },
+            mllm: {
+                $ref: "#/components/schemas/ResolvedMllm",
+            },
+            turn_detection: {
+                anyOf: [
+                    {
+                        $ref: "#/components/schemas/RealtimeTurnDetection",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+            },
+            silence_config: {
+                anyOf: [
+                    {
+                        $ref: "#/components/schemas/SilenceConfig",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+            },
+            avatar: {
+                anyOf: [
+                    {
+                        $ref: "#/components/schemas/ResolvedAvatar",
+                    },
+                    {
+                        type: "null",
+                    },
+                ],
+            },
+        },
+        title: "ResolvedRealtimePipeline",
+    },
+    TransferRule: {
+        type: "object",
+        additionalProperties: false,
+        required: ["to", "condition"],
+        properties: {
+            to: {
+                type: "string",
+                minLength: 1,
+                maxLength: 2048,
+                title: "To",
+                description: "E.164 phone number or sip:/sips: URI.",
+            },
+            condition: {
+                type: "string",
+                minLength: 1,
+                maxLength: 4096,
+                title: "Condition",
+                description: "Plain-language condition for when to transfer the call.",
+            },
+            mode: {
+                type: "string",
+                enum: ["refer", "invite"],
+                default: "refer",
+                title: "Mode",
+            },
+            max_ring_duration_ms: {
+                type: "integer",
+                minimum: 3000,
+                maximum: 120000,
+                default: 30000,
+                title: "Max Ring Duration Ms",
+            },
+            headers: {
+                type: "object",
+                maxProperties: 32,
+                additionalProperties: {
+                    type: "string",
+                    maxLength: 4096,
+                },
+                title: "Headers",
+            },
+        },
+        title: "TransferRule",
     },
 };

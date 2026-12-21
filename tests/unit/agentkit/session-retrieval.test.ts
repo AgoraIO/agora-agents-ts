@@ -23,7 +23,7 @@ it("retrieves and controls an existing run from a fresh client", async () => {
     expect(session.status).toBe("running");
     await session.update({ token: "renewed" });
     await session.stop();
-    const path = "/conversational-ai/v1/projects/app/sessions/run";
+    const path = "/v1/projects/app/sessions/run";
     expect(requests).toEqual([`GET ${path}`, `PATCH ${path}`, `POST ${path}:stop`]);
 });
 

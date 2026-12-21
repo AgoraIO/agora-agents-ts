@@ -7,6 +7,7 @@ import { isInternalHeader } from "../core/publicHeaders.js";
 import {
     AgoraV3Error,
     asValidation,
+    IdempotencyKeyConflictError,
     PreconditionFailedError,
     V3ConfigurationError,
     V3ConnectionError,
@@ -14,8 +15,9 @@ import {
     V3TimeoutError,
     V3ValidationError,
 } from "./errors.js";
+import { PREVIEW_FEATURE_HEADER, previewFeatureHeader } from "./preview-features.js";
 
-export { PreconditionFailedError, V3Error } from "./errors.js";
+export { IdempotencyKeyConflictError, PreconditionFailedError, V3Error } from "./errors.js";
 
 export interface V3Options {
     baseUrl?: string;
@@ -31,6 +33,14 @@ export function segment(value: string): string {
         throw new V3ValidationError("v3 path identifiers must not be empty");
     if (value === "." || value === "..") throw new V3ValidationError("v3 path identifiers must not be dot segments");
     return encodeURIComponent(value);
+}
+/** Serialize a list query value as one comma-separated parameter (OpenAPI `style: form, explode: false`). */
+export function csv(value: string | readonly string[] | undefined | null): string | undefined {
+    if (value === undefined || value === null) return undefined;
+    if (typeof value === "string") return value;
+    if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || !item || item.includes(",")))
+        throw new V3ValidationError("List filters must be non-empty strings without commas");
+    return value.length ? value.join(",") : undefined;
 }
 export function omit(value: object, keys: string[]): object {
     return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)));
@@ -53,6 +63,9 @@ export function snapshotPagination<T extends object>(
     };
 }
 
+function isReason(body: unknown, reason: string): boolean {
+    return body !== null && typeof body === "object" && (body as { reason?: unknown }).reason === reason;
+}
 function nonJsonBody(body: unknown): string | undefined {
     if (body === null || typeof body !== "object") return undefined;
     const { ok, error, ...rest } = body as { ok?: unknown; error?: unknown };
@@ -105,42 +118,98 @@ export class V3Transport {
                 "PSTN operations require Basic authentication. Keep appId and configure customerId and customerSecret from Agora Console RESTful API keys. An App Certificate or token alone cannot be used.";
             if (pstn && !this.basicAuth) throw new V3ConfigurationError(pstnError);
             const runtime = bodySnapshot?.agent?.overrides?.pipeline;
-            if (
-                Object.keys(runtime?.mllm?.params ?? {}).some((key) =>
-                    [
-                        "model",
-                        "api_key",
-                        "credential",
-                        "adc_credentials_string",
-                        "location",
-                        "project_id",
-                        "translate_to",
-                        "echo_target_language",
-                        "url",
-                        "base_url",
-                        "api_base_url",
-                        "endpoint",
-                    ].includes(key.toLowerCase()),
-                )
-            )
-                throw new V3ValidationError("Immutable realtime parameter");
+            const immutableMllmParams = [
+                "model",
+                "api_key",
+                "credential",
+                "adc_credentials_string",
+                "location",
+                "project_id",
+                "translate_to",
+                "echo_target_language",
+                "url",
+                "base_url",
+                "api_base_url",
+                "endpoint",
+                "http_options",
+            ];
+            const mutableMllmParams = new Set([
+                "voice",
+                "language",
+                "input_audio_transcription",
+                "transcribe_user",
+                "transcribe_agent",
+                "transcription_mode",
+                "thinking_level",
+                "media_resolution",
+                "affective_dialog",
+                "proactive_audio",
+                "temperature",
+                "speed",
+                "max_tokens",
+                "max_output_tokens",
+                "sample_rate",
+            ]);
+            for (const key of Object.keys(runtime?.mllm?.params ?? {})) {
+                if (immutableMllmParams.includes(key.toLowerCase()))
+                    throw new V3ValidationError("Immutable realtime parameter");
+                if (!mutableMllmParams.has(key))
+                    throw new V3ValidationError(`Unsupported realtime session parameter: ${key}`);
+            }
             if (runtime?.llm && runtime?.mllm) throw new V3ValidationError("Choose either llm or mllm");
+            const pipelineContainer =
+                (method === "POST" && path === "/agents") || (method === "PATCH" && path.startsWith("/agents/"))
+                    ? bodySnapshot
+                    : method === "POST" && path === "/sessions/ephemeral"
+                      ? bodySnapshot?.agent
+                      : undefined;
+            if (pipelineContainer && typeof pipelineContainer === "object" && "pipeline" in pipelineContainer) {
+                const candidate = pipelineContainer.pipeline;
+                if (
+                    candidate === null ||
+                    typeof candidate !== "object" ||
+                    Array.isArray(candidate) ||
+                    Object.keys(candidate).length === 0
+                )
+                    throw new V3ValidationError(
+                        "pipeline must be omitted when unset; null and empty objects are not allowed",
+                    );
+                if (
+                    candidate.mllm &&
+                    typeof candidate.mllm === "object" &&
+                    !Array.isArray(candidate.mllm) &&
+                    ("turn_detection" in candidate.mllm || "silence_config" in candidate.mllm)
+                )
+                    throw new V3ValidationError(
+                        "turn_detection and silence_config belong on pipeline, not pipeline.mllm",
+                    );
+            }
+            const knownGaMllmVendors = new Set(["openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai"]);
             for (const pipeline of [bodySnapshot?.pipeline, bodySnapshot?.agent?.pipeline]) {
                 if (method !== "POST" || (!pipeline?.mllm && pipeline?.mode !== "realtime")) continue;
                 const stage = pipeline.mllm;
                 if (
                     pipeline.mode !== "realtime" ||
-                    !["openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai"].includes(stage?.vendor) ||
+                    typeof stage?.vendor !== "string" ||
+                    !stage.vendor.trim() ||
                     stage?.credential?.mode !== "byok" ||
-                    ["asr", "tts", "llm", "turn_detection", "silence_config"].some((key) => key in pipeline)
+                    ["asr", "tts", "llm"].some((key) => key in pipeline)
                 )
                     throw new V3ValidationError("Invalid realtime pipeline");
-                const keys = Object.keys(stage.credential.fields ?? {});
-                if (
-                    keys.length !== 1 ||
-                    !(keys[0] === "api_key" || (stage.vendor === "vertexai" && keys[0] === "adc_credentials_string"))
-                )
-                    throw new V3ValidationError("Expected one MLLM provider credential");
+                const fields = stage.credential.fields ?? {};
+                const keys = Object.keys(fields);
+                if (knownGaMllmVendors.has(stage.vendor)) {
+                    if (
+                        keys.length !== 1 ||
+                        !(
+                            keys[0] === "api_key" ||
+                            (stage.vendor === "vertexai" && keys[0] === "adc_credentials_string")
+                        )
+                    )
+                        throw new V3ValidationError("Expected one MLLM provider credential");
+                } else if (keys.length === 0) {
+                    throw new V3ValidationError("Expected at least one MLLM provider credential");
+                }
                 if (stage.vendor === "azure" && !stage.url)
                     throw new V3ValidationError("Azure requires a realtime endpoint");
                 if (stage.url) {
@@ -159,8 +228,10 @@ export class V3Transport {
                     )
                         throw new V3ValidationError("Invalid realtime endpoint");
                 }
-                if (typeof stage.credential.fields[keys[0]] !== "string" || !stage.credential.fields[keys[0]])
-                    throw new V3ValidationError("Empty MLLM credential");
+                for (const key of keys) {
+                    if (typeof fields[key] !== "string" || !fields[key])
+                        throw new V3ValidationError("Empty MLLM credential");
+                }
             }
             if (path === "/agents" || path.startsWith("/agents/")) {
                 const fields = bodySnapshot?.pipeline?.mllm?.credential?.fields ?? {};
@@ -174,6 +245,8 @@ export class V3Transport {
                 }
             }
             const querySnapshot = JSON.parse(JSON.stringify({ ...query, ...capturedOptions.queryParams }));
+            if (method === "GET" && path === "/sessions" && querySnapshot.order !== undefined)
+                throw new V3ValidationError("order is not supported on GET /sessions");
             requestOptions = capturedOptions;
             const resolved: Record<string, string> = {};
             for (const source of [
@@ -199,15 +272,19 @@ export class V3Transport {
                         key === "idempotency-key" &&
                         !(
                             method === "POST" &&
-                            (["/sessions", "/sessions/ephemeral", "/campaigns"].includes(path) ||
+                            (["/sessions", "/sessions/ephemeral", "/secrets", "/campaigns"].includes(path) ||
                                 /^\/campaigns\/[^/]+:(pause|resume|cancel)$/.test(path))
                         )
                     )
                         throw new V3ValidationError(
-                            "Idempotency-Key is only supported for session starts and campaign creation/actions",
+                            "Idempotency-Key is only supported for session starts, secret set creation and campaign creation/actions",
                         );
                     resolved[key] = value;
                 }
+            }
+            if (method === "POST" && path === "/sessions/ephemeral") {
+                const features = previewFeatureHeader(bodySnapshot?.agent?.pipeline, resolved[PREVIEW_FEATURE_HEADER]);
+                if (features !== undefined) resolved[PREVIEW_FEATURE_HEADER] = features;
             }
             if (pstn && !/^Basic /i.test(resolved.authorization ?? "")) throw new V3ConfigurationError(pstnError);
             // Observe the last attempt so failures keep their cause and late
@@ -227,9 +304,7 @@ export class V3Transport {
             };
             const timeoutMs = (requestOptions.timeoutInSeconds ?? this.options.timeoutInSeconds ?? 60) * 1000;
             const base = this.baseUrl().replace(/\/+$/, "");
-            const prefix = ["agents.api.agora.io", "jp.agents.api.agora.io"].includes(new URL(base).hostname)
-                ? ""
-                : "/conversational-ai";
+            const prefix = new URL(base).hostname === "agents.api.agora.io" ? "" : "/conversational-ai";
             const response = await fetcher<T>({
                 url: `${base}${prefix}/v1/projects/${segment(appid)}${path}`,
                 method,
@@ -287,6 +362,8 @@ export class V3Transport {
                         true,
                     ),
                 );
+            if (status === 409 && isReason(detail, "IdempotencyKeyConflict"))
+                throw new IdempotencyKeyConflictError(detail, raw);
             throw new V3Error(status, detail, raw);
         };
         return HttpResponsePromise.fromPromise(run());

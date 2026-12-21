@@ -28,7 +28,7 @@ const response = await client.sessions.start(..., {
 
 ## Retries
 
-The SDK retries automatically with exponential backoff. A request is retried when it returns:
+The SDK retries `GET` requests automatically with exponential backoff. It never retries writes, such as starting a session. A `GET` request is retried when it returns:
 
 - **408** (Timeout)
 - **429** (Too Many Requests)
@@ -37,7 +37,7 @@ The SDK retries automatically with exponential backoff. A request is retried whe
 Default retry limit: 2. Override with `maxRetries`:
 
 ```typescript
-const response = await client.sessions.start(..., {
+const response = await client.sessions.get({ agentSessionId }, {
   maxRetries: 0,
 });
 ```

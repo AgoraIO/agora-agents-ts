@@ -8,9 +8,9 @@ description: Constructor options for all LLM, TTS, STT, MLLM, and Avatar vendor 
 
 All vendor classes are imported from `agora-agents`.
 
-## Platform Preview providers
+## Provider availability
 
-The cascaded pipeline supports separate speech recognition, language model and speech synthesis stages. The SDK exposes the following v2.20 helpers. Provider availability depends on the project and region.
+The cascaded pipeline supports separate speech recognition, language model and speech synthesis stages. These helpers are available. Provider availability depends on the project and region.
 
 | Stage | Global | Mainland China |
 | --- | --- | --- |
@@ -18,9 +18,13 @@ The cascaded pipeline supports separate speech recognition, language model and s
 | LLM | `SpekoLLM` through the OpenAI-compatible custom endpoint | |
 | TTS | `SonioxTTS`, `SpekoTTS` | `MiniMaxDuplexTTS` |
 
-Gemini ASR also accepts `gemini-transcribe-live-1` and `gemini-transcribe-1`. These are transcription models. The Preview does not support MLLM or realtime pipelines.
+Gemini ASR also accepts `gemini-transcribe-live-1` and `gemini-transcribe-1`. These are transcription models.
+
+The v3 API isn't available in mainland China yet. Use SDK v2.21 for the CN region.
 
 Use a secret reference for each saved provider key. Speko LLM defaults to model `auto` and reasoning effort `none`. Speko TTS requires a positive sample rate. Soniox accepts speed from 0.7 through 1.3.
+
+V3 has no skip-pattern setting. TTS vendors still accept `skipPatterns`, but creating a session with it throws `UnsupportedFieldError`.
 
 ## Vendor classes
 
@@ -50,7 +54,7 @@ const agent = new Agent({ client })
   .withStt(new DeepgramSTT({ model: 'nova-3', language: 'en-US' }))
   .withLlm(new OpenAI({ model: 'gpt-4o-mini' }))
   .withTts(new MiniMaxTTS({
-    model: 'speech_2_6_turbo',
+    model: 'speech-2.6-turbo',
     voiceId: 'English_captivating_female1',
   }));
 
@@ -62,7 +66,7 @@ const session = agent.createSession({
 });
 ```
 
-CN example:
+CN example. The v3 API isn't available in mainland China yet, so use SDK v2.21 for the CN region or set a v3 base URL:
 
 ```typescript
 import { AgoraClient, Area, AliyunLLM, FengmingSTT, MiniMaxCNTTS } from 'agora-agents';
@@ -504,19 +508,19 @@ new OpenAIRealtime(options: OpenAIRealtimeOptions)
 
 ### OpenAIGPTLive
 
-GPT Live v3 uses `mllm.vendor: "openai_gpt_live"`, model `gpt-live-1`, and `wss://api.openai.com/v1/live/sessions`. Sessions use the configured regional production endpoint. Existing preview-era integrations are migrated automatically without constructor or request-body changes.
+GPT Live v3 uses `mllm.vendor: "openai_gpt_live"`, model `gpt-live-1`, and `wss://api.openai.com/v1/live/sessions`. Set instructions, messages and the greeting on the agent.
 
-The SDK omits `params.alpha_selector` by default. Set `alphaSelector` only when a future preview contract requires an `OpenAI-Alpha` selector. Other tuning defaults remain owned by the provider. Explicit options override entries in `params`. Zero and false values are preserved.
+The SDK omits `params.alpha_selector` by default. Set `alphaSelector` only when OpenAI requires an `OpenAI-Alpha` selector. Other tuning defaults remain owned by the provider. Explicit options override entries in `params`. Zero and false values are preserved.
 
 | Option | Type | Wire parameter / behavior |
 |---|---|---|
 | `apiKey` | string, required | `mllm.api_key` |
 | `url` | string | `mllm.url`; overrides base/path. Only the legacy `/v1/live` route on OpenAI's host is rewritten to `/v1/live/sessions`. Custom endpoints are preserved. |
 | `model` | `string` | `params.model`. Defaults to gpt-live-1. |
-| `voice` | `string` | `params.voice`. Output voice; provider default marin. Custom voice objects require PR #1522; use params after rollout. |
+| `voice` | `string` | `params.voice`. Output voice; provider default marin. Pass custom voice objects in `params`. |
 | `baseUrl` | `string` | `params.base_url`. Host when url is omitted; default wss://api.openai.com. |
 | `path` | `string` | `params.path`. WebSocket path; default /v1/live/sessions. |
-| `alphaSelector` | `string` | Optional `params.alpha_selector` for preview contracts; omitted by default. |
+| `alphaSelector` | `string` | Optional `params.alpha_selector`; omitted by default. |
 | `headers` | `string` | `params.headers`. Extra provider request headers as a JSON string; protocol headers win. |
 | `outputIdleEndMs` | `number` | `params.output_idle_end_ms`. Assistant silence boundary in ms; provider default 600. Zero disables inference. |
 | `inputIdleEndMs` | `number` | `params.input_idle_end_ms`. Caller silence boundary in ms; provider default 1500. |
@@ -537,7 +541,7 @@ The SDK omits `params.alpha_selector` by default. Set `alphaSelector` only when 
 | `turnDetection` | object | Unsupported in v3; ignored with a warning. |
 | `inputAudioTranscription` | object | Legacy Realtime option; rejected for GPT Live v3. |
 
-Backend PR #1522 is not assumed to be deployed, so custom voice objects, `responses_params`, and first-class `context_management` have no typed options. After rollout, opt in through raw `params`; before rollout, use `params.session_params.context_management` for context management. Leaving context management unset preserves the provider default.
+Custom voice objects, `responses_params` and `context_management` have no typed options. Pass them in `params`. Context management is `params.session_params.context_management`. Leaving context management unset preserves the provider default.
 
 For complete examples and main-body settings, see [GPT Live v3](../guides/openai-gpt-live-v3.md).
 
@@ -563,7 +567,7 @@ Global Azure OpenAI Realtime wrapper. It emits `mllm.vendor = 'azure'`; `maxHist
 
 ### GeminiLive
 
-`GeminiLive` supports existing Gemini Live models and both public Gemini 3.8 voice models through the configured regional production endpoint. Existing preview-era imports continue to work without adding an `agora-feature` header.
+`GeminiLive` supports existing Gemini Live models, both public Gemini 3.8 voice models, and the preview models `gemini-4-live`, `gemini-4-live-translate` and `models/gemini-live-1`. The preview models are in [early access](../guides/preview-endpoint.md).
 
 <!-- snippet: fragment -->
 ```typescript
@@ -574,8 +578,10 @@ new GeminiLive(options: GeminiLiveOptions)
 |---|---|---|---|
 | `apiKey` | `string` | Yes | Google API key |
 | `model` | `string` | No | Model name; defaults to `models/gemini-3.8-live` |
-| `thinkingLevel` | `string` | No | `low`, `medium`, or `high`; sent only for 3.8 Extended Thinking |
+| `thinkingLevel` | `string` | No | `low`, `medium`, or `high`; sent only for 3.8 Extended Thinking, `gemini-4-live` and `models/gemini-live-1` |
 | `languageCodes` | `string[]` | No | 3.8 language codes in `mllm.params.language_codes` |
+| `translateTo` | `string` | No | Target language for `gemini-4-live-translate`, sent as `params.translate_to` |
+| `echoTargetLanguage` | `boolean` | No | Sent as `params.echo_target_language`; used with `translateTo` |
 | `url` | `string` | No | Custom endpoint; 3.8 defaults to the Gemini Developer API host |
 | `voice` | `string` | No | Voice name (e.g., `'Aoede'`, `'Charon'`) |
 | `failureMessage` | `string` | No | Message played when the model call fails |
@@ -583,6 +589,40 @@ new GeminiLive(options: GeminiLiveOptions)
 | `outputModalities` | `string[]` | No | Output modalities |
 | `additionalParams` | `Record<string, unknown>` | No | Additional parameters |
 | `turnDetection` | `MllmTurnDetectionConfig` | No | MLLM turn detection configuration; overrides top-level `turn_detection` |
+
+### Early access realtime vendors
+
+These vendors work in ephemeral sessions. See [early access providers](../guides/preview-endpoint.md). Set instructions, messages and the greeting on the agent. Every vendor also accepts `tools`, `mcpServers`, `headers` and `maxHistory`.
+
+| Vendor | Option | Type | Description |
+|---|---|---|---|
+| `RimePrism` | `apiKey` | `string` | Rime API key (required) |
+| | `voice` | `string` | Defaults to `aurora` |
+| | `url` | `string` | Defaults to `RIME_PRISM_URL` |
+| | `turnDetection` | `MllmTurnDetectionConfig` | Defaults to `{ mode: "server_vad" }` |
+| | `params` | `Record<string, unknown>` | Other Rime Prism fields; typed options win |
+| `SonioxOmnio` | `apiKey` | `string` | Soniox API key (required) |
+| | `model` | `string` | Defaults to `omnio-v1` (`SonioxOmnioModels.V1`) |
+| | `voice` | `string` | Defaults to `Emma` |
+| | `url` | `string` | Defaults to `SONIOX_OMNIO_URL` |
+| | `singleLanguage` | `boolean` | Keep the call in the initial language |
+| | `initialLanguage` | `string` | Language the call starts in |
+| | `languageHints` | `string[]` | Languages the caller is likely to speak |
+| | `speed` | `number` | Speech speed, 0.7 to 1.3 |
+| | `params` | `Record<string, unknown>` | Other Soniox fields. `turn_detection` and `input_audio_transcription` throw |
+| `GeminiLiveDuplex` | `apiKey` | `string` | Google API key (required) |
+| | `model` | `string` | Defaults to `models/gemini-live-duplex-1` |
+| | `voice` | `string` | Prebuilt voice name |
+| | `language` | `string` | The model supports `en-US` only |
+| | `thinkingLevel` | `string` | `low`, `medium` or `high` |
+| | `googleSearch` | `boolean` | Google Search grounding |
+| | `url` | `string` | Defaults to `GEMINI_LIVE_DUPLEX_URL` |
+| | `turnDetection` | `MllmTurnDetectionConfig` | Only `server_vad` is supported |
+| | `additionalParams` | `Record<string, unknown>` | Other parameters; typed options win |
+| `FishAudioRealtime` | `apiKey`, `voice` | `string` | Fish Audio API key and voice ID (required) |
+| | `model` | `string` | Defaults to `realtime-1-mini` |
+| | `url` | `string` | Defaults to `FISH_AUDIO_REALTIME_URL` |
+| | `params`, `turnDetection`, modalities | | Same as `OpenAIRealtime` |
 
 ### VertexAI
 

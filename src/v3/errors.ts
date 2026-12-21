@@ -9,7 +9,8 @@
  * - `connection`    {@link V3ConnectionError}: the request could not complete;
  *                   {@link V3TimeoutError} is its timeout subtype.
  * - `api`           {@link V3Error}: a non-2xx response, or a 2xx response that violates
- *                   the API contract; {@link PreconditionFailedError} is its 412 subtype.
+ *                   the API contract; {@link PreconditionFailedError} is its 412 subtype and
+ *                   {@link IdempotencyKeyConflictError} its 409 idempotency-key subtype.
  *
  * The category names and meanings are shared with the Go and Python SDKs.
  */
@@ -194,6 +195,19 @@ export class PreconditionFailedError extends V3Error {
 }
 
 /**
+ * A write reused an `Idempotency-Key` (HTTP 409, reason `IdempotencyKeyConflict`). A {@link V3Error}.
+ *
+ * The conflict is not a replay of the original success: the API does not return the original
+ * response. Reconcile first (for example, list sessions) and keep the same key if you retry.
+ */
+export class IdempotencyKeyConflictError extends V3Error {
+    constructor(body: unknown, raw: RawResponse, options?: V3ApiErrorOptions) {
+        super(409, body, raw, options);
+        this.name = "IdempotencyKeyConflictError";
+    }
+}
+
+/**
  * Union of the four category classes, discriminated by `category`:
  * `if (error.category === "api") error.statusCode` narrows without `instanceof`.
  */
@@ -206,6 +220,7 @@ tag(V3ConnectionError, "V3ConnectionError");
 tag(V3TimeoutError, "V3TimeoutError");
 tag(V3Error, "V3Error");
 tag(PreconditionFailedError, "PreconditionFailedError");
+tag(IdempotencyKeyConflictError, "IdempotencyKeyConflictError");
 
 /** @internal Register an error class defined outside this module for cross-build `instanceof`. */
 export function registerV3ErrorClass(target: abstract new (...args: never[]) => AgoraV3Error, name: string): void {

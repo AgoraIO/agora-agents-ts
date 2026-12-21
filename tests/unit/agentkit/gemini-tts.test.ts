@@ -3,14 +3,9 @@ import {
     GeminiTTS as LegacyGeminiTTS,
     GeminiTTSModels as LegacyModels,
 } from "../../../src/agentkit/preview/gemini-tts.js";
-import {
-    PREVIEW_API_BASE_URL,
-    GeminiTTS as PreviewGeminiTTS,
-    requiredPreviewFeatures,
-} from "../../../src/agentkit/preview/index.js";
+import { GeminiTTS as PreviewGeminiTTS, requiredPreviewFeatures } from "../../../src/agentkit/preview/index.js";
 import { BaseTTS } from "../../../src/agentkit/vendors/base.js";
 import { GeminiTTS as ProductionGeminiTTS } from "../../../src/agentkit/vendors/tts.js";
-import type * as Agora from "../../../src/api/index.js";
 import { Agent, AgoraClient, Area, Gemini, GeminiSTT, GeminiTTS, GeminiTTSModels } from "../../../src/index.js";
 
 const models = [GeminiTTSModels.Flash38, "future-tts-model"];
@@ -49,8 +44,8 @@ describe.each([Area.US, Area.EU, Area.AP])("Gemini TTS production in %s", (area)
             .withTts(tts)
             .createSession({ name: "test", channel: "test", agentUid: "1", remoteUids: ["100"] });
         await session.start();
-        await expect(session.say("hello")).rejects.toThrow(/not supported|unsupported|unavailable/i);
-        await expect(session.interrupt()).rejects.toThrow(/not supported|unsupported|unavailable/i);
+        await session.say("hello");
+        await session.interrupt();
         await expect(session.think("think")).rejects.toThrow(/not supported|unsupported|unavailable/i);
         await session.update({});
         await expect(session.getHistory()).rejects.toThrow(/not supported|unsupported|unavailable/i);
@@ -61,21 +56,19 @@ describe.each([Area.US, Area.EU, Area.AP])("Gemini TTS production in %s", (area)
             { headers: { "x-request": "kept" } },
         );
         await session.stop();
-        expect(fetchMock.mock.calls).toHaveLength(5);
+        expect(fetchMock.mock.calls).toHaveLength(7);
         expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).agent.pipeline.tts).toEqual({
             vendor: "gemini",
             credential: { mode: "byok", fields: { api_key: "test-key" } },
             params: { model, voice: "Puck", style: "warm and reassuring" },
         });
         for (const [url, init] of fetchMock.mock.calls) {
-            expect(String(url).startsWith("https://preview.ai.agora.io/conversational-ai/")).toBe(true);
+            expect(String(url).startsWith("https://agents.api.agora.io/v1/")).toBe(true);
             expect(new Headers(init?.headers).has("agora-feature")).toBe(false);
             expect(new Headers(init?.headers).get("x-custom")).toBe("kept");
         }
         await client.sessions.list({});
-        expect(String(fetchMock.mock.calls[5]?.[0]).startsWith("https://preview.ai.agora.io/conversational-ai/")).toBe(
-            true,
-        );
+        expect(String(fetchMock.mock.calls[7]?.[0]).startsWith("https://agents.api.agora.io/v1/")).toBe(true);
         expect(client.getCurrentURL()).toBe(productionUrl);
     });
 
@@ -113,8 +106,7 @@ describe.each([Area.US, Area.EU, Area.AP])("Gemini TTS production in %s", (area)
             params: { model: config.params.model },
         });
         for (const [url, init] of fetchMock.mock.calls) {
-            expect(String(url).startsWith("https://preview.ai.agora.io/conversational-ai/")).toBe(true);
-            expect(String(url).startsWith(PREVIEW_API_BASE_URL)).toBe(false);
+            expect(String(url).startsWith("https://agents.api.agora.io/v1/")).toBe(true);
             expect(new Headers(init?.headers).has("agora-feature")).toBe(false);
         }
     });
@@ -164,8 +156,7 @@ describe("Gemini TTS compatibility", () => {
     });
 
     test("keeps raw TTS configs and combined Gemini/GPT pipelines on production", () => {
-        const features = (properties: unknown) =>
-            requiredPreviewFeatures(properties as Agora.StartAgentsRequest.Properties);
+        const features = requiredPreviewFeatures;
         expect(features({ tts: { vendor: "gemini", params: { model: "future-model" } } })).toEqual([]);
         expect(features({ tts: { vendor: "gemini" }, mllm: { vendor: "openai_gpt_live" } })).toEqual([]);
         expect(features({ asr: { vendor: "gemini" }, tts: { vendor: "google" } })).toEqual([]);

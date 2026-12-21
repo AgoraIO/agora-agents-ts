@@ -13,6 +13,8 @@ export function createClient(area: Area = Area.US) {
         appId: "a".repeat(32),
         appCertificate: "b".repeat(32),
         area,
+        // The CN region has no default host.
+        ...(area === Area.CN && { v3: { baseUrl: "https://cn.example" } }),
         fetch: async (url, init) => {
             expect(init?.method).toBe("POST");
             expect(String(url)).toMatch(/\/sessions\/ephemeral$/);

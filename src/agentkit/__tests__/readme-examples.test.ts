@@ -51,7 +51,7 @@ new Agent({
         name: `conversation-${Date.now()}`,
         channel: `demo-channel-${Date.now()}`,
         agentUid: "123456",
-        remoteUids: ["*"],
+        remoteUids: ["100"],
         idleTimeout: 30,
     });
 

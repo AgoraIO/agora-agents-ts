@@ -40,9 +40,9 @@ it("keeps provider credentials out of stage params", () => {
 });
 
 it("checks numeric RTC IDs and requires salt for GCM2", () => {
-    const transport = { type: "rtc" as const, channel: "room", uid: 0, subscribe_uids: [4294967295] };
+    const transport = { type: "rtc" as const, channel: "room", uid: 0, subscribe_uids: [2147483647] };
     validateSessionStart({ agent_id: "a", transport });
-    for (const uid of [0, -1, 1.5, 4294967296])
+    for (const uid of [0, -1, 1.5, 2147483648, 4294967295])
         expect(() =>
             validateSessionStart({ agent_id: "a", transport: { ...transport, subscribe_uids: [uid] } }),
         ).toThrow();
@@ -52,14 +52,4 @@ it("checks numeric RTC IDs and requires salt for GCM2", () => {
             transport: { ...transport, encryption: { mode: "aes_128_gcm2", key: "key" } },
         }),
     ).toThrow(/salt/);
-});
-
-it("routes only preview Gemini ASR models through the legacy feature gate", async () => {
-    const { requiredPreviewFeatures } = await import("../../../src/agentkit/preview/client.js");
-    for (const model of ["gemini-transcribe-live-1", "gemini-transcribe-1", "gemini-3.5-transcribe-live"]) {
-        const properties = { asr: { vendor: "gemini", params: { model } } } as Parameters<
-            typeof requiredPreviewFeatures
-        >[0];
-        expect(requiredPreviewFeatures(properties)).toEqual(model === "gemini-3.5-transcribe-live" ? [] : ["gemini"]);
-    }
 });
