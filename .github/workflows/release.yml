@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to release, for example v1.4.0"
+        description: "Existing v2 tag to release, for example v2.21.1"
         required: true
         type: string
 
@@ -21,11 +21,18 @@ jobs:
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     steps:
+      - name: Verify v2 release tag
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v2\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Expected a v2 release tag (e.g. v2.21.1), got $RELEASE_TAG."
+            exit 1
+          fi
+
       - name: Checkout repo
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          ref: refs/tags/${{ env.RELEASE_TAG }}
 
       - name: Set up node
         uses: actions/setup-node@v4
@@ -45,11 +52,6 @@ jobs:
 
       - name: Test
         run: pnpm test:unit && pnpm test:wire
-
-      - name: Verify release tag
-        run: |
-          TAG="${RELEASE_TAG}"
-          git rev-parse "$TAG" >/dev/null
 
       - name: Verify package versions match release tag
         run: |
@@ -73,6 +75,8 @@ jobs:
             exit 1
           fi
 
+          node scripts/check-release-workflow.js
+
       - name: Publish primary package to npm
         run: |
           PACKAGE_NAME="$(node -p "require('./package.json').name")"
@@ -83,7 +87,9 @@ jobs:
             exit 0
           fi
 
-          npm publish --access public
+          LATEST_VERSION="$(npm view "$PACKAGE_NAME" dist-tags.latest)"
+          NPM_DIST_TAG="$(node scripts/npm-dist-tag.js "$PACKAGE_VERSION" "$LATEST_VERSION")"
+          npm publish --access public --tag "$NPM_DIST_TAG"
 
       - name: Wait for primary package on npm
         run: |
@@ -110,9 +116,11 @@ jobs:
             exit 0
           fi
 
+          LATEST_VERSION="$(npm view "$PACKAGE_NAME" dist-tags.latest)"
+          NPM_DIST_TAG="$(node scripts/npm-dist-tag.js "$PACKAGE_VERSION" "$LATEST_VERSION")"
           cd compat/agora-agent-server-sdk
           for attempt in $(seq 1 3); do
-            if npm publish --access public; then
+            if npm publish --access public --tag "$NPM_DIST_TAG"; then
               exit 0
             fi
             echo "Compat publish failed (attempt $attempt/3). Retrying in 15s..."
@@ -147,8 +155,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${RELEASE_TAG}"
+          # A v2 patch must not replace a newer stable major as the latest release.
+          NEWER_MAJORS="$(gh release list --exclude-drafts --exclude-pre-releases --limit 200 --json tagName \
+            --jq '[.[] | select(.tagName | test("^v([3-9]|[1-9][0-9]+)\\."))] | length')"
+          FLAGS=()
+          if [[ "$TAG" == *-* ]]; then
+            FLAGS=(--prerelease)
+          elif [ "$NEWER_MAJORS" -gt 0 ]; then
+            FLAGS=(--latest=false)
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "$TAG" --notes-file release_notes.md
+            gh release edit "$TAG" --title "$TAG" --notes-file release_notes.md "${FLAGS[@]}"
           else
-            gh release create "$TAG" --title "$TAG" --notes-file release_notes.md
+            gh release create "$TAG" --title "$TAG" --notes-file release_notes.md "${FLAGS[@]}"
           fi

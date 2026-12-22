@@ -7,10 +7,12 @@
 
 The Agora Agents SDK for TypeScript lets you build real-time voice agents on Agora Conversational AI with a high-level `Agent` / `AgentSession` API and a generated REST client.
 
+> This branch maintains v2 of the SDK, which still receives patches. For v3, see [`main`](https://github.com/AgoraIO/agora-agents-ts).
+
 ## Installation
 
 ```sh
-npm install agora-agents
+npm install agora-agents@2
 ```
 
 ## Quick Start
