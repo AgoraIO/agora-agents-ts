@@ -30,6 +30,11 @@ if (!rootVersion.startsWith("2.")) {
 }
 
 const releaseWorkflow = fs.readFileSync(".github/workflows/release.yml", "utf8");
+const [beforePublish] = releaseWorkflow.split("npm publish ", 1);
+if (!beforePublish.includes("node scripts/check-release-workflow.js")) {
+    fail("Release workflow must validate v2 package metadata before publishing to npm.");
+}
+
 const requiredWorkflowMarkers = [
     ["contents: write", "release workflow must have contents: write so it can create GitHub releases"],
     ["gh release create", "release workflow must create a GitHub release when one does not exist"],
